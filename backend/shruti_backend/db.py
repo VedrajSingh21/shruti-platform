@@ -100,6 +100,20 @@ CREATE TABLE IF NOT EXISTS jobs(
     UNIQUE(owner,idempotency_key));
 CREATE INDEX IF NOT EXISTS job_claim ON jobs(state,lease_until,created,id);
 CREATE INDEX IF NOT EXISTS job_owner ON jobs(owner,created,id);
+CREATE TABLE IF NOT EXISTS auth_google_identities(
+    subject TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id));
+CREATE TABLE IF NOT EXISTS auth_google_states(
+    digest TEXT PRIMARY KEY, verifier TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_verified_emails(
+    owner TEXT PRIMARY KEY REFERENCES users(id), verified_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_otp_challenges(
+    digest TEXT PRIMARY KEY, code_digest TEXT NOT NULL, kind TEXT NOT NULL,
+    owner TEXT REFERENCES users(id), email TEXT NOT NULL, name TEXT,
+    password_hash TEXT, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS auth_otp_expiry ON auth_otp_challenges(expires);
+CREATE TABLE IF NOT EXISTS auth_otp_sessions(
+    digest TEXT PRIMARY KEY REFERENCES sessions(digest) ON DELETE CASCADE);
+
 
 """
 
@@ -129,14 +143,14 @@ class Database:
         with self.connect() as c:
             c.execute("PRAGMA journal_mode=WAL")
             version = c.execute("PRAGMA user_version").fetchone()[0]
-            if version > 4:
+            if version > 5:
                 raise RuntimeError("Database belongs to a newer Shruti version.")
             c.executescript(SCHEMA)
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
             }:
                 c.execute("ALTER TABLE listening_trials ADD COLUMN served_at TEXT")
-            c.execute("PRAGMA user_version=4")
+            c.execute("PRAGMA user_version=5")
 
     @contextmanager
     def connect(self, write=False):
@@ -154,12 +168,12 @@ class Database:
         finally:
             conn.close()
 
-    def session(self, token):
+    def session(self, token, require_otp=False):
         if not token or len(token) > 100:
             return None
         with self.connect() as c:
             row = c.execute(
-                "SELECT u.id,u.name,u.email,u.github_id FROM sessions s JOIN users u ON u.id=s.owner WHERE s.digest=? AND s.expires>?",
-                (digest(token), int(time.time())),
+                "SELECT u.id,u.name,u.email,u.github_id FROM sessions s JOIN users u ON u.id=s.owner WHERE s.digest=? AND s.expires>? AND (?=0 OR EXISTS(SELECT 1 FROM auth_otp_sessions o WHERE o.digest=s.digest))",
+                (digest(token), int(time.time()), require_otp),
             ).fetchone()
         return dict(row) if row else None

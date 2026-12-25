@@ -12,17 +12,38 @@ import { Button } from "@/components/ui/primitives";
 export default function SignUpPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [org, setOrg] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean} | null>(null);
+  const [code, setCode] = useState("");
+  const [checkEmail, setCheckEmail] = useState(false);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
+      .then(s => {
+        setMethods(s);
+        if (s.otpPending === "register") setCheckEmail(true);
+      })
+      .catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();setLoading(true);setError(null);
-    try{await api("/auth/register",{name,email,password,accepted});router.push("/dashboard");}
+    try {
+      if (checkEmail) {
+        await api("/auth/otp/verify", {code});
+        router.push("/dashboard");
+      } else {
+        const result = await api<{otpRequired?:boolean}>("/auth/register",{name,email,password,accepted});
+        if (result.otpRequired) { setCheckEmail(true); setPassword(""); }
+        else router.push("/dashboard");
+      }
+    }
     catch(e){setError(e instanceof Error?e.message:"Registration failed.");}
     finally{setLoading(false);}
   };
@@ -66,7 +87,8 @@ export default function SignUpPage() {
             type="button"
             variant="outline"
             className="w-full"
-            onClick={() => window.location.assign(new URL("/api/v1/auth/github",window.location.origin).href)}
+            onClick={() => window.location.assign("/api/v1/auth/github")}
+            disabled={loading || !methods?.githubConfigured}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
               <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
@@ -74,6 +96,14 @@ export default function SignUpPage() {
             Sign up with GitHub
           </Button>
 
+          <Button type="button" variant="outline" className="w-full"
+            onClick={() => window.location.assign("/api/v1/auth/google")}
+            disabled={loading || !methods?.googleConfigured}>
+            <span className="font-bold text-[#4285F4]" aria-hidden="true">G</span>
+            Sign up with Google
+          </Button>
+          {methods && (!methods.googleConfigured || !methods.githubConfigured) &&
+            <p className="text-xs text-[#625A50]">Unavailable providers require server configuration.</p>}
           <div className="relative flex items-center py-1">
             <div className="flex-grow border-t border-[#292923]/10" />
             <span className="mx-3 font-mono-num text-[10px] uppercase tracking-wider text-[#858073]">
@@ -82,72 +112,42 @@ export default function SignUpPage() {
             <div className="flex-grow border-t border-[#292923]/10" />
           </div>
 
+          {checkEmail ? (
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <p className="text-sm">If registration is available, a six-digit verification code will arrive. It expires in 10 minutes.</p>
+              <label htmlFor="signup-otp" className="block text-sm font-medium">Verification code</label>
+              <input id="signup-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-3 text-lg tracking-widest focus:border-[#986443] focus:outline-none" />
+              {error && <p role="alert" className="text-sm text-[#A32E39]">{error}</p>}
+              <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? "Verifying..." : "Verify and create account"}</Button>
+              <button type="button" className="text-sm underline text-[#75492F]" onClick={() => {setCheckEmail(false);setCode("");setError(null);}}>Start again / request a new code</button>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="signup-name"
-                  className="mb-1 block text-xs font-medium text-[#292923]"
-                >
-                  Full Name
-                </label>
-                <input
-                  id="signup-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Aarav Sharma"
-                  className="w-full rounded-lg border border-[#292923]/15 bg-[#FFFFFF] px-3 py-2 text-sm text-[#292923] placeholder:text-[#858073]/70 focus:border-[#986443] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="signup-org"
-                  className="mb-1 block text-xs font-medium text-[#292923]"
-                >
-                  Team / Org (Optional)
-                </label>
-                <input
-                  id="signup-org"
-                  type="text"
-                  value={org}
-                  onChange={(e) => setOrg(e.target.value)}
-                  placeholder="Voice Lab"
-                  className="w-full rounded-lg border border-[#292923]/15 bg-[#FFFFFF] px-3 py-2 text-sm text-[#292923] placeholder:text-[#858073]/70 focus:border-[#986443] focus:outline-none"
-                />
-              </div>
-            </div>
-
             <div>
-              <label
-                htmlFor="signup-email"
-                className="mb-1 block text-xs font-medium text-[#292923]"
-              >
-                Email Address
-              </label>
-              <input
-                id="signup-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="w-full rounded-lg border border-[#292923]/15 bg-[#FFFFFF] px-3 py-2 text-sm text-[#292923] placeholder:text-[#858073]/70 focus:border-[#986443] focus:outline-none"
-              />
+              <label htmlFor="signup-name" className="mb-1 block text-xs font-medium">Full Name</label>
+              <input id="signup-name" type="text" autoComplete="name" required value={name}
+                onChange={e=>setName(e.target.value)} placeholder="Aarav Sharma"
+                className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-2 text-sm focus:border-[#986443] focus:outline-none" />
             </div>
-
+            <div>
+              <label htmlFor="signup-email" className="mb-1 block text-xs font-medium">Email Address</label>
+              <input id="signup-email" type="email" autoComplete="email" required value={email}
+                onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"
+                className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-2 text-sm focus:border-[#986443] focus:outline-none" />
+            </div>
             <div>
               <label
                 htmlFor="signup-password"
                 className="mb-1 block text-xs font-medium text-[#292923]"
               >
-                Password (min. 8 characters)
+                Password (min. 6 characters)
               </label>
               <div className="relative">
                 <input
                   id="signup-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={6}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -172,6 +172,7 @@ export default function SignUpPage() {
             <label className="flex items-start gap-2 pt-1 text-[11px] text-[#5C594F] cursor-pointer">
               <input
                 type="checkbox"
+                required
                 checked={accepted}
                 onChange={(e) => setAccepted(e.target.checked)}
                 className="mt-0.5 accent-[#986443]"
@@ -192,12 +193,13 @@ export default function SignUpPage() {
               type="submit"
               variant="primary"
               className="w-full"
-              disabled={loading}
+              disabled={loading || !methods?.emailConfigured}
             >
-              {loading ? "Creating workspace..." : "Create account"}
+              {loading ? "Please wait..." : "Create account"}
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
-          </form>
+          </form>)}
+          {methods && !methods.emailConfigured && <p className="text-xs text-[#625A50]">Email registration is not configured.</p>}
         </div>
       </motion.div>
 

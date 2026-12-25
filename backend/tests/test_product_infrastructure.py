@@ -146,7 +146,7 @@ class InfrastructureTest(unittest.TestCase):
             c.execute("PRAGMA user_version=3")
         migrated = Database(self.settings.database)
         with migrated.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 4)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 5)
             self.assertEqual(c.execute("SELECT result_digest FROM agent_runs WHERE id='fixture-agent'").fetchone()[0], digest("{}"))
 
     def test_private_export_and_online_backup(self):
@@ -211,3 +211,4 @@ class WorkerAndProviderTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

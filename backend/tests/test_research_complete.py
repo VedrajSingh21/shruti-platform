@@ -481,7 +481,7 @@ class CompleteResearchTest(unittest.TestCase):
         c.close()
         db = Database(path)
         with db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 4)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 5)
             self.assertEqual(
                 c.execute("SELECT name FROM datasets").fetchone()[0], "Existing dataset"
             )
@@ -538,3 +538,4 @@ class CompleteResearchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
