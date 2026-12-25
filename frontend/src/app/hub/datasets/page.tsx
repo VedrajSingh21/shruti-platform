@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import DatasetTools from "@/components/dataset-tools";
 import { AppShell } from "@/components/app-shell";
+import { WorkspaceLinks } from "@/components/workspace-links";
 import { Button, Card } from "@/components/ui/primitives";
 import { api, useWorkspace } from "@/lib/api";
 
@@ -43,11 +44,11 @@ const EXAMPLE_ATLAS_RESOURCES: AtlasResource[] = [
     category: "Benchmark",
     language: "Hindi",
     speechType: "Mixed",
-    license: "CC-BY-4.0",
-    access: "Curated",
+    license: "Illustrative",
+    access: "Illustration",
     version: "v1.0",
     description:
-      "Curated speech for reliability and robustness studies in Indian speech scenarios.",
+      "Illustrative category for Indian speech reliability and robustness studies.",
     motif: "arch",
     peaks: [
       0.2, 0.45, 0.7, 0.35, 0.8, 0.55, 0.2, 0.1, 0.6, 0.85, 0.5, 0.3, 0.75,
@@ -60,11 +61,11 @@ const EXAMPLE_ATLAS_RESOURCES: AtlasResource[] = [
     category: "Reference",
     language: "English, Hindi",
     speechType: "Human",
-    license: "Restricted Research",
-    access: "Curated",
+    license: "Illustrative",
+    access: "Illustration",
     version: "v0.4",
     description:
-      "High-quality human speech for model development, alignment and evaluation.",
+      "Illustrative category for rights-attested human speech references.",
     motif: "mic",
     peaks: [
       0.15, 0.3, 0.55, 0.75, 0.6, 0.4, 0.25, 0.65, 0.8, 0.7, 0.35, 0.15, 0.5,
@@ -77,11 +78,11 @@ const EXAMPLE_ATLAS_RESOURCES: AtlasResource[] = [
     category: "Annotation",
     language: "Hindi, English",
     speechType: "Human",
-    license: "Apache-2.0",
-    access: "Curated",
+    license: "Illustrative",
+    access: "Illustration",
     version: "v0.9",
     description:
-      "Speech with fine-grained breath and pause annotations for prosody and timing research.",
+      "Illustrative category for independently reviewed breath and pause annotations.",
     motif: "breath",
     peaks: [
       0.1, 0.2, 0.6, 0.8, 0.4, 0.1, 0.08, 0.12, 0.7, 0.85, 0.55, 0.15, 0.1,
@@ -94,11 +95,11 @@ const EXAMPLE_ATLAS_RESOURCES: AtlasResource[] = [
     category: "Corpus",
     language: "Hindi-English",
     speechType: "Mixed",
-    license: "Apache-2.0",
-    access: "Curated",
+    license: "Illustrative",
+    access: "Illustration",
     version: "v1.1",
     description:
-      "Natural code-mixed speech for building and testing multilingual voice AI.",
+      "Illustrative category for testing Hindi–English code-mixed speech.",
     motif: "script",
     peaks: [
       0.3, 0.6, 0.8, 0.5, 0.7, 0.85, 0.4, 0.2, 0.55, 0.75, 0.65, 0.3, 0.15,
@@ -139,6 +140,8 @@ export default function SpeechAtlasPage() {
   const [inspectorTab, setInspectorTab] = useState<"listen" | "metadata" | "files">("listen");
   const [isPlaying, setIsPlaying] = useState(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const oscillatorRef = useRef<OscillatorNode | null>(null);
+  useEffect(()=>()=>{oscillatorRef.current?.stop();void audioCtxRef.current?.close();},[]);
 
   const create = async () => {
     try {
@@ -174,7 +177,7 @@ export default function SpeechAtlasPage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allResources.filter((r) => {
-      if (langFilter !== "All" && !r.language.toLowerCase().includes(langFilter.toLowerCase()))
+      if (langFilter !== "All" && !r.language.toLowerCase().includes(langFilter.toLowerCase()) && !(langFilter === "Hindi" && r.language.toLowerCase().startsWith("hi-")) && !(langFilter === "English" && r.language.toLowerCase().startsWith("en-")))
         return false;
       if (typeFilter !== "All" && r.speechType.toLowerCase() !== typeFilter.toLowerCase())
         return false;
@@ -196,7 +199,9 @@ export default function SpeechAtlasPage() {
     filtered.find((r) => r.id === selectedId) ?? filtered[0] ?? EXAMPLE_ATLAS_RESOURCES[0];
 
   const togglePlayPreview = () => {
+    if (selected.isBackend) return;
     if (isPlaying) {
+      oscillatorRef.current?.stop();
       setIsPlaying(false);
       return;
     }
@@ -215,13 +220,18 @@ export default function SpeechAtlasPage() {
       gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
       osc.connect(gain);
       gain.connect(ctx.destination);
+      oscillatorRef.current = osc;
+      osc.onended = () => {
+        if (oscillatorRef.current === osc) { oscillatorRef.current = null; setIsPlaying(false); }
+        osc.disconnect(); gain.disconnect();
+      };
       osc.start();
       osc.stop(ctx.currentTime + 3.2);
+      setIsPlaying(true);
     } catch {
-      // ignore audio context block
+      setIsPlaying(false);
+      setNotice("Unable to play synthetic tone.");
     }
-    setIsPlaying(true);
-    setTimeout(() => setIsPlaying(false), 3200);
   };
 
   // Dark Contextual Inspector (Reference Image 2 Right Pane)
@@ -233,7 +243,7 @@ export default function SpeechAtlasPage() {
             {selected.title}
           </h2>
           <p className="mt-0.5 text-xs text-[#C5BDB0]">
-            {selected.isBackend ? "Private workspace dataset" : "Dataset preview"}
+            {selected.isBackend ? "Private workspace dataset" : "Illustrative dataset category — no downloadable corpus"}
           </p>
         </div>
 
@@ -263,8 +273,10 @@ export default function SpeechAtlasPage() {
               <button
                 type="button"
                 onClick={togglePlayPreview}
+                disabled={selected.isBackend}
+                title={selected.isBackend ? "Open Files to play actual recordings" : "Synthetic tone preview"}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E4B343] text-[#201F1B] transition-colors hover:bg-[#D5A12F] cursor-pointer"
-                aria-label={isPlaying ? "Pause preview" : "Play preview"}
+                aria-label={isPlaying ? "Pause synthetic tone preview" : "Play synthetic tone preview"}
               >
                 {isPlaying ? (
                   <Pause className="h-4 w-4" />
@@ -295,13 +307,13 @@ export default function SpeechAtlasPage() {
                 </svg>
                 <div className="mt-1 flex justify-between border-t border-[#48463E] pt-1 font-mono-num text-[10px] text-[#C5BDB0]">
                   <span>0:00</span>
-                  <span>0:08</span>
+                  <span>{selected.isBackend?"Illustration":"0:03"}</span>
                 </div>
               </div>
             </div>
 
             <p className="text-center font-serif-editorial text-xs italic text-[#C5BDB0]">
-              {selected.isBackend ? "Workspace audio envelope" : "Illustrative waveform"}
+              {selected.isBackend?"Illustrative envelope only. Open Files to listen to actual recordings.":"Illustrative envelope and synthetic tone — not measured audio"}
             </p>
 
             {/* Metadata Table */}
@@ -347,7 +359,7 @@ export default function SpeechAtlasPage() {
             <p>
               {selected.isBackend
                 ? "Run technical integrity checks on uploaded WAV/MP3 files."
-                : "Example curated collection. Upload your own private dataset to inspect files."}
+                : "Illustrative category, not an available curated collection. Upload your own permitted private recordings to inspect files."}
             </p>
             {selected.isBackend &&
               (() => {
@@ -407,6 +419,8 @@ export default function SpeechAtlasPage() {
             </Button>
           </div>
 
+          <WorkspaceLinks/>
+          <p className="text-xs text-[#625A50]">Example dataset categories and waveforms are illustrations, not curated or measured audio. Select your actual recordings in Voice Anatomy to listen and inspect them.</p>
           {showCreate && (
             <Card className="p-4 space-y-3 border-[#75492F]/40">
               <h2 className="text-sm font-semibold text-[#292923]">
@@ -483,6 +497,7 @@ export default function SpeechAtlasPage() {
               <option value="All">Speech type</option>
               <option value="Human">Human</option>
               <option value="Mixed">Mixed</option>
+              <option value="Private">Private</option>
             </select>
 
             <select
@@ -491,9 +506,7 @@ export default function SpeechAtlasPage() {
               className="h-10 rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] px-3 text-xs text-[#292923]"
             >
               <option value="All">License</option>
-              <option value="CC-BY-4.0">CC-BY-4.0</option>
-              <option value="Apache-2.0">Apache-2.0</option>
-              <option value="Restricted Research">Restricted Research</option>
+              {[...new Set(allResources.map(r=>r.license))].map(l=><option key={l} value={l}>{l}</option>)}
             </select>
           </div>
 
@@ -503,13 +516,14 @@ export default function SpeechAtlasPage() {
 
           {/* Horizontal Editorial Resource Rows */}
           <div className="space-y-3">
+            {!filtered.length&&<Card className="p-4 text-sm text-[#625A50]">No matching datasets.</Card>}
             {filtered.map((item) => {
               const isSelected = selected.id === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedId(item.id)}
+                  onClick={() => {oscillatorRef.current?.stop();setIsPlaying(false);setSelectedId(item.id);}}
                   className={`flex w-full flex-col gap-4 rounded-xl border p-3.5 text-left transition-all sm:flex-row sm:items-center cursor-pointer ${
                     isSelected
                       ? "border-[#75492F] bg-[#FFFDFA] shadow-[0_2px_10px_rgba(117,73,47,0.08)]"

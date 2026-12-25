@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from .audio import measure, store_audio
 from .auth import require_user
+from .config import live_owner_matches
 from .db import digest, dumps, ident, now
 from .models import RunSettings
 from .normalize import screen
@@ -151,12 +152,7 @@ def execute(body: Execute, request: Request, background: BackgroundTasks, user=U
     s = request.app.state.settings
     db = request.app.state.db
     uid = user["id"]
-    identity = (
-        ("github:" + user["github_id"])
-        if user["github_id"]
-        else "local:" + str(user["email"])
-    )
-    if not s.live_enabled or s.live_owner != identity:
+    if not live_owner_matches(s, user):
         raise HTTPException(403, "Live generation is disabled for this account.")
     key = os.getenv("SARVAM_API_KEY", "")
     model = os.getenv("SARVAM_TTS_MODEL", "")

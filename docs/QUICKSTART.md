@@ -26,7 +26,7 @@ python3 -m venv .venv
 .venv/bin/python backend/launch.py --local-account
 ```
 
-Use Python 3.11 or newer (3.12 is the CI-tested version) and Node.js 24. Visit [localhost:3000](http://localhost:3000), create a unique local account, and sign in. Local authentication is only enabled when explicitly requested on loopback. The password must be at least 12 characters; the address is not a verified identity. Do not use your GitHub password.
+Use Python 3.11 or newer (3.12 is the CI-tested version) and Node.js 24. Visit [localhost:3000](http://localhost:3000), create a unique local account, and sign in. Local authentication is only enabled when explicitly requested on loopback. The minimum password is six characters, but choose a long unique password (16+ recommended); the address is not a verified identity. Do not use your GitHub password.
 
 ## First useful session (no API key)
 
@@ -34,7 +34,7 @@ Use Python 3.11 or newer (3.12 is the CI-tested version) and Node.js 24. Visit [
 2. Upload a permitted, non-sensitive integer PCM WAV in Voice Anatomy. Inspect and listen to measured regions.
 3. Create a private dataset in Hub, attach the recording, validate and create an immutable metadata snapshot.
 4. Use Comparison Lab with two distinct recorded files, or open Studio and create a fictional benchmark draft.
-5. In a second terminal run the [research agent](../backend/AGENT.md) with `--goal next_experiment`. Review the private JSON result and approve a specific proposed draft only if desired.
+5. Open Research Agent from the dashboard or Hub, choose **Plan next experiment**, or run the [research agent CLI](../backend/AGENT.md) with `--goal next_experiment`. Review the private JSON result and approve a specific proposed draft only if desired.
 6. Open Hub → Experiments and Reports to inspect saved records. No actual provider call occurs in these offline steps.
 
 ## Update an existing clone
@@ -44,22 +44,22 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
-# If an existing private database predates schema v4, back it up before launching:
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v4.sqlite3
+# If an existing private database predates schema v5, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v5.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v4 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
+If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v5 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
 ## Configuration
 
 The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE` defaults to `private/shruti.sqlite3` at the repository root when launched this way. The [environment template](../backend/.env.example) only documents variable names; it is not loaded automatically.
 
-- GitHub OAuth is optional. In your own OAuth app, configure homepage `http://localhost:3000` and callback `http://localhost:3000/api/v1/auth/github/callback`. Supply `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` privately in the server environment before starting. Live OAuth is not exercised by CI.
+- Email/password, Google and GitHub are the only sign-in options. Hosted sign-in requires separate email OTP. Configure real SMTP and OAuth apps for the exact origin using [authentication deployment](../backend/README.md#authentication-deployment). Local fixture mode is solely for private loopback development; no real SMTP or OAuth is needed for offline research. CI uses mocked OAuth and SMTP.
 - Real Sarvam research is optional and disabled by default. Follow [the research protocol](RESEARCH.md). Never put a key in browser code, `NEXT_PUBLIC_*`, Git, screenshots, or a chat message.
-- Do not share the local service through a public tunnel. The database, exports and backups require local access controls; the database is not encrypted at rest by Shruti.
+- Do not share the local service through a public tunnel. The database, exports and backups require local access controls; the database is not encrypted at rest by Shruti. Use Account → Sign out to revoke your session.
 
 ## Troubleshooting
 
@@ -73,3 +73,7 @@ The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE
 | Agent created a draft but no audio | Expected: draft approval never calls a provider. Continue through the reviewed experiment workflow. |
 
 Check `http://localhost:3000/api/v1/health` for basic API health or `http://localhost:3000/api/v1/ready` for local database/worker readiness; signed-in research readiness is separate and does not prove provider access.
+
+## Optional disposable browser smoke
+
+After building the frontend, stop existing servers. In a separate development environment install Playwright (`python -m pip install playwright` and `python -m playwright install chromium`), then run `python scripts/smoke_workspace.py` from the repository root. It starts isolated local servers against a temporary synthetic SQLite database, verifies project links, durable validation, the agent draft, evidence downloads and mobile layout, and shuts them down. It refuses existing port listeners and never sends provider requests.

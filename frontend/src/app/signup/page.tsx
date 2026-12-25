@@ -87,7 +87,7 @@ export default function SignUpPage() {
             type="button"
             variant="outline"
             className="w-full"
-            onClick={() => window.location.assign("/api/v1/auth/github")}
+            onClick={() => window.location.assign(new URL("/api/v1/auth/github",window.location.origin).href)}
             disabled={loading || !methods?.githubConfigured}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
@@ -97,7 +97,7 @@ export default function SignUpPage() {
           </Button>
 
           <Button type="button" variant="outline" className="w-full"
-            onClick={() => window.location.assign("/api/v1/auth/google")}
+            onClick={() => window.location.assign(new URL("/api/v1/auth/google",window.location.origin).href)}
             disabled={loading || !methods?.googleConfigured}>
             <span className="font-bold text-[#4285F4]" aria-hidden="true">G</span>
             Sign up with Google

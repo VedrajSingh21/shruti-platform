@@ -125,3 +125,39 @@ class OTPTest(unittest.TestCase):
             c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest("old-token"), "old", int(time.time())+60))
         self.client.cookies.set("shruti_session", "old-token")
         self.assert_locked()
+
+
+class ProviderOwnerTest(unittest.TestCase):
+    def test_explicit_owner_identity_never_matches_null_email(self):
+        from shruti_backend.config import live_owner_matches
+        google = {"id": "account-one", "github_id": None, "email": None}
+        other = {"id": "account-two", "github_id": None, "email": None}
+        base = replace(Settings.load(), live_enabled=True, live_owner="local:None")
+        self.assertFalse(live_owner_matches(base, google))
+        self.assertFalse(live_owner_matches(base, other))
+        explicit = replace(base, live_owner="account:account-one")
+        self.assertTrue(live_owner_matches(explicit, google))
+        self.assertFalse(live_owner_matches(explicit, other))
+        self.assertFalse(live_owner_matches(replace(explicit, live_enabled=False), google))
+        self.assertTrue(live_owner_matches(replace(base, live_owner="github:42"), {"id": "g", "github_id": "42", "email": None}))
+        self.assertTrue(live_owner_matches(replace(base, live_owner="local:dev@example.invalid"), {"id": "l", "email": "dev@example.invalid", "github_id": None}))
+
+    def test_readiness_isolation_for_provider_accounts_without_mailbox_alias(self):
+        from shruti_backend.db import digest
+        with tempfile.TemporaryDirectory() as folder:
+            settings = replace(Settings.load(), database=Path(folder) / "isolated.sqlite3",
+                               origin="http://localhost:3000", local_auth=True, live_enabled=True,
+                               live_owner="local:None", email_auth=False, smtp_host="", smtp_user="",
+                               smtp_password="", smtp_from="")
+            app = create_app(settings)
+            with TestClient(app, base_url=settings.origin) as client:
+                with app.state.db.connect(write=True) as c:
+                    for uid, token in (("g1", "t1"), ("g2", "t2")):
+                        c.execute("INSERT INTO users VALUES(?,NULL,?,NULL,NULL)", (uid, uid))
+                        c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), uid, int(time.time()) + 60))
+                client.cookies.set("shruti_session", "t1")
+                self.assertFalse(client.get("/api/v1/research/readiness").json()["live_enabled_for_account"])
+                app.state.settings = replace(settings, live_owner="account:g1")
+                self.assertTrue(client.get("/api/v1/research/readiness").json()["live_enabled_for_account"])
+                client.cookies.set("shruti_session", "t2")
+                self.assertFalse(client.get("/api/v1/research/readiness").json()["live_enabled_for_account"])

@@ -8,7 +8,7 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 | `frontend/public/brand/` | Visual assets and myna mascot |
 | `backend/launch.py` | Starts Next and FastAPI on loopback; sets default database path |
 | `backend/shruti_backend/main.py` | FastAPI lifecycle, request boundary and router registration |
-| `backend/shruti_backend/auth.py`, `config.py` | Sessions, optional local credentials, OAuth and server-only configuration |
+| `backend/shruti_backend/auth.py`, `config.py` | Sessions, email/password, Google and GitHub, email OTP and server-only configuration |
 | `backend/shruti_backend/audio.py`, `acoustics.py`, `acoustic_model.py` | PCM validation, signal processing and CPU inference |
 | `backend/shruti_backend/agent/`, `backend/agent_cli.py` | Bounded research policy, tools, immutable audit and exact draft approval |
 | `backend/shruti_backend/hub.py`, `comparison.py`, `stress.py`, `longform.py` | Dataset versions, comparison and descriptive research measurements |
@@ -29,8 +29,8 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 
 ## What is verified
 
-The automated suite covers local accounts, owner isolation, mocked OAuth, real artificial PCM analysis, typed screening, private research workflow and agent approval, without paid inference. The original Signal score is limited to artificial calibration. Real provider access, human-validated findings, public deployment, load behavior and encrypted production storage are not verified.
+The automated suite covers local accounts, owner isolation, mocked OAuth/SMTP, real artificial PCM analysis, typed screening, private research workflow and agent approval, without paid inference. The original Signal score is limited to artificial calibration. Real provider access, human-validated findings, public deployment, load behavior and encrypted production storage are not verified.
 
-Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The new routes require dedicated frontend wiring.
+Schema v5 adds hosted authentication with email OTP. Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The Projects & validation screen exposes linked resources and durable jobs; Research Agent and experiment evidence panels use account-scoped APIs.
 
 For precise request contracts and limits see [backend README](../backend/README.md); for model details see [Signal model card](../backend/SIGNAL_MODEL.md).

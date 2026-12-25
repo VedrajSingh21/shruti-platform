@@ -35,7 +35,7 @@ Uploads max 16 MiB, 60 seconds, 8–48 kHz mono/stereo integer PCM. 200 recordin
 
 Set exact organizer-authorized identifiers and key server-side, never in version control. Use a local shell/environment secret mechanism. Environment names are in `.env.example`; this file is a template, **not loaded automatically**.
 
-Set `SHRUTI_ENABLE_LIVE=1`, `SHRUTI_LIVE_OWNER=github:<numeric GitHub ID>` (or `local:<local email>`), and the private TTS model, voice and key. The server only permits the explicitly enabled local origin; it reserves two TTS and two ASR calls per pair before execution and never retries. The default lifetime caps are two each. Confirm actual free hackathon credit and no billing liability before enabling or running. Current implementation supports reviewed fictional Hindi neutral pairs only.
+Set `SHRUTI_ENABLE_LIVE=1`, `SHRUTI_LIVE_OWNER=github:<numeric GitHub ID>` (or `local:<local email>`, or `account:<exact internal account ID>` from the signed-in session for Google OAuth), and the private TTS model, voice and key. The server only permits the explicitly enabled local origin; it reserves two TTS and two ASR calls per pair before execution and never retries. The default lifetime caps are two each. Confirm actual free hackathon credit and no billing liability before enabling or running. Current implementation supports reviewed fictional Hindi neutral pairs only.
 
 Use the signed-in Studio to save a draft. Examine the exact text and settings with an independent fluent reviewer. In an authenticated same-origin API request, submit the experiment id and displayed checksum to `POST /api/v1/tts/execute` with `independent_reviewer`, `independent_review_confirmed: true`, `free_credit_confirmed: true`, and `fictional_only: true`. These are researcher attestations, not independently proven review or actual billing guarantees. The backend validates the checksum and ownership, saves actual WAV and request IDs, and records partial failure without automatic retries. No human verdict is implied by receiving a transcript.
 
@@ -54,7 +54,7 @@ See [model card](SIGNAL_MODEL.md) for evaluation methodology and limitations. Th
 
 ## Research completion workflow (introduced in schema v2)
 
-The existing database migrates in place; account sessions, recordings, datasets and provider reservations are retained. No new network calls happen during migration.
+The existing database migrates in place; recordings, datasets, account records and provider reservations are retained. Schema v5 requires a fresh OTP-verified session for hosted access. No new network calls happen during migration.
 
 1. In Voice Studio choose an optional typed benchmark case (3 quick examples plus nine eligible synthetic pilot cases), edit one controlled variable and save a draft. The exact checksum includes text, settings and typed assertions. A written script screen is not speech evidence. The held pilot case remains excluded.
 2. Open the draft in **Hub → Experiments → Open research controls**. Read server readiness; the server never sends secrets to the browser. Live synthesis is disabled by default. Enable it only for the intended local owner with verified free-credit balance. The existing server-only variables in `.env.example` apply. Independently review the exact draft and attest fictional input, independent review and free credits. The execute button reserves exactly two TTS and two ASR calls transactionally, returns immediately, and the local job writes each real receipt and clip as it completes. Refresh/poll is read-only. A stopped job retains its reserved quota; after a process restart, an interrupted job can be closed explicitly without further calls.
@@ -102,8 +102,7 @@ calls or fabricates a judgment. Use the CLI or authenticated same-origin
 
 The v4 migration is additive: existing resources, session digests, recordings, research
 evidence, snapshots and provider reservations remain intact. Back up before upgrading.
-New endpoints are under the same authenticated /api/v1 boundary. Existing frontend
-contracts are unchanged; the new endpoints require frontend wiring for dedicated screens.
+New endpoints are under the same authenticated /api/v1 boundary. Projects & validation, experiment evidence export and profile export use these real account-scoped endpoints.
 
 | Method and path | Purpose |
 |---|---|
@@ -160,10 +159,10 @@ private audio and metadata and is not encrypted by the application. Do not expos
 as a public multi-tenant SaaS deployment without implementing and verifying the
 production controls described below.
 
-1. Before installing the schema migration, create a consistent online backup:
+1. Before installing an updated schema (currently v5), create a consistent online backup:
 
    ```sh
-   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v4.sqlite3
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v5.sqlite3
    ```
 
    The command requires an existing source and a new destination, checks integrity
@@ -172,7 +171,7 @@ production controls described below.
    rotate/expire them according to your privacy policy. On Windows check backup
    filesystem permissions separately. The destination filesystem must support hard links.
 
-2. Start the existing launcher on loopback. Use GitHub OAuth for hosted sign-in.
+2. Start the existing launcher on loopback. Use configured email/password, Google or GitHub with email verification for hosted sign-in.
    For a local-only test account the existing --local-account flag is available.
    Do not share a local account or server credentials.
 
@@ -203,7 +202,7 @@ production controls described below.
 - Public-deployment security review, load tests, dependency scanning and disaster
   recovery drills. Do not remove the local-only provider safety gates simply to
   deploy to the internet.
-- Live GitHub OAuth provider setup, Sarvam beta access and actual human review
+- Live Google and GitHub OAuth/SMTP provider setup, Sarvam beta access and actual human review
   remain dependent on credentials, permissions and independent evidence.
 
 

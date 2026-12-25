@@ -85,3 +85,17 @@ class Settings:
     @property
     def google_configured(self):
         return bool(self.google_id and self.google_secret)
+
+
+def live_owner_matches(settings: Settings, user: dict) -> bool:
+    """Bind live provider calls to one actual account, never a null email alias."""
+    if not settings.live_enabled or not settings.live_owner:
+        return False
+    identities = set()
+    if user.get("id"):
+        identities.add("account:" + str(user["id"]))
+    if user.get("github_id"):
+        identities.add("github:" + str(user["github_id"]))
+    if user.get("email"):
+        identities.add("local:" + str(user["email"]))
+    return settings.live_owner in identities

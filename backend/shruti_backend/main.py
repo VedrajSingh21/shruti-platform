@@ -103,7 +103,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="4",
+        version="5",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
