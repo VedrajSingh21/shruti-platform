@@ -18,12 +18,12 @@ function generateWavePeaks(seed: number, length = 120): number[] {
       (t > 0.62 && t < 0.69) ||
       (t > 0.88 && t < 0.92);
     if (isPause) {
-      peaks.push(0.04 + ((Math.sin(i * 1.7 + seed) + 1) * 0.02));
+      peaks.push(Number((0.04 + (Math.sin(i * 1.7 + seed) + 1) * 0.02).toFixed(3)));
     } else {
       const env =
         0.35 +
         0.45 * Math.abs(Math.sin(i * 0.42 + seed)) * Math.cos(i * 0.13 + seed * 0.5);
-      peaks.push(Math.min(0.96, Math.max(0.1, Math.abs(env))));
+      peaks.push(Number(Math.min(0.96, Math.max(0.1, Math.abs(env))).toFixed(3)));
     }
   }
   return peaks;

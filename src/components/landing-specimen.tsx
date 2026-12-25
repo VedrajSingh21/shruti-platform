@@ -208,10 +208,12 @@ export function LandingSpecimen() {
           {/* Breath & Pause regions */}
           {active.regions.map((reg) => {
             if (reg.type === "speech") return null;
-            const x = (reg.startMs / active.durationMs) * 1000;
-            const w = Math.max(
-              8,
-              ((reg.endMs - reg.startMs) / active.durationMs) * 1000
+            const x = Number(((reg.startMs / active.durationMs) * 1000).toFixed(2));
+            const w = Number(
+              Math.max(
+                8,
+                ((reg.endMs - reg.startMs) / active.durationMs) * 1000
+              ).toFixed(2)
             );
             const isBreath = reg.type === "candidate_breath";
             return (
@@ -240,16 +242,19 @@ export function LandingSpecimen() {
           />
 
           {active.waveformPeaks.map((peak, idx) => {
-            const x = (idx / active.waveformPeaks.length) * 1000;
-            const barW = Math.max(2, 1000 / active.waveformPeaks.length - 3);
-            const h = Math.max(4, peak * 98);
+            const x = Number(((idx / active.waveformPeaks.length) * 1000).toFixed(2));
+            const barW = Number(
+              Math.max(2, 1000 / active.waveformPeaks.length - 3).toFixed(2)
+            );
+            const h = Number(Math.max(4, peak * 98).toFixed(2));
+            const y = Number((60 - h / 2).toFixed(2));
             const isHovered = hoverIdx === idx;
             return (
               <rect
                 key={idx}
                 className="wave-bar"
                 x={x}
-                y={60 - h / 2}
+                y={y}
                 width={barW}
                 height={h}
                 rx={1.5}

@@ -1,165 +1,65 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
   ArrowRight,
   AudioWaveform,
   BookOpen,
-  ChevronDown,
-  Cpu,
   Database,
-  FileBarChart,
-  FlaskConical,
-  GitCompare,
-  LayoutDashboard,
   Menu,
-  Mic,
-  Repeat,
+  Search,
   ShieldAlert,
-  Terminal,
-  UserCheck,
-  Waves,
   X,
 } from "lucide-react";
 import { MynaLogo } from "./myna-logo";
 import { cn } from "@/lib/utils";
+import {
+  BENCHMARKS,
+  DATASETS,
+  MODEL_REGISTRY,
+  VOICE_PROFILES,
+} from "@/lib/mock-data";
 
-interface DropdownOption {
-  label: string;
-  description: string;
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-interface NavSection {
+interface NavItem {
   id: string;
   label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
   matchPrefixes: string[];
-  options: DropdownOption[];
 }
 
-const NAV_SECTIONS: NavSection[] = [
+const NAV_ITEMS: NavItem[] = [
   {
     id: "anatomy",
     label: "Voice Anatomy",
+    href: "/labs/anatomy",
+    icon: AudioWaveform,
     matchPrefixes: ["/labs/anatomy", "/labs/comparison", "/studio", "/dashboard"],
-    options: [
-      {
-        label: "Voice Anatomy Inspector",
-        description: "Waveforms, F0 pitch contour & candidate breath verification",
-        href: "/labs/anatomy",
-        icon: AudioWaveform,
-      },
-      {
-        label: "Comparison Lab",
-        description: "Side-by-side Human vs. Bulbul v4 Pro acoustic delta",
-        href: "/labs/comparison",
-        icon: GitCompare,
-      },
-      {
-        label: "Voice Studio",
-        description: "Controlled baseline & variant synthesis setup",
-        href: "/studio",
-        icon: Mic,
-      },
-      {
-        label: "Developer Dashboard",
-        description: "Active projects, recent runs & saved profiles",
-        href: "/dashboard",
-        icon: LayoutDashboard,
-      },
-    ],
   },
   {
     id: "stress",
     label: "Stress Lab",
+    href: "/labs/stress",
+    icon: ShieldAlert,
     matchPrefixes: ["/labs/stress"],
-    options: [
-      {
-        label: "Indian Speech Reliability",
-        description: "Currency, dates, OTPs & code-mixed Hinglish checks",
-        href: "/labs/stress#indian",
-        icon: ShieldAlert,
-      },
-      {
-        label: "Breath & Pause Variability",
-        description: "Sentence-length sweep & punctuation pause behavior",
-        href: "/labs/stress#breath",
-        icon: Waves,
-      },
-      {
-        label: "5x Repeat Confirmation",
-        description: "Interleaved regression confirmation protocol",
-        href: "/labs/stress#repeat",
-        icon: Repeat,
-      },
-      {
-        label: "Long-Form Consistency",
-        description: "Windowed pitch drift & rhythm stability (>90s)",
-        href: "/labs/stress#longform",
-        icon: Activity,
-      },
-    ],
   },
   {
     id: "hub",
     label: "Hub",
+    href: "/hub/datasets",
+    icon: Database,
     matchPrefixes: ["/hub"],
-    options: [
-      {
-        label: "Dataset Repository",
-        description: "Technical validation, checksums & consent metadata",
-        href: "/hub/datasets",
-        icon: Database,
-      },
-      {
-        label: "Voice Profiles",
-        description: "Reusable acoustic reference profiles (JSON export)",
-        href: "/hub/profiles",
-        icon: UserCheck,
-      },
-      {
-        label: "Model Registry",
-        description: "Sarvam Bulbul v4 Pro, Saaras, 105B & Silero VAD",
-        href: "/hub/models",
-        icon: Cpu,
-      },
-      {
-        label: "Benchmarks & Experiments",
-        description: "Reusable suites & pinned experiment records",
-        href: "/hub/experiments",
-        icon: FlaskConical,
-      },
-    ],
   },
   {
     id: "methodology",
     label: "Methodology",
+    href: "/docs",
+    icon: BookOpen,
     matchPrefixes: ["/docs", "/reports", "/api-playground"],
-    options: [
-      {
-        label: "Research Methodology & CLI",
-        description: "3-stage evaluation protocol & CLI command reference",
-        href: "/docs",
-        icon: BookOpen,
-      },
-      {
-        label: "Reports Center",
-        description: "Export reproducible JSON & Markdown evidence",
-        href: "/reports",
-        icon: FileBarChart,
-      },
-      {
-        label: "API Playground",
-        description: "FastAPI REST endpoints with Python & cURL snippets",
-        href: "/api-playground",
-        icon: Terminal,
-      },
-    ],
   },
 ];
 
@@ -173,46 +73,87 @@ export function TopNavbar({
   hideLogo?: boolean;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const navRef = useRef<HTMLDivElement | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Close dropdown on route change or outside click
+  const searchItems = useMemo(() => {
+    const items = [
+      ...DATASETS.map((d) => ({
+        group: "Datasets",
+        label: d.name,
+        sub: `${d.language} • ${d.samples} samples`,
+        href: "/hub/datasets",
+      })),
+      ...BENCHMARKS.map((b) => ({
+        group: "Benchmarks",
+        label: b.name,
+        sub: b.focus,
+        href: "/hub/benchmarks",
+      })),
+      ...MODEL_REGISTRY.map((m) => ({
+        group: "Models",
+        label: m.name,
+        sub: `${m.provider} • ${m.category}`,
+        href: "/hub/models",
+      })),
+      ...VOICE_PROFILES.map((v) => ({
+        group: "Profiles",
+        label: v.name,
+        sub: `${v.language} • ${v.pitchMeanHz} Hz`,
+        href: "/hub/profiles",
+      })),
+    ];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items.slice(0, 8);
+    return items
+      .filter(
+        (it) =>
+          it.label.toLowerCase().includes(q) ||
+          it.sub.toLowerCase().includes(q) ||
+          it.group.toLowerCase().includes(q)
+      )
+      .slice(0, 10);
+  }, [searchQuery]);
+
   useEffect(() => {
-    setOpenId(null);
     setMobileMenuOpen(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setOpenId(null);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+      if (e.key === "Escape") {
+        setSearchOpen(false);
       }
     };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenId(null);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (searchOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  }, [searchOpen]);
+
   return (
-    <header
-      ref={navRef}
-      className="sticky top-0 z-40 border-b border-[#292923]/10 bg-[#F5F0E7]/85 backdrop-blur-md"
-    >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-[#D8CEC0] bg-[#F5F0E7]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         {/* Left: Brand or Mobile Sidebar Trigger */}
         <div className="flex items-center gap-3">
           {showSidebarTrigger && onOpenMobileSidebar && (
             <button
+              type="button"
               onClick={onOpenMobileSidebar}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#292923]/15 bg-[#FAF7F2] text-[#292923] lg:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] text-[#292923] lg:hidden cursor-pointer"
               aria-label="Open section menu"
             >
               <Menu className="h-4 w-4" />
@@ -221,7 +162,7 @@ export function TopNavbar({
           {!hideLogo && (
             <Link
               href="/"
-              className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#292923]/[0.04]"
+              className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#EFE8DC]"
             >
               <MynaLogo size={30} />
               <div className="flex items-baseline gap-1.5">
@@ -234,122 +175,91 @@ export function TopNavbar({
           )}
         </div>
 
-        {/* Center: Tactile Nav Items with Framer Motion Hover Pill + Click Dropdown */}
+        {/* Center: Button-style Nav Links with Framer Motion Hover Pill + Lift */}
         <nav
-          className="hidden items-center gap-1.5 md:flex"
+          className="hidden items-center gap-2 md:flex"
           onMouseLeave={() => setHoveredId(null)}
           aria-label="Primary navigation"
         >
-          {NAV_SECTIONS.map((sec) => {
-            const isActive = sec.matchPrefixes.some(
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = item.matchPrefixes.some(
               (p) => pathname === p || pathname.startsWith(`${p}/`)
             );
-            const isOpen = openId === sec.id;
-            const isHovered = hoveredId === sec.id;
+            const isHovered = hoveredId === item.id;
 
             return (
-              <div key={sec.id} className="relative">
-                <button
-                  type="button"
-                  onMouseEnter={() => setHoveredId(sec.id)}
-                  onClick={() => setOpenId(isOpen ? null : sec.id)}
-                  aria-expanded={isOpen}
+              <motion.div
+                key={item.id}
+                onMouseEnter={() => setHoveredId(item.id)}
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                transition={{ type: "spring", stiffness: 450, damping: 30 }}
+                className="relative"
+              >
+                <Link
+                  href={item.href}
                   className={cn(
-                    "relative inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer",
-                    isActive || isOpen
-                      ? "text-[#292923]"
-                      : "text-[#5C594F] hover:text-[#292923]"
+                    "relative inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 py-2 text-[13px] font-medium transition-colors",
+                    isActive
+                      ? "border-[#9C8E7E] bg-[#EFE8DC] text-[#75492F]"
+                      : "border-transparent bg-transparent text-[#625A50] hover:text-[#292923]"
                   )}
                 >
-                  {/* Smooth gliding hover pill */}
-                  {(isHovered || isOpen) && (
+                  {isHovered && !isActive && (
                     <motion.span
                       layoutId="top-nav-hover-pill"
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 -z-10 rounded-lg bg-[#292923]/[0.06]"
+                      className="absolute inset-0 -z-10 rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] shadow-[0_2px_8px_rgba(41,41,35,0.06)]"
                     />
                   )}
-
-                  {/* Active underline dot */}
-                  {isActive && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#986443]" />
-                  )}
-
-                  <span>{sec.label}</span>
-                  <ChevronDown
+                  <Icon
                     className={cn(
-                      "h-3.5 w-3.5 text-[#858073] transition-transform duration-200",
-                      isOpen && "rotate-180 text-[#292923]"
+                      "h-3.5 w-3.5 transition-colors",
+                      isActive || isHovered ? "text-[#75492F]" : "text-[#70675C]"
                     )}
                   />
-                </button>
-
-                {/* Dropdown Panel */}
-                <AnimatePresence>
-                  {isOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute left-0 top-full mt-2 w-80 rounded-2xl border border-[#292923]/12 bg-[#FAF7F2] p-2 shadow-[0_18px_40px_rgba(41,41,35,0.12)]"
-                    >
-                      <div className="px-3 py-1.5">
-                        <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-[#986443]">
-                          {sec.label}
-                        </p>
-                      </div>
-                      <div className="mt-1 space-y-1">
-                        {sec.options.map((opt) => {
-                          const Icon = opt.icon;
-                          const optActive = pathname === opt.href.split("#")[0];
-                          return (
-                            <Link
-                              key={opt.href}
-                              href={opt.href}
-                              onClick={() => setOpenId(null)}
-                              className={cn(
-                                "group flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                                optActive
-                                  ? "bg-[#292923]/[0.06]"
-                                  : "hover:bg-[#FFFFFF]"
-                              )}
-                            >
-                              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#292923]/10 bg-[#F5F0E7] text-[#986443] transition-colors group-hover:border-[#986443]/40">
-                                <Icon className="h-3.5 w-3.5" />
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-[#292923]">
-                                  {opt.label}
-                                </p>
-                                <p className="mt-0.5 text-[11px] leading-snug text-[#5C594F]">
-                                  {opt.description}
-                                </p>
-                              </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                  <span>{item.label}</span>
+                </Link>
+              </motion.div>
             );
           })}
         </nav>
 
-        {/* Right: Auth + Workspace CTA + Mobile Nav Toggle */}
+        {/* Right: Search + Auth + Mobile Nav Toggle */}
         <div className="flex items-center gap-2">
-          <Link
-            href="/signin"
-            className="hidden rounded-lg px-3 py-2 text-xs font-medium text-[#5C594F] transition-colors hover:bg-[#292923]/[0.05] hover:text-[#292923] sm:inline-flex"
+          <motion.button
+            type="button"
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={() => setSearchOpen(true)}
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] px-2.5 text-xs text-[#625A50] transition-colors hover:bg-[#EFE8DC] hover:text-[#292923] cursor-pointer"
+            aria-label="Open global search"
           >
-            Sign in
-          </Link>
-          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}>
+            <Search className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">Search</span>
+            <kbd className="hidden rounded border border-[#D8CEC0] bg-[#F5F0E7] px-1.5 py-0.5 font-mono-num text-[10px] text-[#70675C] lg:inline">
+              ⌘K
+            </kbd>
+          </motion.button>
+
+          <motion.div
+            whileHover={{ y: -1 }}
+            whileTap={{ scale: 0.97 }}
+            className="hidden sm:block"
+          >
+            <Link
+              href="/signin"
+              className="inline-flex h-9 items-center rounded-lg border border-[#9C8E7E] bg-[#FFFDFA] px-3.5 text-xs font-medium text-[#75492F] transition-colors hover:bg-[#EFE8DC]"
+            >
+              Sign in
+            </Link>
+          </motion.div>
+
+          <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
             <Link
               href="/signup"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#292923] px-3.5 py-2 text-xs font-medium text-[#F5F0E7] transition-colors hover:bg-[#3A3A32]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#75492F] px-3.5 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#633D28]"
             >
               <span>Get started</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -359,7 +269,7 @@ export function TopNavbar({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#292923]/15 bg-[#FAF7F2] text-[#292923] md:hidden cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] text-[#292923] md:hidden cursor-pointer"
             aria-label="Toggle mobile menu"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -367,7 +277,7 @@ export function TopNavbar({
         </div>
       </div>
 
-      {/* Mobile Expandable Menu */}
+      {/* Mobile Menu */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
@@ -375,30 +285,105 @@ export function TopNavbar({
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden border-t border-[#292923]/10 bg-[#FAF7F2] md:hidden"
+            className="overflow-hidden border-t border-[#D8CEC0] bg-[#FFFDFA] md:hidden"
           >
-            <div className="space-y-4 px-4 py-4">
-              {NAV_SECTIONS.map((sec) => (
-                <div key={sec.id} className="space-y-1.5">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-[#986443]">
-                    {sec.label}
-                  </p>
-                  <div className="grid grid-cols-1 gap-1">
-                    {sec.options.map((opt) => (
-                      <Link
-                        key={opt.href}
-                        href={opt.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="rounded-lg px-2.5 py-2 text-xs font-medium text-[#292923] hover:bg-[#292923]/[0.05]"
-                      >
-                        {opt.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 gap-1.5 px-4 py-3">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium text-[#292923] hover:bg-[#EFE8DC]"
+                  >
+                    <Icon className="h-4 w-4 text-[#75492F]" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+              <Link
+                href="/signin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-1 flex items-center gap-2.5 rounded-lg border border-[#9C8E7E] px-3 py-2.5 text-xs font-medium text-[#75492F]"
+              >
+                <Activity className="h-4 w-4" />
+                <span>Sign in</span>
+              </Link>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Global Search Dialog (Ctrl/Cmd + K) */}
+      <AnimatePresence>
+        {searchOpen && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-20">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSearchOpen(false)}
+              className="fixed inset-0 bg-[#292923]/35 backdrop-blur-[2px]"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ duration: 0.16 }}
+              className="relative z-10 w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#D8CEC0] bg-[#FFFDFA] shadow-[0_8px_24px_rgba(41,41,35,0.12)]"
+              role="dialog"
+              aria-label="Global resource search"
+            >
+              <div className="flex items-center gap-3 border-b border-[#D8CEC0] px-4 py-3">
+                <Search className="h-4 w-4 text-[#70675C]" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && searchItems[0]) {
+                      router.push(searchItems[0].href);
+                      setSearchOpen(false);
+                    }
+                  }}
+                  placeholder="Search datasets, benchmarks, models, or voice profiles..."
+                  className="w-full bg-transparent text-sm text-[#292923] placeholder:text-[#70675C] focus:outline-none"
+                />
+                <button
+                  onClick={() => setSearchOpen(false)}
+                  className="rounded px-1.5 py-0.5 font-mono-num text-[10px] text-[#70675C] hover:bg-[#EFE8DC] cursor-pointer"
+                >
+                  ESC
+                </button>
+              </div>
+              <div className="max-h-80 overflow-y-auto p-2">
+                {searchItems.length === 0 ? (
+                  <p className="px-3 py-6 text-center text-xs text-[#625A50]">
+                    No matching resources. Try &ldquo;Hindi&rdquo;, &ldquo;Bulbul&rdquo;, or &ldquo;Breath&rdquo;.
+                  </p>
+                ) : (
+                  searchItems.map((item, idx) => (
+                    <Link
+                      key={`${item.group}-${item.label}-${idx}`}
+                      href={item.href}
+                      onClick={() => setSearchOpen(false)}
+                      className="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs transition-colors hover:bg-[#EFE8DC]"
+                    >
+                      <div>
+                        <p className="font-semibold text-[#292923]">{item.label}</p>
+                        <p className="text-[11px] text-[#625A50]">{item.sub}</p>
+                      </div>
+                      <span className="rounded-full bg-[#EFE8DC] px-2 py-0.5 font-mono-num text-[10px] text-[#75492F]">
+                        {item.group}
+                      </span>
+                    </Link>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </header>

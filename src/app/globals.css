@@ -1,53 +1,70 @@
 @import "tailwindcss";
 
 :root {
-  --bg-ivory: #f5f0e7;
-  --bg-surface: #faf7f2;
-  --bg-elevated: #ffffff;
-  --bg-muted: #ebe4d7;
-  --border-warm: rgba(41, 41, 35, 0.1);
-  --border-strong: rgba(41, 41, 35, 0.2);
+  --brand-ivory: #f5f0e7;
+  --surface: #fffdfa;
+  --surface-muted: #efe8dc;
+  --surface-hover: #eae1d2;
+  --border: #d8cec0;
+  --border-control: #9c8e7e;
 
-  --ink-charcoal: #292923;
-  --ink-secondary: #5c594f;
-  --ink-muted: #858073;
+  --brand-charcoal: #292923;
+  --text-secondary: #625a50;
+  --text-muted: #70675c;
 
-  --accent-myna: #986443;
-  --accent-myna-hover: #7f5134;
-  --accent-gold: #e4b343;
-  --accent-gold-soft: #f8ecd0;
+  --brand-myna: #986443;
+  --brand-action: #75492f;
+  --brand-action-hover: #633d28;
+  --brand-action-pressed: #50301f;
 
-  --status-pass: #2d6a4f;
-  --status-pass-bg: #e6f2ec;
-  --status-warn: #b4690e;
-  --status-warn-bg: #fbf0dc;
-  --status-fail: #b84a39;
-  --status-fail-bg: #fae9e6;
+  --brand-gold: #e4b343;
+  --brand-gold-hover: #d5a12f;
+  --brand-gold-pressed: #c58f24;
+
+  --success: #245c43;
+  --success-bg: #e4f1e8;
+  --warning: #81521b;
+  --warning-bg: #fcedd0;
+  --danger: #a32e39;
+  --danger-bg: #fbe8e9;
+  --info: #315c78;
+  --info-bg: #e7f0f6;
+
+  --workbench: #292923;
+  --workbench-grid: #48463e;
+  --workbench-text: #f5f0e7;
+  --workbench-muted: #c5bdb0;
 }
 
 @theme inline {
-  --color-background: var(--bg-ivory);
-  --color-foreground: var(--ink-charcoal);
-  --color-surface: var(--bg-surface);
-  --color-muted: var(--bg-muted);
-  --color-border: var(--border-warm);
-  --color-myna: var(--accent-myna);
-  --color-gold: var(--accent-gold);
+  --color-background: var(--brand-ivory);
+  --color-foreground: var(--brand-charcoal);
+  --color-surface: var(--surface);
+  --color-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-myna: var(--brand-myna);
+  --color-action: var(--brand-action);
+  --color-gold: var(--brand-gold);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 * {
-  border-color: var(--border-warm);
+  border-color: var(--border);
 }
 
 html,
 body {
-  background-color: var(--bg-ivory);
-  color: var(--ink-charcoal);
+  background-color: var(--brand-ivory);
+  color: var(--brand-charcoal);
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-action);
+  outline-offset: 2px;
 }
 
 .font-mono-num {
