@@ -1,0 +1,146 @@
+{
+  "bias": [
+    0.26570909885047406,
+    -0.24100261932028863,
+    -0.02470647953018541
+  ],
+  "evaluation": {
+    "held_out": {
+      "accepted": 478,
+      "accepted_accuracy": 1.0,
+      "accuracy_including_abstentions": 0.995833,
+      "confusion": {
+        "noise_like_signal": {
+          "noise_like_signal": 158,
+          "periodic_signal": 0,
+          "quiet_signal": 0,
+          "unresolved": 2
+        },
+        "periodic_signal": {
+          "noise_like_signal": 0,
+          "periodic_signal": 160,
+          "quiet_signal": 0,
+          "unresolved": 0
+        },
+        "quiet_signal": {
+          "noise_like_signal": 0,
+          "periodic_signal": 0,
+          "quiet_signal": 160,
+          "unresolved": 0
+        }
+      },
+      "correct": 478,
+      "count": 480,
+      "coverage": 0.995833
+    },
+    "validation": {
+      "accepted": 357,
+      "accepted_accuracy": 1.0,
+      "accuracy_including_abstentions": 0.991667,
+      "confusion": {
+        "noise_like_signal": {
+          "noise_like_signal": 119,
+          "periodic_signal": 0,
+          "quiet_signal": 0,
+          "unresolved": 1
+        },
+        "periodic_signal": {
+          "noise_like_signal": 0,
+          "periodic_signal": 120,
+          "quiet_signal": 0,
+          "unresolved": 0
+        },
+        "quiet_signal": {
+          "noise_like_signal": 0,
+          "periodic_signal": 0,
+          "quiet_signal": 118,
+          "unresolved": 2
+        }
+      },
+      "correct": 357,
+      "count": 360,
+      "coverage": 0.991667
+    }
+  },
+  "features": [
+    "rms_dbfs",
+    "zero_crossing_rate",
+    "periodicity",
+    "crest_factor",
+    "lag_one"
+  ],
+  "id": "shruti-signal-v1",
+  "labels": [
+    "quiet_signal",
+    "periodic_signal",
+    "noise_like_signal"
+  ],
+  "lower": [
+    -125.85995383036828,
+    -0.053876939976869806,
+    -0.1085282107785265,
+    -0.09913966686175807,
+    -0.7938156433734808
+  ],
+  "mean": [
+    -44.16781813429097,
+    0.2665036515388628,
+    0.556641102511047,
+    2.091025066094299,
+    0.5384221362969929
+  ],
+  "scale": [
+    23.439815321473127,
+    0.21550775990747922,
+    0.434112843114106,
+    0.3965586674470323,
+    0.5044414674495398
+  ],
+  "threshold": 0.7,
+  "training": {
+    "algorithm": "multiclass softmax regression",
+    "epochs": 220,
+    "l2": 0.002,
+    "learning_rate": 0.18,
+    "split_seeds": {
+      "test": 40157,
+      "train": 71821,
+      "validation": 86319
+    },
+    "synthetic_only": true,
+    "test_count": 480,
+    "train_count": 1200,
+    "unique_pcm_windows": 2040,
+    "validation_count": 360
+  },
+  "upper": [
+    -4.190161093548491,
+    0.7721867991317994,
+    1.1082589933865887,
+    3.476825476688362,
+    1.1243079113311143
+  ],
+  "weights": [
+    [
+      -2.720701548938636,
+      0.07171272235076895,
+      0.10318646517037951,
+      -0.27858420988532123,
+      -0.1871043753059644
+    ],
+    [
+      1.3982962980587408,
+      -0.6860734008873242,
+      0.9029552129196086,
+      -0.40859191552550117,
+      0.5572344750879571
+    ],
+    [
+      1.3224052508798978,
+      0.6143606785365546,
+      -1.0061416780899868,
+      0.6871761254108221,
+      -0.37013009978199274
+    ]
+  ]
+}
