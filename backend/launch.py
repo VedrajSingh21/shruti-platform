@@ -1,0 +1,87 @@
+"""Start the existing Next frontend and private API on loopback."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--local-account",
+        action="store_true",
+        help="Enable local-only password registration; otherwise GitHub OAuth only.",
+    )
+    parser.add_argument(
+        "--production",
+        action="store_true",
+        help="Serve already built Next application.",
+    )
+    args = parser.parse_args()
+    env = os.environ.copy()
+    env.setdefault("SHRUTI_APP_ORIGIN", "http://localhost:3000")
+    env.setdefault("SHRUTI_DATABASE", str(ROOT / "private" / "shruti.sqlite3"))
+    if args.local_account:
+        env["SHRUTI_LOCAL_AUTH"] = "1"
+    if not shutil.which("npm"):
+        raise SystemExit("Install Node.js 24 and npm first.")
+    if not (ROOT / "node_modules").is_dir():
+        raise SystemExit("Run npm ci --legacy-peer-deps first.")
+    api = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "shruti_backend.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+            "--no-access-log",
+        ],
+        cwd=ROOT / "backend",
+        env=env,
+    )
+    next_cmd = [
+        "npm",
+        "run",
+        "start" if args.production else "dev",
+        "--",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        "3000",
+    ]
+    if os.name == "nt":
+        next_cmd = ["cmd", "/d", "/c", *next_cmd]
+    front = None
+    try:
+        front = subprocess.Popen(next_cmd, cwd=ROOT, env=env)
+        print(
+            "Shruti: http://localhost:3000 (private API at 127.0.0.1:8000)", flush=True
+        )
+        while api.poll() is None and front.poll() is None:
+            time.sleep(0.25)
+        return api.returncode or front.returncode or 0
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        for p in (front, api):
+            if p is not None and p.poll() is None:
+                p.terminate()
+        for p in (front, api):
+            if p is not None:
+                try:
+                    p.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

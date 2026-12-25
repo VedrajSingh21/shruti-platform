@@ -47,8 +47,7 @@ was used for training or reported as evidence.
 ## Use and limitations
 
 Open Voice Anatomy and select or upload a recording. The server runs the local
-**Signal
-model** automatically as part of analysis. Each evaluated window can be listened to directly. Export the JSON
+**Signal model** automatically as part of analysis. The summary and exported timestamped windows help direct listening. Export the JSON
 report for reproducibility (contains audio and model SHA-256, no raw WAV).
 Existing human annotation and deterministic measurements remain separate.
 Long clips are sampled at up to 300 evenly spaced full windows, not exhaustively
@@ -61,7 +60,7 @@ absence of speech, periodic as a person speaking, or noise-like as breathing.
 ## Reproduce
 
 ```sh
-pip install -e '.[dev]'
+python -m pip install -r backend/requirements.txt
 cd backend
 python train_signal_model.py --output /tmp/signal-v1-retrained.json
 python -c "from shruti_backend.acoustic_model import model_info; print(model_info())"
@@ -69,7 +68,7 @@ python -c "from shruti_backend.acoustic_model import model_info; print(model_inf
 
 On Windows, use a writable output path of your choice. Floating-point
 parameters may differ slightly across platforms; evaluation counts and
-predictions should be checked, not assumed. The packaged model uses ordinary
+predictions should be checked, not assumed. The included model uses ordinary
 JSON, no executable weight files and no paid dependencies.
 
 Next research step: obtain explicitly consented, independently annotated
