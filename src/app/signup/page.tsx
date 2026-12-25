@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { MynaLogo } from "@/components/myna-logo";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/primitives";
 
 export default function SignUpPage() {
@@ -15,47 +16,15 @@ export default function SignUpPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [accepted, setAccepted] = useState(true);
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (name.trim().length < 2) {
-      setError("Please enter your full name.");
-      return;
-    }
-    if (!email.trim() || !email.includes("@")) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-    if (!accepted) {
-      setError("Please accept the developer workspace & data privacy terms.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      localStorage.setItem(
-        "shruti_user",
-        JSON.stringify({
-          name: name.trim(),
-          org: org.trim() || "Independent Developer",
-          email: email.trim(),
-          createdAt: new Date().toISOString(),
-        })
-      );
-    } catch {
-      // ignore storage errors
-    }
-    setTimeout(() => {
-      router.push("/dashboard");
-    }, 350);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();setLoading(true);setError(null);
+    try{await api("/auth/register",{name,email,password,accepted});router.push("/dashboard");}
+    catch(e){setError(e instanceof Error?e.message:"Registration failed.");}
+    finally{setLoading(false);}
   };
 
   return (
@@ -97,16 +66,7 @@ export default function SignUpPage() {
             type="button"
             variant="outline"
             className="w-full"
-            onClick={() => {
-              localStorage.setItem(
-                "shruti_user",
-                JSON.stringify({
-                  name: "GitHub Developer",
-                  email: "github-dev@shruti.local",
-                })
-              );
-              router.push("/dashboard");
-            }}
+            onClick={() => window.location.assign(new URL("/api/v1/auth/github",window.location.origin).href)}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
               <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />

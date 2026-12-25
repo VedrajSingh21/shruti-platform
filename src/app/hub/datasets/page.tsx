@@ -9,13 +9,16 @@ import {
   Card,
   SectionHeader,
 } from "@/components/ui/primitives";
-import { DATASETS } from "@/lib/mock-data";
+import { api, useWorkspace } from "@/lib/api";
 
 export default function DatasetsPage() {
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
 
-  const filtered = DATASETS.filter(
+  const {data,error,refresh}=useWorkspace();
+  const [name,setName]=useState(""),[language,setLanguage]=useState("hi-IN"),[license,setLicense]=useState(""),[notice,setNotice]=useState("");
+  const create=async()=>{try{await api("/datasets",{name,language,license});setShowCreate(false);setName("");setLicense("");setNotice("Private dataset created.");refresh();}catch(e){setNotice(e instanceof Error?e.message:"Unable to save.");}};
+  const filtered = data.datasets.filter(
     (d) =>
       d.name.toLowerCase().includes(query.toLowerCase()) ||
       d.category.toLowerCase().includes(query.toLowerCase()) ||
@@ -44,31 +47,32 @@ export default function DatasetsPage() {
         {showCreate && (
           <Card className="p-4 space-y-3 border-[#986443]/40">
             <h2 className="text-sm font-semibold text-[#292923]">
-              Create Dataset (Preview Form)
+              Create Private Dataset
             </h2>
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
               <input
                 type="text"
+                value={name} onChange={e=>setName(e.target.value)}
                 placeholder="Dataset slug (e.g. hi-bank-numbers-v1)"
                 className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"
               />
               <input
                 type="text"
-                placeholder="Language (e.g. hi-IN)"
+                value={language} onChange={e=>setLanguage(e.target.value)} placeholder="Language (e.g. hi-IN)"
                 className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"
               />
               <input
                 type="text"
-                placeholder="License & Consent note"
+                value={license} onChange={e=>setLicense(e.target.value)} placeholder="License & Consent note"
                 className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"
               />
             </div>
             <p className="text-[11px] text-[#5C594F]">
-              File upload and SHA-256 deduplication will connect to Supabase
-              Storage via FastAPI `/api/v1/datasets`.
-            </p>
+              Recordings can be assigned to this dataset in Voice Anatomy. Only private storage is enabled.
+            </p><Button variant="primary" size="sm" onClick={create}>Create dataset</Button>
           </Card>
         )}
+        {(notice||error)&&<p role="status" className="text-xs text-[#986443]">{notice||error}</p>}
 
         <div className="flex items-center gap-2 rounded-lg border border-[#C8BCAB] bg-[#FAF7F2] px-3 py-2">
           <Search className="h-4 w-4 text-[#7D796D]" />
@@ -82,6 +86,7 @@ export default function DatasetsPage() {
         </div>
 
         <div className="space-y-4">
+          {!filtered.length&&<p className="text-xs text-[#5C594F]">No private datasets yet.</p>}
           {filtered.map((ds) => {
             const totalIssues =
               ds.validationIssues.missingTranscripts +
@@ -108,7 +113,7 @@ export default function DatasetsPage() {
                   </div>
                   <Badge variant={totalIssues === 0 ? "pass" : "warn"}>
                     {totalIssues === 0
-                      ? "Validation Clean"
+                      ? ds.samples ? "Technical Checks Clean" : "Empty Dataset"
                       : `${totalIssues} Technical Flags`}
                   </Badge>
                 </div>

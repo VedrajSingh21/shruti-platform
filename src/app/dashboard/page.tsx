@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import {
   Activity,
@@ -15,14 +17,13 @@ import {
   SectionHeader,
   StatusNotice,
 } from "@/components/ui/primitives";
-import {
-  BENCHMARKS,
-  DATASETS,
-  EXPERIMENTS,
-  VOICE_PROFILES,
-} from "@/lib/mock-data";
+import { useWorkspace,useCatalog } from "@/lib/api";
 
 export default function DashboardPage() {
+  const {data,error}=useWorkspace();
+  const {data:catalog}=useCatalog();
+  const {datasets:DATASETS,profiles:VOICE_PROFILES,experiments:EXPERIMENTS}=data;
+  const BENCHMARKS=catalog.benchmarks;
   return (
     <AppShell>
       <div className="space-y-6">
@@ -50,23 +51,20 @@ export default function DashboardPage() {
           }
         />
 
-        <StatusNotice title="Frontend Preview">
-          Showing pilot workspace fixtures. FastAPI endpoints, PostgreSQL
-          persistence, and Sarvam API execution will connect in the backend phase.
-        </StatusNotice>
+        <StatusNotice title="Private Workspace">{error || "Live local data. Drafts and automated observations are not verified speech research."}</StatusNotice>
 
         {/* Summary Metrics */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricTile
             label="Active Datasets"
             value={`${DATASETS.length}`}
-            subtext="228 total audio samples"
+            subtext={`${data.samples.length} saved audio samples`}
             accent="myna"
           />
           <MetricTile
             label="Voice Profiles"
             value={`${VOICE_PROFILES.length}`}
-            subtext="Human & Bulbul baselines"
+            subtext="Measured references"
             accent="gold"
           />
           <MetricTile
@@ -78,7 +76,7 @@ export default function DashboardPage() {
           <MetricTile
             label="Experiments"
             value={`${EXPERIMENTS.length}`}
-            subtext="1 awaiting human review"
+            subtext={`${EXPERIMENTS.filter(e=>e.verificationStatus!=="Verified").length} unverified records`}
           />
         </div>
 

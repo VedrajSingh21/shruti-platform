@@ -17,12 +17,7 @@ import {
 } from "lucide-react";
 import { MynaLogo } from "./myna-logo";
 import { cn } from "@/lib/utils";
-import {
-  BENCHMARKS,
-  DATASETS,
-  MODEL_REGISTRY,
-  VOICE_PROFILES,
-} from "@/lib/mock-data";
+import { api, useCatalog, useWorkspace } from "@/lib/api";
 
 interface NavItem {
   id: string;
@@ -78,6 +73,13 @@ export function TopNavbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const {data}=useWorkspace();
+  const {data:catalog}=useCatalog();
+  const {datasets:DATASETS,profiles:VOICE_PROFILES}=data;
+  const {benchmarks:BENCHMARKS,models:MODEL_REGISTRY}=catalog;
+  const [user,setUser]=useState<{name:string}|null>(null);
+  useEffect(()=>{const c=new AbortController();api<{user:{name:string}|null}>("/auth/session",undefined,c.signal).then(r=>setUser(r.user)).catch(()=>{});return()=>c.abort();},[pathname]);
+  async function logout(){try{await api("/auth/logout",{});setUser(null);window.location.assign(new URL("/signin",window.location.origin).href);}catch{window.alert("Unable to sign out. Try again.");}}
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const searchItems = useMemo(() => {
@@ -117,11 +119,11 @@ export function TopNavbar({
           it.group.toLowerCase().includes(q)
       )
       .slice(0, 10);
-  }, [searchQuery]);
+  }, [searchQuery,DATASETS,VOICE_PROFILES,BENCHMARKS,MODEL_REGISTRY]);
 
   useEffect(() => {
-    setMobileMenuOpen(false);
-    setSearchOpen(false);
+    const timer=window.setTimeout(()=>{setMobileMenuOpen(false);setSearchOpen(false);},0);
+    return ()=>window.clearTimeout(timer);
   }, [pathname]);
 
   useEffect(() => {
@@ -249,19 +251,20 @@ export function TopNavbar({
             className="hidden sm:block"
           >
             <Link
-              href="/signin"
+              href={user?"/dashboard":"/signin"}
               className="inline-flex h-9 items-center rounded-lg border border-[#9C8E7E] bg-[#FFFDFA] px-3.5 text-xs font-medium text-[#75492F] transition-colors hover:bg-[#EFE8DC]"
             >
-              Sign in
+              {user?"Workspace":"Sign in"}
             </Link>
           </motion.div>
 
           <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
             <Link
-              href="/signup"
+              href={user?"/signin":"/signup"}
+              onClick={e=>{if(user){e.preventDefault();void logout();}}}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#75492F] px-3.5 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#633D28]"
             >
-              <span>Get started</span>
+              <span>{user?"Sign out":"Get started"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </motion.div>
@@ -304,11 +307,11 @@ export function TopNavbar({
               })}
               <Link
                 href="/signin"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={e => {setMobileMenuOpen(false);if(user){e.preventDefault();void logout();}}}
                 className="mt-1 flex items-center gap-2.5 rounded-lg border border-[#9C8E7E] px-3 py-2.5 text-xs font-medium text-[#75492F]"
               >
                 <Activity className="h-4 w-4" />
-                <span>Sign in</span>
+                <span>{user?"Sign out":"Sign in"}</span>
               </Link>
             </div>
           </motion.div>

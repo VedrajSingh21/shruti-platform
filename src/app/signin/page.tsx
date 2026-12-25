@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { MynaLogo } from "@/components/myna-logo";
+import { api } from "@/lib/api";
 import { Button } from "@/components/ui/primitives";
 
 export default function SignInPage() {
@@ -16,54 +17,17 @@ export default function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!email.trim() || !email.includes("@")) {
-      setError("Please enter a valid developer email address.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-    setLoading(true);
-    try {
-      localStorage.setItem(
-        "shruti_user",
-        JSON.stringify({
-          email: email.trim(),
-          name: email.split("@")[0],
-          signedInAt: new Date().toISOString(),
-        })
-      );
-    } catch {
-      // ignore storage errors
-    }
-    setTimeout(() => {
-      router.push("/dashboard");
-    }, 350);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault(); setLoading(true); setError(null);
+    try { await api("/auth/login",{email,password}); router.push("/dashboard"); }
+    catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}
+    finally{setLoading(false);}
   };
-
-  const handleGithubSignIn = () => {
-    setLoading(true);
-    try {
-      localStorage.setItem(
-        "shruti_user",
-        JSON.stringify({
-          email: "github-dev@shruti.local",
-          name: "GitHub Developer",
-          provider: "github",
-          signedInAt: new Date().toISOString(),
-        })
-      );
-    } catch {
-      // ignore
-    }
-    setTimeout(() => {
-      router.push("/dashboard");
-    }, 300);
-  };
+  const handleGithubSignIn = () => {window.location.assign(new URL("/api/v1/auth/github",window.location.origin).href);};
+  React.useEffect(()=>{
+    const auth=new URLSearchParams(window.location.search).get("auth");
+    api<{localAuth:boolean}>("/auth/session").then(s=>{if(auth)setError(auth==="unconfigured"?"GitHub OAuth is not configured on the server.":"GitHub sign-in failed; try again.");else if(!s.localAuth)setError("Use GitHub to sign in. Local password accounts are disabled.");}).catch(e=>setError(e.message));
+  },[]);
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[#F5F0E7] px-4 py-8 text-[#292923] sm:px-8">
@@ -191,7 +155,7 @@ export default function SignInPage() {
         </div>
 
         <p className="mt-5 text-center text-[11px] text-[#858073]">
-          Frontend session preview. Supabase Auth & API tokens will connect in the backend phase.
+          Server-managed authentication. Local password access is optional; GitHub sign-in requires server configuration.
         </p>
       </motion.div>
 

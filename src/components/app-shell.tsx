@@ -164,7 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="font-mono-num text-[10px] text-[#858073]">
             shruti-workspace
           </p>
-          <p className="text-[11px] text-[#5C594F]">Bulbul v4 Pro • Voice AI</p>
+          <p className="text-[11px] text-[#5C594F]">Sarvam’s latest TTS model • Voice AI</p>
         </div>
       </div>
     </div>

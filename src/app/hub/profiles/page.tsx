@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, {useState} from "react";
 import { Download } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -9,10 +9,14 @@ import {
   Card,
   SectionHeader,
 } from "@/components/ui/primitives";
-import { VOICE_PROFILES } from "@/lib/mock-data";
+import { api,useWorkspace } from "@/lib/api";
 import type { VoiceProfile } from "@/lib/types";
 
 export default function VoiceProfilesPage() {
+  const {data,error,refresh}=useWorkspace();const VOICE_PROFILES=data.profiles;
+  const [name,setName]=useState(""),[ids,setIds]=useState<string[]>([]),[notice,setNotice]=useState("");
+  async function create(){try{await api("/profiles",{name,sample_ids:ids});setName("");setIds([]);setNotice("Measured profile saved.");refresh();}catch(e){setNotice(e instanceof Error?e.message:"Profile failed.");}}
+
   const exportProfile = (profile: VoiceProfile) => {
     const blob = new Blob([JSON.stringify(profile, null, 2)], {
       type: "application/json",
@@ -34,6 +38,12 @@ export default function VoiceProfilesPage() {
           description="Reusable behavioral acoustic profiles capturing pitch, breath, pause, and rhythm distributions—never unauthorized voice cloning."
         />
 
+        <Card className="p-4 space-y-3">
+          <input aria-label="Profile name" placeholder="New acoustic profile" value={name} onChange={e=>setName(e.target.value)} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-xs"/>
+          <div className="flex flex-wrap gap-2 text-xs">{data.samples.map(a=><label key={a.id} className="flex items-center gap-1"><input type="checkbox" checked={ids.includes(a.id)} onChange={e=>setIds(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/>{a.title}</label>)}</div>
+          <Button variant="primary" size="sm" onClick={create} disabled={!name.trim()||!ids.length}>Save measured profile</Button>
+          {(notice||error)&&<p className="text-xs text-[#986443]" role="status">{notice||error}</p>}
+        </Card>
         <div className="grid gap-5 lg:grid-cols-2">
           {VOICE_PROFILES.map((vp) => (
             <Card key={vp.id} className="p-5 space-y-4">
@@ -68,37 +78,37 @@ export default function VoiceProfilesPage() {
                 <div>
                   <span className="text-[#7D796D]">Mean Pitch (F0)</span>
                   <p className="font-mono-num font-semibold text-[#292923]">
-                    {vp.pitchMeanHz} Hz
+                    {vp.pitchMeanHz ?? "—"} Hz
                   </p>
                 </div>
                 <div>
                   <span className="text-[#7D796D]">Speaking Rate</span>
                   <p className="font-mono-num font-semibold text-[#292923]">
-                    {vp.speakingRateSps} syl/s
+                    {vp.speakingRateSps ?? "—"} syl/s
                   </p>
                 </div>
                 <div>
                   <span className="text-[#7D796D]">Mean Breath</span>
                   <p className="font-mono-num font-semibold text-[#292923]">
-                    {vp.meanBreathMs} ms
+                    {vp.meanBreathMs ?? "—"} ms
                   </p>
                 </div>
                 <div>
                   <span className="text-[#7D796D]">Breath Intensity SD</span>
                   <p className="font-mono-num font-semibold text-[#292923]">
-                    {vp.breathIntensityStdDb} dB
+                    {vp.breathIntensityStdDb ?? "—"} dB
                   </p>
                 </div>
                 <div>
                   <span className="text-[#7D796D]">Mean Pause</span>
                   <p className="font-mono-num font-semibold text-[#292923]">
-                    {vp.meanPauseMs} ms
+                    {vp.meanPauseMs ?? "—"} ms
                   </p>
                 </div>
                 <div>
                   <span className="text-[#7D796D]">Speech : Silence</span>
                   <p className="font-mono-num font-semibold text-[#292923]">
-                    {vp.speechToSilenceRatio}:1
+                    {vp.speechToSilenceRatio ?? "—"}:1
                   </p>
                 </div>
               </div>
