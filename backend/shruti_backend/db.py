@@ -33,6 +33,34 @@ CREATE TABLE IF NOT EXISTS reviews(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFE
     created TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS dataset_owner ON datasets(owner);
 CREATE INDEX IF NOT EXISTS experiment_owner ON experiments(owner);
+CREATE TABLE IF NOT EXISTS research_runs(
+    id TEXT PRIMARY KEY, experiment TEXT NOT NULL REFERENCES experiments(id), owner TEXT NOT NULL REFERENCES users(id),
+    role TEXT NOT NULL CHECK(role IN ('baseline','variant')), ordinal INTEGER NOT NULL,
+    settings_digest TEXT NOT NULL, stage TEXT NOT NULL, sample_id TEXT REFERENCES audio(id),
+    audio_digest TEXT, transcript TEXT, tts_receipt TEXT, asr_receipt TEXT,
+    automated_screen TEXT, failure TEXT, created TEXT NOT NULL, updated TEXT NOT NULL,
+    UNIQUE(experiment,role));
+CREATE TABLE IF NOT EXISTS listening_invites(
+    id TEXT PRIMARY KEY, experiment TEXT NOT NULL UNIQUE REFERENCES experiments(id),
+    owner TEXT NOT NULL REFERENCES users(id), token_digest TEXT NOT NULL UNIQUE,
+    reviewer TEXT REFERENCES users(id), expires INTEGER NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS listening_trials(
+    id TEXT PRIMARY KEY, invite TEXT NOT NULL REFERENCES listening_invites(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL REFERENCES research_runs(id),
+    sequence INTEGER NOT NULL, served_at TEXT, heard TEXT, heard_at TEXT, judgment TEXT, judged_at TEXT,
+    UNIQUE(invite,sequence), UNIQUE(invite,run_id));
+CREATE INDEX IF NOT EXISTS research_owner ON research_runs(owner,experiment);
+CREATE TABLE IF NOT EXISTS confirmation_links(
+    experiment TEXT PRIMARY KEY REFERENCES experiments(id),
+    root TEXT NOT NULL REFERENCES experiments(id), idx INTEGER NOT NULL CHECK(idx BETWEEN 1 AND 5),
+    UNIQUE(root,idx));
+CREATE TABLE IF NOT EXISTS dataset_revisions(
+    id TEXT PRIMARY KEY, dataset TEXT NOT NULL REFERENCES datasets(id) ON DELETE CASCADE,
+    owner TEXT NOT NULL REFERENCES users(id), version INTEGER NOT NULL,
+    manifest TEXT NOT NULL, manifest_digest TEXT NOT NULL, created TEXT NOT NULL,
+    UNIQUE(dataset,version));
+
 """
 
 
@@ -60,8 +88,15 @@ class Database:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as c:
             c.execute("PRAGMA journal_mode=WAL")
+            version = c.execute("PRAGMA user_version").fetchone()[0]
+            if version > 2:
+                raise RuntimeError("Database belongs to a newer Shruti version.")
             c.executescript(SCHEMA)
-            c.execute("PRAGMA user_version=1")
+            if "served_at" not in {
+                r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
+            }:
+                c.execute("ALTER TABLE listening_trials ADD COLUMN served_at TEXT")
+            c.execute("PRAGMA user_version=2")
 
     @contextmanager
     def connect(self, write=False):

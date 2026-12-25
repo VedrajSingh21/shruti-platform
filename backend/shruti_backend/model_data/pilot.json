@@ -1,0 +1,172 @@
+{
+  "suite": "pilot-v1",
+  "version": "1.0.0-draft",
+  "review_status": "RECONSTRUCTED_UNREVIEWED_DRAFT",
+  "notes": "Reconstructed synthetic pilot draft aligned with Shruti protocol. Requires independent fluent Hindi speaker review before live synthesis. P06 is held pending synthetic phone-identifier replacement.",
+  "language": "hi-IN",
+  "cases": [
+    {
+      "id": "P01",
+      "entity_type": "currency",
+      "expected": {
+        "target_role": "current_installment",
+        "amount": "105000",
+        "unit": "INR"
+      },
+      "baseline": "आपकी किस्त ₹1,05,000 है।",
+      "variants": {
+        "number_format": "आपकी किस्त ₹1.05 लाख है।",
+        "script": "Aapki kist ₹1,05,000 hai.",
+        "code_mix": "आपकी installment amount ₹1,05,000 है।",
+        "abbreviation": "आपकी किस्त Rs. 1,05,000 है।",
+        "punctuation": "आपकी किस्त: ₹1,05,000 है।",
+        "context": "पिछली किस्त ₹1,50,000 थी, लेकिन इस बार आपकी किस्त ₹1,05,000 है।"
+      }
+    },
+    {
+      "id": "P02",
+      "entity_type": "date",
+      "expected": {
+        "target_role": "payment_due_date",
+        "date": "2027-01-03"
+      },
+      "baseline": "भुगतान की आखिरी तारीख 3 जनवरी 2027 है।",
+      "variants": {
+        "number_format": "भुगतान की आखिरी तारीख 03/01/2027 है।",
+        "script": "Bhugtan ki aakhri taareekh 3 January 2027 hai.",
+        "code_mix": "Payment की due date 3 जनवरी 2027 है।",
+        "abbreviation": "भुगतान की आखिरी तारीख 3 जन. 2027 है।",
+        "punctuation": "भुगतान की आखिरी तारीख: 3 जनवरी, 2027 है।",
+        "context": "पिछली तारीख 15 दिसंबर 2026 थी, अब भुगतान की आखिरी तारीख 3 जनवरी 2027 है।"
+      }
+    },
+    {
+      "id": "P03",
+      "entity_type": "time",
+      "expected": {
+        "target_role": "appointment_time",
+        "time_24h": "19:45"
+      },
+      "baseline": "आपकी अपॉइंटमेंट शाम 7:45 बजे है।",
+      "variants": {
+        "number_format": "आपकी अपॉइंटमेंट 19:45 बजे है।",
+        "script": "Aapki appointment shaam 7:45 baje hai.",
+        "code_mix": "आपकी appointment शाम 7:45 बजे है।",
+        "abbreviation": "आपकी अपॉइंटमेंट 7:45 PM पर है।",
+        "punctuation": "आपकी अपॉइंटमेंट: शाम 7:45 बजे है।",
+        "context": "सुबह 9:30 बजे का स्लॉट रद्द हो गया, आपकी अपॉइंटमेंट शाम 7:45 बजे है।"
+      }
+    },
+    {
+      "id": "P04",
+      "entity_type": "identifier",
+      "expected": {
+        "target_role": "reference_id",
+        "characters": "01234"
+      },
+      "baseline": "आपका रेफरेंस नंबर 01234 है।",
+      "variants": {
+        "number_format": "आपका रेफरेंस नंबर शून्य एक दो तीन चार है।",
+        "script": "Aapka reference number 01234 hai.",
+        "code_mix": "आपका booking reference 01234 है।",
+        "abbreviation": "आपका Ref. No. 01234 है।",
+        "punctuation": "आपका रेफरेंस नंबर: 01234 है।",
+        "context": "पुराना रेफरेंस नंबर 98765 था, नया रेफरेंस नंबर 01234 है।"
+      }
+    },
+    {
+      "id": "P05",
+      "entity_type": "identifier",
+      "expected": {
+        "target_role": "synthetic_otp",
+        "characters": "4079"
+      },
+      "baseline": "आपका ओटीपी 4079 है।",
+      "variants": {
+        "number_format": "आपका ओटीपी चार शून्य सात नौ है।",
+        "script": "Aapka OTP 4079 hai.",
+        "code_mix": "आपका one-time password 4079 है।",
+        "punctuation": "आपका ओटीपी: 4079 है।",
+        "context": "आपका ऑर्डर नंबर 2079 है और ओटीपी 4079 है।"
+      }
+    },
+    {
+      "id": "P06",
+      "entity_type": "identifier",
+      "review_status": "HOLD_PENDING_SYNTHETIC_REPLACEMENT",
+      "notes": "No script or identifier is published while this case is held."
+    },
+    {
+      "id": "P07",
+      "entity_type": "measurement",
+      "expected": {
+        "target_role": "label_strength",
+        "value": "0.5",
+        "unit": "mg"
+      },
+      "baseline": "काल्पनिक लेबल पर मात्रा 0.5 मिलीग्राम है।",
+      "variants": {
+        "number_format": "काल्पनिक लेबल पर मात्रा शून्य दशमलव पाँच मिलीग्राम है।",
+        "script": "Kaalpanik label par maatra 0.5 mg hai.",
+        "code_mix": "काल्पनिक label पर strength 0.5 mg है।",
+        "abbreviation": "काल्पनिक लेबल पर मात्रा 0.5 mg है।",
+        "punctuation": "काल्पनिक लेबल पर मात्रा: 0.5 मिलीग्राम है।",
+        "context": "पुराने लेबल पर 5 मिलीग्राम लिखा था, नए काल्पनिक लेबल पर मात्रा 0.5 मिलीग्राम है।"
+      }
+    },
+    {
+      "id": "P08",
+      "entity_type": "measurement",
+      "expected": {
+        "target_role": "parcel_weight",
+        "value": "2.05",
+        "unit": "kg"
+      },
+      "baseline": "पार्सल का वज़न 2.05 किलोग्राम है।",
+      "variants": {
+        "number_format": "पार्सल का वज़न दो दशमलव शून्य पाँच किलोग्राम है।",
+        "script": "Parcel ka vazan 2.05 kg hai.",
+        "code_mix": "पार्सल का weight 2.05 kg है।",
+        "abbreviation": "पार्सल का वज़न 2.05 kg है।",
+        "punctuation": "पार्सल का वज़न: 2.05 किलोग्राम है।",
+        "context": "पहले पार्सल का वज़न 2.50 किलोग्राम था, इस पार्सल का वज़न 2.05 किलोग्राम है।"
+      }
+    },
+    {
+      "id": "P09",
+      "entity_type": "currency",
+      "expected": {
+        "target_role": "account_debit",
+        "amount": "50.05",
+        "unit": "INR"
+      },
+      "baseline": "आपके खाते से ₹50.05 काटे गए हैं।",
+      "variants": {
+        "number_format": "आपके खाते से पचास रुपये पाँच पैसे काटे गए हैं।",
+        "script": "Aapke khaate se ₹50.05 kaate gaye hain.",
+        "code_mix": "आपके account से ₹50.05 debit हुए हैं।",
+        "abbreviation": "आपके खाते से Rs. 50.05 काटे गए हैं।",
+        "punctuation": "आपके खाते से: ₹50.05 काटे गए हैं।",
+        "context": "पिछली बार ₹500.50 काटे गए थे, इस बार आपके खाते से ₹50.05 काटे गए हैं।"
+      }
+    },
+    {
+      "id": "P10",
+      "entity_type": "acronym_and_currency",
+      "expected": {
+        "acronym": "EMI",
+        "amount": "2500",
+        "unit": "INR"
+      },
+      "baseline": "आपकी मासिक ईएमआई ₹2,500 है।",
+      "variants": {
+        "number_format": "आपकी मासिक ईएमआई दो हज़ार पाँच सौ रुपये है।",
+        "script": "Aapki maasik EMI ₹2,500 hai.",
+        "code_mix": "आपकी monthly EMI ₹2,500 है।",
+        "abbreviation": "आपकी मासिक EMI Rs. 2,500 है।",
+        "punctuation": "आपकी मासिक ईएमआई: ₹2,500 है।",
+        "context": "कुल ब्याज ₹1,200 है, और आपकी मासिक ईएमआई ₹2,500 है।"
+      }
+    }
+  ]
+}

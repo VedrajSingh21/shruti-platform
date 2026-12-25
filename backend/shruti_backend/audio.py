@@ -16,8 +16,11 @@ def avg(values):
     return round(statistics.mean(values), 3) if values else None
 
 
-def measure(raw, title, language="und", transcript="", source="uploaded"):
-    if not SLOT.acquire(False):
+def measure(
+    raw, title, language="und", transcript="", source="uploaded", *, wait=False
+):
+    acquired = SLOT.acquire(timeout=30) if wait else SLOT.acquire(False)
+    if not acquired:
         raise ValueError("Another audio analysis is running; retry shortly.")
     try:
         data = analyze_wav(raw)
@@ -123,7 +126,9 @@ def get_audio(db, owner, sid, raw=False):
     )
 
 
-def store_audio(db, owner, raw, report, data, dataset=None):
+def store_audio(
+    db, owner, raw, report, data, dataset=None, *, run_id=None, tts_receipt=None
+):
     with db.connect(write=True) as c:
         if (
             dataset
@@ -159,6 +164,20 @@ def store_audio(db, owner, raw, report, data, dataset=None):
                 now(),
             ),
         )
+        if run_id:
+            updated = c.execute(
+                "UPDATE research_runs SET sample_id=?,audio_digest=?,tts_receipt=?,stage='tts_saved',updated=? WHERE id=? AND owner=? AND stage='tts_started'",
+                (
+                    report["id"],
+                    report["checksumSha256"],
+                    dumps(tts_receipt),
+                    now(),
+                    run_id,
+                    owner,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("Research run state changed; recording not stored.")
         if dataset:
             c.execute(
                 "UPDATE datasets SET version=version+1 WHERE id=? AND owner=?",
@@ -176,3 +195,21 @@ def list_audio(db, owner):
                 (owner,),
             )
         ]
+
+
+def reviewed_breaths(report):
+    return [
+        {
+            "id": r["id"],
+            "sample_id": report["id"],
+            "start_seconds": r["startMs"] / 1000,
+            "end_seconds": r["endMs"] / 1000,
+            "label": {
+                "verified_breath": "verified",
+                "rejected_silence": "rejected",
+            }.get(r["verification"], "unresolved"),
+            "scope": "User listening attestation; no independent reviewer verification claimed.",
+        }
+        for r in report["regions"]
+        if r["type"] == "candidate_breath" and r["verification"] != "unverified"
+    ]
