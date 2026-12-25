@@ -1,7 +1,7 @@
 """Local interface to the authenticated Shruti research agent.
 
 The CLI does not access the SQLite file directly and never handles a Sarvam key.
-It uses the optional local account login and the same authenticated API as Studio.
+It uses local email login and the same authenticated API as Studio.
 """
 
 from __future__ import annotations
@@ -100,10 +100,19 @@ def main():
                     raise RuntimeError(
                         "Use an interactive terminal for hidden password entry."
                     ) from None
-            response(
+            login = response(
                 client.post("/api/v1/auth/login", json={"email": email, "password": pw})
             )
             del pw
+            if login.get("otpRequired"):
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", getpass.GetPassWarning)
+                    try:
+                        code = getpass.getpass("Six-digit email verification code (hidden): ")
+                    except getpass.GetPassWarning:
+                        raise RuntimeError("Use an interactive terminal for hidden code entry.") from None
+                response(client.post("/api/v1/auth/otp/verify", json={"code": code.strip()}))
+                del code
             try:
                 if args.approve:
                     print(

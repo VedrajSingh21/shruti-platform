@@ -33,7 +33,7 @@ export default function SignInPage() {
     catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}
     finally{setLoading(false);}
   };
-  const openProvider = (provider: "github" | "google") => window.location.assign("/api/v1/auth/" + provider);
+  const openProvider = (provider: "github" | "google") => window.location.assign(new URL("/api/v1/auth/" + provider, window.location.origin).href);
   React.useEffect(() => {
     const controller = new AbortController();
     const auth = new URLSearchParams(window.location.search).get("auth");

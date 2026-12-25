@@ -58,13 +58,16 @@ def browser_flow(args):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        # Register only using this disposable test server's loopback fixture mode.
-        response = context.request.post(BASE + "/api/v1/auth/register", headers=HEADERS, data={
-            "name": "Synthetic UI Tester", "email": "ui-test@example.invalid",
-            "password": "ExampleOnlyPass2026!", "accepted": True,
-        })
-        assert response.ok, response.text()
-        page.goto(BASE + "/dashboard")
+        # Register interactively only against this disposable loopback fixture server.
+        page.goto(BASE + "/signup")
+        expect(page.get_by_role("button", name="Sign up with GitHub")).to_be_disabled()
+        expect(page.get_by_role("button", name="Sign up with Google")).to_be_disabled()
+        page.locator("#signup-name").fill("Synthetic UI Tester")
+        page.locator("#signup-email").fill("ui-test@example.invalid")
+        page.locator("#signup-password").fill("ExampleOnlyPass2026!")
+        page.locator("input[type=checkbox]").check()
+        page.get_by_role("button", name="Create account", exact=True).click()
+        page.wait_for_url("**/dashboard")
         expect(page.get_by_role("link", name="Research Agent")).to_be_visible()
         response = context.request.post(BASE + "/api/v1/datasets", headers=HEADERS, data={
             "name": "Synthetic calibration workspace", "language": "hi-IN", "license": "Original synthetic fixture",
@@ -132,6 +135,15 @@ def browser_flow(args):
         page.goto(BASE + "/hub/projects")
         expect(page.get_by_role("heading", name="Projects & validation")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        page.locator("summary").filter(has_text="Account").click()
+        page.get_by_role("button", name="Sign out", exact=True).click()
+        page.wait_for_url("**/signin")
+        assert context.request.get(BASE + "/api/v1/workspace").status == 401
+        page.locator("#signin-email").fill("ui-test@example.invalid")
+        page.locator("#signin-password").fill("ExampleOnlyPass2026!")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        page.wait_for_url("**/dashboard")
+        assert context.request.get(BASE + "/api/v1/workspace").status == 200
         assert not errors, errors
         browser.close()
     print("PASS: project lifecycle, PCM validation, agent approval, zero provider calls, private evidence export, anonymous denial, and mobile workspace")

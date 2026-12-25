@@ -17,7 +17,7 @@ def main():
     parser.add_argument(
         "--local-account",
         action="store_true",
-        help="Enable local-only password registration; otherwise GitHub OAuth only.",
+        help="Enable loopback-only development accounts without SMTP; otherwise configured email/Google/GitHub with OTP.",
     )
     parser.add_argument(
         "--production",
