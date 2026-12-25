@@ -1,62 +1,107 @@
-# Shruti — Voice AI Developer Platform
+<div align="center">
 
-Listen deeper. Build better.
+<img src="frontend/public/brand/myna-perched.png" alt="Shruti's myna mascot — brand illustration" width="220" />
 
-This repository uses the original Next.js frontend, with a Python FastAPI backend on loopback. The existing design, layout, styling, motion and navigation are preserved; frontend changes connect real data and authentication in place of preview-only handlers.
+# Shruti.
 
-## Start locally (Windows)
+**Listen deeper. Build better.**
 
-Requires Python 3.11+ and Node.js 24. In the repository root:
+A local-first voice AI developer and research workspace for inspecting audio, testing Indian-language speech systems, and turning observations into reproducible evidence.
+
+[![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
+[![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
+
+[Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md)
+
+</div>
+
+## Why Shruti?
+
+Speech that sounds natural is not necessarily speech that is correct. A single misread currency amount, date or identifier can change the meaning of a voice interaction. Shruti gives developers a place to inspect actual audio, isolate one change at a time, compare measured observations and record independent listening evidence.
+
+Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are illustrative, not research recordings or provider results.
+
+## Explore the workspace
+
+| Workspace | What you can do |
+| --- | --- |
+| **Voice Studio** | Save exact text/settings drafts for controlled generation pairs; execute privately only after required authorization and review. |
+| **Voice Anatomy** | Inspect rights-attested PCM WAVs: waveform, pitch, energy, spectrogram, pause candidates and local Signal triage. Listen to saved regions. |
+| **Comparison Lab** | Compare distinct recordings and record subjective listening notes separately from measured acoustic deltas. |
+| **Voice Stress Lab** | Screen fictional written cases, examine repeat variability and collect ASR-only controls against independently attested spoken truth. |
+| **Hub** | Manage private datasets, immutable metadata snapshots, measured reference profiles, benchmark cases and experiment evidence. |
+| **Reports** | Export account-scoped actual records as JSON or Markdown. No raw audio or provider credentials in reports. |
+| **Research Agent** | Audit source bytes and records, run local measurement tools and prepare the next evidence-gathering step through CLI or API. |
+
+## Start locally
+
+Requires Python 3.11+ (CI uses 3.12), Node.js 24 and npm. From the repository root on Windows:
 
 ```powershell
-npm ci --legacy-peer-deps
+npm --prefix frontend ci --legacy-peer-deps
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-Open **http://localhost:3000**. With the explicit `--local-account` flag you can create a local-only account (12+ character password; not a verified email identity). Do not use your GitHub password. The backend is on 127.0.0.1:8000, and Next proxies `/api/v1` requests; the browser never receives provider secrets. Ctrl+C stops the launcher. Without the local-account flag, GitHub OAuth is the only sign-in method.
+Visit **http://localhost:3000**. Create a local test account with a unique password of at least 12 characters; it is not a verified email identity. No provider API key is needed for the local workflow. Ctrl+C stops the launcher. For macOS/Linux, production-mode local preview, configuration and troubleshooting, use the [quickstart](docs/QUICKSTART.md).
 
-On macOS/Linux, replace the two `.venv\Scripts\python.exe` paths with `.venv/bin/python`. For production-mode local preview run `npm run build` first and add `--production` to the launcher command. Don't expose either development server through a tunnel.
+## Original AI components
 
-## Shruti Research Agent v1
+**Shruti Research Agent v1** is an observation-driven, bounded deterministic tool agent, not an LLM. Nine supported goals select ten account-scoped tools. Runs produce a private digest-checked audit; a checksum-bound approval saves one local experiment draft without any provider calls.
 
-The original local tool agent audits datasets, verifies actual waveforms,
-runs Shruti Signal, compares measured acoustic evidence, and determines the
-next research action from the private ledger. It can prepare a typed pair
-draft for explicit checksum-bound approval without any provider request.
-It is a deterministic agent, not an LLM; no paid model or additional API
-key is required. The [agent guide](backend/AGENT.md) documents CLI, API,
-policy, tools, audit format and evaluation.
+```powershell
+.\.venv\Scripts\python.exe backend\agent_cli.py --goal next_experiment
+```
 
-## Backend and data
+**Shruti Signal v1** is an original CPU-trained 3-class softmax model that prioritizes quiet, periodic and noise-like intervals for inspection. It has 18 learned parameters and was evaluated on 480 held-out artificial calibration windows: 478 correct, two abstentions. That is **synthetic calibration performance only**, not speech accuracy, naturalness, or breath detection. See the [model card](backend/SIGNAL_MODEL.md) and [agent guide](backend/AGENT.md) to reproduce and interpret results.
 
-- **GitHub sign-in** with OAuth state, PKCE, stable GitHub user ID, HTTP-only session cookies; tokens are not retained. Optional local accounts are disabled by default.
-- **Voice Anatomy**: upload a supported integer PCM WAV, or convert an MP3/recording to PCM locally before uploading; explicitly confirm recording rights. Real CPU waveform, pitch estimate, relative energy, spectrogram, pause and unverified breath candidates. Inspect and review saved regions, listen to stored audio, export reports. Shruti Signal v1 is the project's own learned model; see [model card](backend/SIGNAL_MODEL.md). Unknown metrics remain unknown, not zero.
-- **Shruti Hub**: isolated private datasets with actual PCM/checksum validation, versioned immutable manifests, recording assignment and measured acoustic reference profiles, not voice clones. No data is published automatically.
-- **Comparison Lab**: compare saved recordings and record explicitly attested subjective listening notes. Label hiding is not a scientifically blind protocol. Measurements are separate from subjective ratings.
-- **Voice Stress Lab**: original fictional quick cases and nine eligible synthetic pilot cases, deterministic written transcript checks, repeated-recording variability, ASR-only human controls, blinded independent listening and five-repeat confirmation. No claimed real provider or human results from tests.
-- **Studio**: persistent typed generation-pair drafts with exact text/settings checksum. Live execution is off by default; explicit owner-only gated background jobs save real clips, receipts and partial failures, with no automatic retry.
-- **Reports**: actual account-scoped JSON and Markdown; no raw WAV or API key in a report.
-- **Storage**: local SQLite, bounded WAV BLOBs, ownership checks, immutable experiment IDs, separate provider reservations. Data remains on the running computer in ignored `private/shruti.sqlite3`. SQLite is not encrypted at rest. Do not use actual regulated or sensitive records. Backend delete endpoints respect references; no promise of forensic secure erasure.
+## Architecture
 
-Public landing graphics remain illustrations, not actual recordings or evidence of provider performance.
+```text
+Browser / Next.js (localhost:3000)
+                 │ /api/v1
+        FastAPI (127.0.0.1:8000)
+      ┌────────────┼─────────────┐
+      │            │             │
+  Audio DSP   Research agent   Reviewed provider
+  + Signal    + typed checks   execution gate
+      └────────────┼─────────────┘
+         Private SQLite ledger
+      recordings · datasets · evidence
+```
 
-## GitHub OAuth
+Next.js, React, TypeScript, Tailwind CSS, GSAP, Framer Motion; Python, FastAPI, Pydantic and SQLite. The browser never receives provider credentials. See the [repository map](docs/ARCHITECTURE.md).
 
-Create an OAuth app under your own GitHub developer settings only when you are ready to connect live sign-in. Set homepage URL to `http://localhost:3000` and authorization callback URL to `http://localhost:3000/api/v1/auth/github/callback`. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in your private server environment before launch. Do not put them in Next.js public configuration or paste them into chat. [Official GitHub OAuth flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps). Live OAuth requires the app's actual identifiers; the integration tests use a mocked GitHub exchange.
+## Research and responsible use
 
-## Provider research
+The key workflow is **draft → independent script review → actual paired audio → blind listening → recorded verdict → confirmation → report**. Written screens and mocked transports are not voice evidence. Live provider execution is disabled by default, restricted to an explicitly configured local owner, and requires verified free credits and review. Never publish private preview identifiers, documentation links, audio, credentials or personal data.
 
-See [backend/API notes](backend/README.md) for exact routes, private setup and safety boundaries. Provider calls are never made by the launcher, upload, benchmark draft, training or written checks. The only execution route requires local explicit enablement, matching owner identity, independent review bound to the exact draft checksum, fictional inputs and user's verified free-credit attestation. Actual provider access, independent listening, and human-validated findings are not established by this build. No private preview name or link belongs in public source or reports.
+- Local storage: ignored `private/shruti.sqlite3`, audio BLOBs and private metadata; SQLite is not encrypted at rest.
+- No automatic provider calls, paid agent inference, public data publishing or synthetic claims about real speech.
+- GitHub OAuth is optional and requires authentic server-side app credentials; local-only accounts are opt-in.
 
-## Test
+## Verification
 
 ```powershell
 cd backend
 ..\.venv\Scripts\python.exe -m unittest discover -s tests -v
 cd ..
-npm run build
+npm --prefix frontend run lint
+npm --prefix frontend run build
+.\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-A public hosted multi-user deployment needs persistent database and audio storage, reviewed OAuth callback configuration, HTTPS, quota and moderation controls, legal/rights review and operational testing. This release is a free, local-first implementation, not a deployed public upload service.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v3 is the current release; [PR #1](https://github.com/VedrajSingh21/shruti-platform/pull/1) proposes additional schema v4 product infrastructure.
+
+## Documentation
+
+- [Install, update and troubleshoot](docs/QUICKSTART.md)
+- [Architecture and data boundaries](docs/ARCHITECTURE.md)
+- [End-to-end research protocol](docs/RESEARCH.md)
+- [Research agent CLI and contracts](backend/AGENT.md)
+- [Signal model card and training](backend/SIGNAL_MODEL.md)
+- [Backend API and private configuration](backend/README.md)
+- [Backend MIT license](backend/LICENSE)
+
+Shruti is a private, single-node local-first research implementation. Public hosting is not part of the verified release scope.

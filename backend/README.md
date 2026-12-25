@@ -2,6 +2,10 @@
 
 FastAPI + SQLite on 127.0.0.1:8000. Next rewrites `/api/v1/:path*` to FastAPI, retaining the current frontend. The browser must use the exact origin set in `SHRUTI_APP_ORIGIN` (default http://localhost:3000). Mutations require the matching Origin and `X-Shruti-Request: 1` header plus the authenticated HTTP-only session cookie. Health and catalog are read-only public metadata. No CORS wildcard. Local-only password access is opt-in.
 
+## Getting started
+
+Use the repository-root commands in [the quickstart](../docs/QUICKSTART.md); the Next app now lives in `frontend/`. Run the launcher from the repository root so its default database is `private/shruti.sqlite3`. See the [architecture map](../docs/ARCHITECTURE.md) and [research protocol](../docs/RESEARCH.md) for the user-facing workflow.
+
 ## Main API contracts
 
 | Method/path (prefix /api/v1) | Purpose |
@@ -47,9 +51,9 @@ python train_signal_model.py --output retrained-signal.json
 
 See [model card](SIGNAL_MODEL.md) for evaluation methodology and limitations. This repository does not contain human recordings or protected preview identifiers.
 
-## Research completion workflow (schema v2)
+## Research completion workflow (introduced in schema v2)
 
-The existing database migrates in place; account sessions, recordings, projects and provider reservations are retained. No new network calls happen during migration.
+The existing database migrates in place; account sessions, recordings, datasets and provider reservations are retained. No new network calls happen during migration.
 
 1. In Voice Studio choose an optional typed benchmark case (3 quick examples plus nine eligible synthetic pilot cases), edit one controlled variable and save a draft. The exact checksum includes text, settings and typed assertions. A written script screen is not speech evidence. The held pilot case remains excluded.
 2. Open the draft in **Hub → Experiments → Open research controls**. Read server readiness; the server never sends secrets to the browser. Live synthesis is disabled by default. Enable it only for the intended local owner with verified free-credit balance. The existing server-only variables in `.env.example` apply. Independently review the exact draft and attest fictional input, independent review and free credits. The execute button reserves exactly two TTS and two ASR calls transactionally, returns immediately, and the local job writes each real receipt and clip as it completes. Refresh/poll is read-only. A stopped job retains its reserved quota; after a process restart, an interrupted job can be closed explicitly without further calls.
@@ -83,7 +87,6 @@ Select a private dataset and open Manage dataset: validate actual PCM metadata a
 | POST /profiles/compare | Compare an actual held-out recording with a measured acoustic reference |
 
 The integration suite uses isolated temporary SQLite, artificial calibration WAVs, mocked GitHub OAuth and mocked Sarvam transport. It exercises the complete five-repeat control flow without a real provider request. Actual beta availability, free credits, voice performance and human results remain unverified until the owner completes genuine experiments. The application is local-first; do not expose it publicly without durable storage, quota/access management, moderation and an independently reviewed production deployment.
-
 
 ## Shruti Research Agent
 
