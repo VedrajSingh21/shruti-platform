@@ -127,7 +127,7 @@ export const SAMPLE_HUMAN_ANALYSIS: AcousticAnalysisResult = {
 };
 
 export const SAMPLE_AI_ANALYSIS: AcousticAnalysisResult = {
-  id: "ana_bulbul_hi_01",
+  id: "ana_synthetic_hi_01",
   title: "Illustrative synthetic-style signal (not provider output)",
   sourceType: "ai_generated",
   modelOrSpeaker: "Illustrative fixture • no provider run",

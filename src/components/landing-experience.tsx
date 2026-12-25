@@ -175,7 +175,7 @@ export function LandingExperience() {
                     type="text"
                     value={hubQuery}
                     onChange={(e) => setHubQuery(e.target.value)}
-                    placeholder="Search Hindi, code-mixed, breath annotations, Bulbul..."
+                    placeholder="Search Hindi, code-mixed, breath annotations, Saaras..."
                     className="h-12 w-full rounded-lg border border-[#9C8E7E] bg-[#FFFDFA] pl-10 pr-4 text-sm text-[#292923] placeholder:text-[#70675C] focus:outline-none"
                   />
                 </div>

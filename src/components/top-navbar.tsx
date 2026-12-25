@@ -364,7 +364,7 @@ export function TopNavbar({
               <div className="max-h-80 overflow-y-auto p-2">
                 {searchItems.length === 0 ? (
                   <p className="px-3 py-6 text-center text-xs text-[#625A50]">
-                    No matching resources. Try &ldquo;Hindi&rdquo;, &ldquo;Bulbul&rdquo;, or &ldquo;Breath&rdquo;.
+                    No matching resources. Try &ldquo;Hindi&rdquo;, &ldquo;Saaras&rdquo;, or &ldquo;Breath&rdquo;.
                   </p>
                 ) : (
                   searchItems.map((item, idx) => (
