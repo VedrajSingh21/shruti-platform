@@ -1,14 +1,15 @@
 # Shruti backend
 
-FastAPI + SQLite on 127.0.0.1:8000. Next rewrites `/api/v1/:path*` to FastAPI, retaining the current frontend. The browser must use the exact origin set in `SHRUTI_APP_ORIGIN` (default http://localhost:3000). Mutations require the matching Origin and `X-Shruti-Request: 1` header plus the authenticated HTTP-only session cookie. Health and catalog are read-only public metadata. No CORS wildcard. Local-only password access is opt-in.
+FastAPI + SQLite on 127.0.0.1:8000. Next rewrites `/api/v1/:path*` to FastAPI, retaining the current frontend. The browser must use the exact origin set in `SHRUTI_APP_ORIGIN` (default http://localhost:3000). Mutations require the matching Origin and `X-Shruti-Request: 1` header plus the authenticated HTTP-only session cookie. Health and catalog are read-only public metadata. No CORS wildcard. Production sign-in requires a password or authorized OAuth identity, followed by a separate email verification code. Loopback-only development access is opt-in.
 
 ## Main API contracts
 
 | Method/path (prefix /api/v1) | Purpose |
 |---|---|
 | GET /health, /catalog | Read-only health, benchmark drafts and model cards |
-| GET /auth/session, /auth/github | Session metadata, begin GitHub OAuth |
-| POST /auth/register, /auth/login, /auth/logout | Optional local credentials / server-side logout |
+| GET /auth/session, /auth/github, /auth/google | Session metadata, begin OAuth |
+| POST /auth/register, /auth/login | Start password + email-code flow |
+| POST /auth/otp/verify, /auth/logout | Complete verification / revoke server session |
 | GET /workspace, /datasets, /profiles, /experiments | Scoped list of actual account records |
 | POST /datasets | name, language, license, optional category |
 | POST /anatomy/inspect | multipart PCM WAV file, rights_confirmed=true, optional dataset_id, language, transcript and source_type |
@@ -93,3 +94,55 @@ existing research evidence tables. The agent reuses the existing measured
 backend tools and original Signal model; it never executes live provider
 calls or fabricates a judgment. Use the CLI or authenticated same-origin
 `/api/v1/agent` endpoints.
+
+## Authentication deployment
+
+There are three sign-in options: email/password, Google OAuth, and GitHub OAuth.
+All hosted sign-ins require a separate six-digit email OTP, valid for 10 minutes
+and at most five failed attempts. Email registration creates the account only
+after OTP verification. OAuth uses the provider's immutable account ID and
+verified email; accounts are not automatically merged by matching email.
+Passwords have a six-character minimum and no password-specific maximum
+(the shared request-body limit still applies). Use a long unique password.
+Email OTP is two-step verification, not phishing-resistant MFA.
+
+Configure server-only environment variables (never commit values):
+
+```dotenv
+SHRUTI_APP_ORIGIN=https://your-actual-domain.example
+SHRUTI_LOCAL_AUTH=0
+SHRUTI_EMAIL_AUTH=1
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+SHRUTI_SMTP_HOST=
+SHRUTI_SMTP_PORT=587
+SHRUTI_SMTP_USER=
+SHRUTI_SMTP_PASSWORD=
+SHRUTI_SMTP_FROM=
+SHRUTI_SMTP_SSL=0
+```
+
+Register exact callback URLs with the providers:
+`<origin>/api/v1/auth/google/callback` and
+`<origin>/api/v1/auth/github/callback`. Google requires openid/email/profile;
+GitHub requests read:user and user:email to obtain the verified primary email.
+SMTP uses authenticated STARTTLS by default or implicit TLS when
+SHRUTI_SMTP_SSL=1 (typically port 465). Provider buttons disable when credentials
+or OTP delivery are missing. OAuth access tokens are not persisted.
+Existing unverified sessions cannot enter hosted workspaces; legacy password
+accounts can verify their email during the next login.
+
+The existing explicit loopback development mode without SMTP retains its
+local fixture behavior; never enable or expose it in a deployed environment.
+To exercise OTP locally, enable email auth and supply a real test SMTP service.
+The automated tests mock OAuth and SMTP. Before launch, verify all three real
+provider flows against the actual HTTPS origin, including email delivery and
+callback routing. SQLite and process-local hashing concurrency are appropriate
+for the current single-instance design; multi-instance deployment needs
+shared durable authentication state and coordinated limits. Account recovery,
+self-service provider linking, authenticator-app enrollment, and passkeys are
+not implemented by this change.
+
+Run `python -m unittest discover -s tests -v` from `backend/`.
