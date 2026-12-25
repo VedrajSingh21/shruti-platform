@@ -58,25 +58,27 @@ class Sarvam:
 
     def _call(self, stage: str, path: str, **kwargs):
         start = time.monotonic()
+        cap = 46 * 1024 * 1024 if stage == "tts" else 1024 * 1024
         try:
-            r = self.client.post(path, **kwargs)
+            with self.client.stream("POST", path, **kwargs) as r:
+                if r.status_code != 200:
+                    kind = {
+                        400: "invalid_request", 402: "quota_exhausted",
+                        403: "access_denied", 422: "model_access_or_validation",
+                        429: "rate_limited", 503: "service_busy", 504: "timeout",
+                    }.get(r.status_code, "request_failed")
+                    raise ProviderError(stage, r.status_code, kind)
+                chunks = bytearray()
+                for chunk in r.iter_bytes(chunk_size=65536):
+                    if len(chunks) + len(chunk) > cap:
+                        raise ProviderError(stage, kind="response_too_large")
+                    chunks.extend(chunk)
         except httpx.HTTPError:
             raise ProviderError(stage, kind="transport_error") from None
         ms = int((time.monotonic() - start) * 1000)
-        if r.status_code != 200:
-            kind = {
-                400: "invalid_request",
-                402: "quota_exhausted",
-                403: "access_denied",
-                422: "model_access_or_validation",
-                429: "rate_limited",
-                503: "service_busy",
-                504: "timeout",
-            }.get(r.status_code, "request_failed")
-            raise ProviderError(stage, r.status_code, kind)
         try:
-            payload = r.json()
-        except ValueError:
+            payload = json.loads(chunks)
+        except (ValueError, UnicodeError):
             raise ProviderError(stage, kind="invalid_json") from None
         if not isinstance(payload, dict):
             raise ProviderError(stage, kind="invalid_response")

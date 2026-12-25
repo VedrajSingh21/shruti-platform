@@ -2,6 +2,10 @@
 
 FastAPI + SQLite on 127.0.0.1:8000. Next rewrites `/api/v1/:path*` to FastAPI, retaining the current frontend. The browser must use the exact origin set in `SHRUTI_APP_ORIGIN` (default http://localhost:3000). Mutations require the matching Origin and `X-Shruti-Request: 1` header plus the authenticated HTTP-only session cookie. Health and catalog are read-only public metadata. No CORS wildcard. Production sign-in requires a password or authorized OAuth identity, followed by a separate email verification code. Loopback-only development access is opt-in.
 
+## Getting started
+
+Use the repository-root commands in [the quickstart](../docs/QUICKSTART.md); the Next app now lives in `frontend/`. Run the launcher from the repository root so its default database is `private/shruti.sqlite3`. See the [architecture map](../docs/ARCHITECTURE.md) and [research protocol](../docs/RESEARCH.md) for the user-facing workflow.
+
 ## Main API contracts
 
 | Method/path (prefix /api/v1) | Purpose |
@@ -48,9 +52,9 @@ python train_signal_model.py --output retrained-signal.json
 
 See [model card](SIGNAL_MODEL.md) for evaluation methodology and limitations. This repository does not contain human recordings or protected preview identifiers.
 
-## Research completion workflow (schema v2)
+## Research completion workflow (introduced in schema v2)
 
-The existing database migrates in place; account sessions, recordings, projects and provider reservations are retained. No new network calls happen during migration.
+The existing database migrates in place; account sessions, recordings, datasets and provider reservations are retained. No new network calls happen during migration.
 
 1. In Voice Studio choose an optional typed benchmark case (3 quick examples plus nine eligible synthetic pilot cases), edit one controlled variable and save a draft. The exact checksum includes text, settings and typed assertions. A written script screen is not speech evidence. The held pilot case remains excluded.
 2. Open the draft in **Hub → Experiments → Open research controls**. Read server readiness; the server never sends secrets to the browser. Live synthesis is disabled by default. Enable it only for the intended local owner with verified free-credit balance. The existing server-only variables in `.env.example` apply. Independently review the exact draft and attest fictional input, independent review and free credits. The execute button reserves exactly two TTS and two ASR calls transactionally, returns immediately, and the local job writes each real receipt and clip as it completes. Refresh/poll is read-only. A stopped job retains its reserved quota; after a process restart, an interrupted job can be closed explicitly without further calls.
@@ -85,7 +89,6 @@ Select a private dataset and open Manage dataset: validate actual PCM metadata a
 
 The integration suite uses isolated temporary SQLite, artificial calibration WAVs, mocked GitHub OAuth and mocked Sarvam transport. It exercises the complete five-repeat control flow without a real provider request. Actual beta availability, free credits, voice performance and human results remain unverified until the owner completes genuine experiments. The application is local-first; do not expose it publicly without durable storage, quota/access management, moderation and an independently reviewed production deployment.
 
-
 ## Shruti Research Agent
 
 See [AGENT.md](AGENT.md). Schema v3 adds immutable account-owned agent audit
@@ -94,6 +97,115 @@ existing research evidence tables. The agent reuses the existing measured
 backend tools and original Signal model; it never executes live provider
 calls or fabricates a judgment. Use the CLI or authenticated same-origin
 `/api/v1/agent` endpoints.
+
+## Product infrastructure (schema v4)
+
+The v4 migration is additive: existing resources, session digests, recordings, research
+evidence, snapshots and provider reservations remain intact. Back up before upgrading.
+New endpoints are under the same authenticated /api/v1 boundary. Existing frontend
+contracts are unchanged; the new endpoints require frontend wiring for dedicated screens.
+
+| Method and path | Purpose |
+|---|---|
+| GET /ready | Database and local dispatcher readiness; no provider requests |
+| GET /projects?limit=25&offset=0 | Paginated owner-only project index |
+| POST /projects | Create with name and optional description |
+| GET /projects/{id} | Project details and explicit resource links |
+| PATCH /projects/{id} | Replace project name and description |
+| POST /projects/{id}/resources | Attach an owned resource, kind and resource_id |
+| POST /projects/{id}/resources/detach | Detach without deleting resource |
+| POST /projects/{id}/delete | confirm=true, deletes only project and links |
+| POST /jobs/dataset-validation | Queue dataset_id, version and idempotency_key |
+| GET /jobs?limit=25&offset=0 | Paginated owner-only job history |
+| GET /jobs/{id} | Status, attempts, pinned input, result or safe failure code |
+| POST /jobs/{id}/cancel | confirm=true; queued jobs only |
+| POST /jobs/{id}/delete | confirm=true; terminal history only |
+| GET /profiles/{id} | Private profile detail |
+| GET /experiments/{id} | Private experiment metadata and current research summary |
+| GET /experiments/{id}/export | JSON attachment with SHA-256 of canonical payload |
+
+Project resources can be datasets, profiles, experiments or audio recordings. All
+lookups check the caller's owner id. Links clear when a referenced resource is deleted;
+deleting a project does not delete data or research evidence. A workspace can have up
+to 100 projects, each with up to 500 resource links.
+
+### Durable validation jobs
+
+A local worker starts and stops with the FastAPI lifespan. It transactionally claims a
+persisted SQLite job and uses a lease token to fence stale results. Expired leases can
+be claimed again up to three attempts; queued jobs survive a process restart. This is
+safe specifically because dataset validation is read-only and has no paid side effects.
+The worker validates the exact requested dataset version using a consistent SQLite
+read transaction. If it is no longer available, it returns dataset_version_changed
+or dataset_not_found rather than silently evaluating a different dataset. Results
+contain the actual validation manifest and checksum, not raw audio bytes.
+
+Use a unique client-generated idempotency key for each intended logical validation.
+Retrying the same key and payload returns the original job; reusing it for different
+input yields 409. The key is retained while job history exists. A workspace can have
+five queued/running jobs and up to 200 retained jobs. Poll GET /jobs/{id} until a
+terminal state; do not poll indefinitely. Cancelling a running job is not supported.
+Deleting terminal jobs removes their retained result and idempotency record. Historical
+validation metadata may refer to a dataset that is subsequently changed or deleted.
+
+Live Sarvam calls intentionally retain the original reservation and explicit
+interruption policy: they are **not** put into the auto-retry local job queue.
+Provider JSON bodies are now bounded while streaming. No live provider access or
+billing has been verified by the tests.
+
+### Operator checklist and recovery
+
+This remains a single-node private research system. The local SQLite database stores
+private audio and metadata and is not encrypted by the application. Do not expose it
+as a public multi-tenant SaaS deployment without implementing and verifying the
+production controls described below.
+
+1. Before installing the schema migration, create a consistent online backup:
+
+   ```sh
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v4.sqlite3
+   ```
+
+   The command requires an existing source and a new destination, checks integrity
+   and foreign keys, and does not overwrite an existing file. Keep backups outside
+   Git and public storage, enforce OS access controls and encryption at rest, and
+   rotate/expire them according to your privacy policy. On Windows check backup
+   filesystem permissions separately. The destination filesystem must support hard links.
+
+2. Start the existing launcher on loopback. Use GitHub OAuth for hosted sign-in.
+   For a local-only test account the existing --local-account flag is available.
+   Do not share a local account or server credentials.
+
+3. Verify GET /api/v1/ready, sign in, create a dataset and poll a validation job.
+   The readiness endpoint reports database/worker availability only; it does not
+   assert provider access.
+
+4. For restore, stop all API/worker processes, preserve the current database and
+   WAL as an offline rollback copy, verify the backup in a separate location,
+   then point SHRUTI_DATABASE to the recovered database and start a single process.
+   Avoid restoring a provider ledger and issuing calls again without manually
+   reconciling reservations and actual provider billing/evidence.
+
+5. Run the regression suite:
+
+   ```sh
+   cd backend
+   python -m unittest discover -s tests -v
+   ```
+
+### Remaining production tasks (not implemented by this release)
+
+- Managed PostgreSQL migration and private object storage with encrypted backups.
+- Separate job workers and a production queue, worker heartbeats, monitoring,
+  administrative quota policies and global storage/cost limits.
+- Public dataset moderation, license/consent verification, deletion/retention
+  policy across exports and backups, access audit trails.
+- Public-deployment security review, load tests, dependency scanning and disaster
+  recovery drills. Do not remove the local-only provider safety gates simply to
+  deploy to the internet.
+- Live GitHub OAuth provider setup, Sarvam beta access and actual human review
+  remain dependent on credentials, permissions and independent evidence.
+
 
 ## Authentication deployment
 

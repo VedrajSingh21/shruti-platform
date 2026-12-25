@@ -3,8 +3,7 @@
 **Type:** an original bounded, observation-driven tool agent. It does not use an
 LLM, hosted model, or paid AI service. The agent uses the existing acoustic DSP
 engine, original CPU-trained Shruti Signal model, dataset store, typed
-normalizer and private research ledger. The user's finished Next.js frontend
-is unchanged.
+normalizer and private research ledger. The agent runs through the existing Next.js proxy and standalone CLI. No frontend redesign or provider API key is needed.
 
 ## Why an agent?
 
@@ -65,8 +64,7 @@ is for artificial non-speech calibration only.
 ## Run it (Windows)
 
 Start the existing application from the repo root, using local account mode
-for the CLI. Use the same local account you use in Studio; do not reuse your
-GitHub password.
+for the CLI. Install dependencies via [the quickstart](../docs/QUICKSTART.md) first; npm commands target `frontend/`. Use the same local account you use in Studio; do not reuse your GitHub password.
 
 ```powershell
 .\.venv\Scripts\python.exe backend\launch.py --local-account
@@ -103,7 +101,7 @@ the result. Approval is explicit and idempotent:
 
 Typing APPLY at the local prompt saves a private draft, or reuses an identical
 existing pair. It never starts synthesis or reserves provider credits. Open
-Hub → Experiments to review the draft under the established research process.
+Hub → Experiments to review the draft under the [established research process](../docs/RESEARCH.md). A `saved_draft` receipt with `provider_calls: 0` is the expected successful result.
 
 The CLI supports an exact loopback origin via `--server`, defaulting to
 `http://localhost:3000`. It never sends local passwords elsewhere. With
@@ -136,8 +134,7 @@ Example apply body (use returned checksum, not this placeholder):
 {"approval_checksum":"sha256:<exact-returned-digest>","confirm":true}
 ```
 
-The database upgrades from prior schema versions to v3 in place, retaining
-existing data and sessions. The agent result is immutable, account-scoped and
+The v3 agent audit is retained under the additive v4 schema migration; existing data and sessions are preserved. Back up before upgrading; see the [operator checklist](README.md#operator-checklist-and-recovery). The agent result is immutable, account-scoped and
 digest-checked, while the separate application receipt records the one local
 draft ID. Retry cannot create duplicate drafts or trigger provider calls.
 Actual provider use remains with the separate reviewed and quota-gated

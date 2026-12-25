@@ -60,11 +60,46 @@ CREATE TABLE IF NOT EXISTS dataset_revisions(
     owner TEXT NOT NULL REFERENCES users(id), version INTEGER NOT NULL,
     manifest TEXT NOT NULL, manifest_digest TEXT NOT NULL, created TEXT NOT NULL,
     UNIQUE(dataset,version));
+
 CREATE TABLE IF NOT EXISTS agent_runs(
     id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), goal TEXT, status TEXT NOT NULL,
     result TEXT NOT NULL, result_digest TEXT NOT NULL, created TEXT NOT NULL,
     applied_experiment TEXT, applied_at TEXT);
 CREATE INDEX IF NOT EXISTS agent_owner ON agent_runs(owner,created);
+CREATE TABLE IF NOT EXISTS projects(
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),
+    name TEXT NOT NULL, description TEXT NOT NULL, created TEXT NOT NULL,
+    updated TEXT NOT NULL, UNIQUE(owner,name), UNIQUE(id,owner));
+CREATE TABLE IF NOT EXISTS project_resources(
+    project TEXT NOT NULL, owner TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('dataset','profile','experiment','audio')),
+    resource TEXT NOT NULL, created TEXT NOT NULL,
+    PRIMARY KEY(project,kind,resource),
+    FOREIGN KEY(project,owner) REFERENCES projects(id,owner) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS project_owner ON projects(owner,updated,id);
+CREATE INDEX IF NOT EXISTS project_resource_lookup ON project_resources(owner,kind,resource);
+CREATE TRIGGER IF NOT EXISTS project_dataset_delete AFTER DELETE ON datasets BEGIN
+    DELETE FROM project_resources WHERE owner=OLD.owner AND kind='dataset' AND resource=OLD.id;
+END;
+CREATE TRIGGER IF NOT EXISTS project_profile_delete AFTER DELETE ON profiles BEGIN
+    DELETE FROM project_resources WHERE owner=OLD.owner AND kind='profile' AND resource=OLD.id;
+END;
+CREATE TRIGGER IF NOT EXISTS project_experiment_delete AFTER DELETE ON experiments BEGIN
+    DELETE FROM project_resources WHERE owner=OLD.owner AND kind='experiment' AND resource=OLD.id;
+END;
+CREATE TRIGGER IF NOT EXISTS project_audio_delete AFTER DELETE ON audio BEGIN
+    DELETE FROM project_resources WHERE owner=OLD.owner AND kind='audio' AND resource=OLD.id;
+END;
+CREATE TABLE IF NOT EXISTS jobs(
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),
+    kind TEXT NOT NULL CHECK(kind IN ('dataset_validation')),
+    payload TEXT NOT NULL, request_hash TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('queued','running','succeeded','failed','cancelled')),
+    attempts INTEGER NOT NULL DEFAULT 0, lease_token TEXT, lease_until INTEGER,
+    result TEXT, error TEXT, created TEXT NOT NULL, updated TEXT NOT NULL,
+    UNIQUE(owner,idempotency_key));
+CREATE INDEX IF NOT EXISTS job_claim ON jobs(state,lease_until,created,id);
+CREATE INDEX IF NOT EXISTS job_owner ON jobs(owner,created,id);
 CREATE TABLE IF NOT EXISTS auth_google_identities(
     subject TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS auth_google_states(
@@ -78,6 +113,8 @@ CREATE TABLE IF NOT EXISTS auth_otp_challenges(
 CREATE INDEX IF NOT EXISTS auth_otp_expiry ON auth_otp_challenges(expires);
 CREATE TABLE IF NOT EXISTS auth_otp_sessions(
     digest TEXT PRIMARY KEY REFERENCES sessions(digest) ON DELETE CASCADE);
+
+
 """
 
 

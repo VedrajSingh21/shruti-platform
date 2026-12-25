@@ -1,0 +1,36 @@
+# Architecture and repository map
+
+Shruti is one private local workspace, not a hosted public upload service. The Next.js client owns presentation; FastAPI owns authentication, validation, analysis, provider access and data persistence.
+
+| Path | Responsibility |
+| --- | --- |
+| `frontend/src/app/` | App Router landing, dashboard, Studio, Hub, labs, reports and sign-in pages |
+| `frontend/public/brand/` | Visual assets and myna mascot |
+| `backend/launch.py` | Starts Next and FastAPI on loopback; sets default database path |
+| `backend/shruti_backend/main.py` | FastAPI lifecycle, request boundary and router registration |
+| `backend/shruti_backend/auth.py`, `config.py` | Sessions, optional local credentials, OAuth and server-only configuration |
+| `backend/shruti_backend/audio.py`, `acoustics.py`, `acoustic_model.py` | PCM validation, signal processing and CPU inference |
+| `backend/shruti_backend/agent/`, `backend/agent_cli.py` | Bounded research policy, tools, immutable audit and exact draft approval |
+| `backend/shruti_backend/hub.py`, `comparison.py`, `stress.py`, `longform.py` | Dataset versions, comparison and descriptive research measurements |
+| `backend/shruti_backend/live.py`, `provider.py`, `research.py`, `controls.py`, `evidence.py` | Explicit provider execution, independent listening and research evidence |
+| `backend/shruti_backend/model_data/` | Original synthetic benchmark cases and trained Signal weights |
+| `backend/shruti_backend/db.py` | SQLite schema, migrations and account-owned state |
+| `backend/shruti_backend/projects.py`, `jobs.py`, `backend/backup.py` | Owner-scoped projects, durable local validation, verified SQLite online backup |
+| `backend/tests/`, `scripts/check_public_tree.py` | Unit/integration checks and public-source boundary |
+| `.github/workflows/` | Windows/Ubuntu CI |
+
+## Data and trust boundaries
+
+- Next rewrites `/api/v1` to the loopback backend. Authenticated mutations require an exact Origin, request header and session; public health and capability metadata do not expose records.
+- SQLite contains account-owned metadata, original WAV bytes, technical measurements, immutable dataset snapshots, experiment records and agent audits. Audio access is scoped. A snapshot freezes metadata/digest, not a separate audio archive.
+- The agent can read owned evidence and propose a draft; it cannot invoke a provider, publish data, run arbitrary commands or impersonate a reviewer. Its own inference is deterministic and local.
+- The execution gateway separately reserves provider calls before actual reviewed use. It saves receipts and partial failure; there is no automatic provider retry. API keys and private preview configuration live in the server process, never client code.
+- Independent human hearing and judgment remain separate from typed normalizer results, DSP estimates and provider transcripts.
+
+## What is verified
+
+The automated suite covers local accounts, owner isolation, mocked OAuth, real artificial PCM analysis, typed screening, private research workflow and agent approval, without paid inference. The original Signal score is limited to artificial calibration. Real provider access, human-validated findings, public deployment, load behavior and encrypted production storage are not verified.
+
+Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The new routes require dedicated frontend wiring.
+
+For precise request contracts and limits see [backend README](../backend/README.md); for model details see [Signal model card](../backend/SIGNAL_MODEL.md).
