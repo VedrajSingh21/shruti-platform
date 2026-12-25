@@ -46,7 +46,12 @@
   --color-action: var(--brand-action);
   --color-gold: var(--brand-gold);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, Cambria, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.font-serif-editorial {
+  font-family: var(--font-serif), Georgia, Cambria, serif;
 }
 
 * {

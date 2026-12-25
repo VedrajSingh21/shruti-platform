@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -14,8 +14,14 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const sourceSerif = Source_Serif_4({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Shruti (श्रुति) — Voice AI Engineering & Speech Research Platform",
+  title: "shruti. — Voice AI Engineering & Speech Research Platform",
   description:
     "Listen deeper. Build better. Developer-first Voice AI engineering platform for acoustic analysis, datasets, voice profiles, benchmarks, and controlled speech experiments.",
 };
@@ -28,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${jetbrainsMono.variable} ${sourceSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#F5F0E7] text-[#292923] selection:bg-[#E4B343]/35 selection:text-[#292923]">
         {children}

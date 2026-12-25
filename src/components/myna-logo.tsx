@@ -3,10 +3,13 @@ import { cn } from "@/lib/utils";
 export function MynaLogo({
   className,
   size = 32,
+  variant = "light",
 }: {
   className?: string;
   size?: number;
+  variant?: "light" | "dark";
 }) {
+  const isDark = variant === "dark";
   return (
     <svg
       width={size}
@@ -17,44 +20,40 @@ export function MynaLogo({
       className={cn("shrink-0", className)}
       aria-label="Shruti Indian Myna emblem"
     >
-      {/* Subtle acoustic ring */}
-      <circle
-        cx="20"
-        cy="20"
-        r="18.5"
-        fill="#FAF7F2"
-        stroke="#DED5C5"
-        strokeWidth="1.25"
-      />
-      {/* Sound arc behind the bird */}
+      {!isDark && (
+        <circle
+          cx="20"
+          cy="20"
+          r="18.5"
+          fill="#FFFDFA"
+          stroke="#D8CEC0"
+          strokeWidth="1.2"
+        />
+      )}
+      {/* Subtle acoustic arc */}
       <path
         d="M27.5 11.5C30.2 13.7 31.8 16.9 31.8 20.5"
         stroke="#E4B343"
-        strokeWidth="1.75"
+        strokeWidth="1.6"
         strokeLinecap="round"
+        strokeOpacity={isDark ? 0.75 : 0.9}
       />
-      <path
-        d="M25.2 14.3C27.1 15.8 28.2 18.0 28.2 20.5"
-        stroke="#986443"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      {/* Stylized Myna body & crest */}
+      {/* Stylized Myna body */}
       <path
         d="M11.5 27.5C12.2 21.8 15.2 16.8 19.8 14.8C21.6 14.0 23.4 14.3 24.4 15.6C25.3 16.8 25.0 18.7 23.8 19.8C22.4 21.1 21.4 23.0 21.1 25.2C20.9 26.8 19.5 28.2 17.6 28.5L11.5 27.5Z"
-        fill="#986443"
+        fill={isDark ? "#F5F0E7" : "#986443"}
       />
-      {/* Myna head & dark hood */}
-      <circle cx="21.4" cy="16.7" r="3.8" fill="#292923" />
-      {/* Characteristic golden-yellow eye patch */}
+      {/* Myna head */}
+      <circle cx="21.4" cy="16.7" r="3.8" fill={isDark ? "#E8E0D2" : "#292923"} />
+      {/* Golden-yellow eye patch */}
       <ellipse cx="22.3" cy="16.4" rx="1.6" ry="1.25" fill="#E4B343" />
-      <circle cx="22.4" cy="16.4" r="0.65" fill="#292923" />
+      <circle cx="22.4" cy="16.4" r="0.65" fill="#201F1B" />
       {/* Golden beak */}
       <path d="M24.8 16.2L28.6 17.2L24.9 18.2Z" fill="#E4B343" />
       {/* Wing highlight */}
       <path
         d="M14.2 24.6C15.5 22.0 17.7 20.4 20.0 20.2"
-        stroke="#F5F0E7"
+        stroke={isDark ? "#201F1B" : "#F5F0E7"}
         strokeWidth="1.4"
         strokeLinecap="round"
       />
