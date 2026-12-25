@@ -16,6 +16,7 @@ export default function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean} | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setLoading(true); setError(null);
@@ -23,11 +24,18 @@ export default function SignInPage() {
     catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}
     finally{setLoading(false);}
   };
-  const handleGithubSignIn = () => {window.location.assign(new URL("/api/v1/auth/github",window.location.origin).href);};
-  React.useEffect(()=>{
-    const auth=new URLSearchParams(window.location.search).get("auth");
-    api<{localAuth:boolean}>("/auth/session").then(s=>{if(auth)setError(auth==="unconfigured"?"GitHub OAuth is not configured on the server.":"GitHub sign-in failed; try again.");else if(!s.localAuth)setError("Use GitHub to sign in. Local password accounts are disabled.");}).catch(e=>setError(e.message));
-  },[]);
+  const openProvider = (provider: "github" | "google") => window.location.assign("/api/v1/auth/" + provider);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const auth = new URLSearchParams(window.location.search).get("auth");
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean}>("/auth/session", undefined, controller.signal)
+      .then(s => {
+        setMethods(s);
+        if (auth) setError(auth.includes("unconfigured") ? "This sign-in provider is not configured." : "Sign-in was canceled or failed. Please try again.");
+      })
+      .catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[#F5F0E7] px-4 py-8 text-[#292923] sm:px-8">
@@ -68,8 +76,8 @@ export default function SignInPage() {
             type="button"
             variant="outline"
             className="w-full"
-            onClick={handleGithubSignIn}
-            disabled={loading}
+            onClick={() => openProvider("github")}
+            disabled={loading || !methods?.githubConfigured}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
               <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.69-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
@@ -77,6 +85,14 @@ export default function SignInPage() {
             Continue with GitHub
           </Button>
 
+          <Button type="button" variant="outline" className="w-full"
+            onClick={() => openProvider("google")} disabled={loading || !methods?.googleConfigured}>
+            <span className="font-bold text-[#4285F4]" aria-hidden="true">G</span>
+            Continue with Google
+          </Button>
+          {methods && (!methods.googleConfigured || !methods.githubConfigured) && (
+            <p className="text-xs text-[#625A50]">Unavailable providers require server configuration.</p>
+          )}
           <div className="relative flex items-center py-1">
             <div className="flex-grow border-t border-[#292923]/10" />
             <span className="mx-3 font-mono-num text-[10px] uppercase tracking-wider text-[#858073]">
@@ -85,6 +101,7 @@ export default function SignInPage() {
             <div className="flex-grow border-t border-[#292923]/10" />
           </div>
 
+          {methods && !methods.emailConfigured && <p className="text-xs text-[#625A50]">Email sign-in is not configured.</p>}
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
               <label
@@ -96,6 +113,7 @@ export default function SignInPage() {
               <input
                 id="signin-email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -115,6 +133,7 @@ export default function SignInPage() {
                 <input
                   id="signin-password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -146,7 +165,7 @@ export default function SignInPage() {
               type="submit"
               variant="primary"
               className="w-full"
-              disabled={loading}
+              disabled={loading || !methods?.emailConfigured}
             >
               {loading ? "Signing in..." : "Sign in"}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -155,7 +174,7 @@ export default function SignInPage() {
         </div>
 
         <p className="mt-5 text-center text-[11px] text-[#858073]">
-          Server-managed authentication. Local password access is optional; GitHub sign-in requires server configuration.
+          Sign in with email, Google, or GitHub. Your workspace stays private.
         </p>
       </motion.div>
 
