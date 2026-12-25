@@ -1,0 +1,53 @@
+"""Runtime settings; credentials never leave the server."""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+@dataclass(frozen=True)
+class Settings:
+    database: Path
+    origin: str
+    github_id: str
+    github_secret: str
+    local_auth: bool
+    live_owner: str
+    live_enabled: bool
+    tts_cap: int
+    asr_cap: int
+
+    @classmethod
+    def load(cls):
+        origin = os.environ.get("SHRUTI_APP_ORIGIN", "http://localhost:3000").rstrip(
+            "/"
+        )
+        url = urlsplit(origin)
+        local = url.hostname in ("localhost", "127.0.0.1", "::1")
+        if (
+            url.scheme not in ("http", "https")
+            or not url.hostname
+            or url.path
+            or url.query
+            or url.fragment
+            or url.username
+        ):
+            raise ValueError("SHRUTI_APP_ORIGIN must be an exact HTTP(S) origin")
+        if not local and url.scheme != "https":
+            raise ValueError("A non-local origin must use HTTPS")
+        return cls(
+            Path(os.environ.get("SHRUTI_DATABASE", "private/shruti.sqlite3")),
+            origin,
+            os.getenv("GITHUB_CLIENT_ID", ""),
+            os.getenv("GITHUB_CLIENT_SECRET", ""),
+            local and os.getenv("SHRUTI_LOCAL_AUTH", "0") == "1",
+            os.getenv("SHRUTI_LIVE_OWNER", ""),
+            local and os.getenv("SHRUTI_ENABLE_LIVE", "0") == "1",
+            max(0, min(20, int(os.getenv("SHRUTI_MAX_TTS_CALLS", "2")))),
+            max(0, min(20, int(os.getenv("SHRUTI_MAX_ASR_CALLS", "2")))),
+        )
+
+    @property
+    def secure_cookie(self):
+        return self.origin.startswith("https://")
