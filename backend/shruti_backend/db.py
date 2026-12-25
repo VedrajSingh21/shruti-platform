@@ -65,6 +65,16 @@ CREATE TABLE IF NOT EXISTS agent_runs(
     result TEXT NOT NULL, result_digest TEXT NOT NULL, created TEXT NOT NULL,
     applied_experiment TEXT, applied_at TEXT);
 CREATE INDEX IF NOT EXISTS agent_owner ON agent_runs(owner,created);
+CREATE TABLE IF NOT EXISTS auth_google_identities(
+    subject TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id));
+CREATE TABLE IF NOT EXISTS auth_google_states(
+    digest TEXT PRIMARY KEY, verifier TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_verified_emails(
+    owner TEXT PRIMARY KEY REFERENCES users(id), verified_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_pending_emails(
+    digest TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL,
+    password_hash TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS auth_pending_email ON auth_pending_emails(email,expires);
 """
 
 
@@ -93,14 +103,14 @@ class Database:
         with self.connect() as c:
             c.execute("PRAGMA journal_mode=WAL")
             version = c.execute("PRAGMA user_version").fetchone()[0]
-            if version > 3:
+            if version > 5:
                 raise RuntimeError("Database belongs to a newer Shruti version.")
             c.executescript(SCHEMA)
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
             }:
                 c.execute("ALTER TABLE listening_trials ADD COLUMN served_at TEXT")
-            c.execute("PRAGMA user_version=3")
+            c.execute("PRAGMA user_version=5")
 
     @contextmanager
     def connect(self, write=False):

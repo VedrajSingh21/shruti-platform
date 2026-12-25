@@ -17,6 +17,15 @@ class Settings:
     live_enabled: bool
     tts_cap: int
     asr_cap: int
+    google_id: str = ""
+    google_secret: str = ""
+    email_auth: bool = False
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_ssl: bool = False
 
     @classmethod
     def load(cls):
@@ -46,8 +55,25 @@ class Settings:
             local and os.getenv("SHRUTI_ENABLE_LIVE", "0") == "1",
             max(0, min(20, int(os.getenv("SHRUTI_MAX_TTS_CALLS", "2")))),
             max(0, min(20, int(os.getenv("SHRUTI_MAX_ASR_CALLS", "2")))),
+            os.getenv("GOOGLE_CLIENT_ID", ""),
+            os.getenv("GOOGLE_CLIENT_SECRET", ""),
+            os.getenv("SHRUTI_EMAIL_AUTH", "0") == "1",
+            os.getenv("SHRUTI_SMTP_HOST", ""),
+            int(os.getenv("SHRUTI_SMTP_PORT", "587")),
+            os.getenv("SHRUTI_SMTP_USER", ""),
+            os.getenv("SHRUTI_SMTP_PASSWORD", ""),
+            os.getenv("SHRUTI_SMTP_FROM", ""),
+            os.getenv("SHRUTI_SMTP_SSL", "0") == "1",
         )
 
     @property
     def secure_cookie(self):
         return self.origin.startswith("https://")
+
+    @property
+    def email_configured(self):
+        return bool(self.email_auth and self.smtp_host and self.smtp_from and self.smtp_user and self.smtp_password)
+
+    @property
+    def google_configured(self):
+        return bool(self.google_id and self.google_secret)
