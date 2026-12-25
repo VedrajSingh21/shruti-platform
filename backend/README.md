@@ -46,3 +46,40 @@ python train_signal_model.py --output retrained-signal.json
 ```
 
 See [model card](SIGNAL_MODEL.md) for evaluation methodology and limitations. This repository does not contain human recordings or protected preview identifiers.
+
+## Research completion workflow (schema v2)
+
+The existing database migrates in place; account sessions, recordings, projects and provider reservations are retained. No new network calls happen during migration.
+
+1. In Voice Studio choose an optional typed benchmark case (3 quick examples plus nine eligible synthetic pilot cases), edit one controlled variable and save a draft. The exact checksum includes text, settings and typed assertions. A written script screen is not speech evidence. The held pilot case remains excluded.
+2. Open the draft in **Hub → Experiments → Open research controls**. Read server readiness; the server never sends secrets to the browser. Live synthesis is disabled by default. Enable it only for the intended local owner with verified free-credit balance. The existing server-only variables in `.env.example` apply. Independently review the exact draft and attest fictional input, independent review and free credits. The execute button reserves exactly two TTS and two ASR calls transactionally, returns immediately, and the local job writes each real receipt and clip as it completes. Refresh/poll is read-only. A stopped job retains its reserved quota; after a process restart, an interrupted job can be closed explicitly without further calls.
+3. After actual clips exist, explicitly confirm permission to share with one independent consenting reviewer, then create a private invitation. The code is one-account claimable and expires after 24 hours; the owner cannot claim their own pair. A different authenticated account can enter the code in the existing Experiment Repository. Reviewer audio URLs are scoped and opaque. Reviewer records both immutable heard statements before the role, script or expected assertion is revealed. The reviewer then records one immutable judgment per clip. This is independent-account attestation, not external identity verification. The owner can revoke access or extend a claimed invitation; recorded evidence is retained.
+4. Matched outcomes: A = both pass, B = baseline passes and variant fails, C = baseline fails and variant passes, D = both fail; unresolved is separate. Only resolved B supports preparing confirmation drafts. Create at most five fresh repeat drafts one by one from the original screening pair. Each requires independent text review and verified free credits again, exact original provider/settings fingerprint, fresh call reservations, alternating order and independent listening. Report the descriptive confirmation threshold only after all five are human-resolved (baseline failures ≤1, variant failures ≥3). No population-level statistical claim.
+5. In Voice Stress Lab, select an actual rights-attested human reference recording (≤30s) and typed case for ASR-only controls. An independent reviewer must know the actual correct/incorrect spoken text, verify the value and consent to provider transmission. The typed checker must be able to represent the known truth unambiguously. Each authorized control reserves one ASR call and no TTS call; a duplicate WAV cannot inflate denominators. Reports distinguish false alarms, missed errors, and unresolved controls. Neither test fixtures nor mere provider transcripts prove human ground truth.
+6. Export actual private reports. Model/voice identifiers and API keys remain private; reports distinguish screen, independent attestations, raw counts and confirmation. No automatic provider calls, auto-review or public publication.
+
+### Data hub workflow
+
+Select a private dataset and open Manage dataset: validate actual PCM metadata and SHA-256 from stored WAV bytes, export metadata-only manifests, and freeze immutable version snapshots. The manifest records source, rights attestation, transcript presence, sample rate, duration, digest and validation issues. Attach/detach private recordings explicitly; metadata changes and membership updates advance dataset version. Older snapshots preserve exact metadata and digest. No public publishing, raw exports or cross-owner access occurs. Profile comparisons use measured aggregates from distinct source recordings and a held-out recording, not source identity inference or a synthesized voice.
+
+### Added endpoints
+
+| Method + path (prefix /api/v1) | Function |
+|---|---|
+| GET /research/readiness | Actual database schema, server configuration status and remaining reserved budget (no secrets or provider requests) |
+| GET /research/pairs/{id} | Exact saved draft, run ledger, review state and confirmation summary |
+| POST /tts/close-interrupted | Explicitly close unfinished job after restart without retrying or refunding reservations |
+| POST /research/pairs/{id}/invite, /revoke-invite, /extend-invite | Owner-controlled private independent listening access |
+| POST /research/listening/claim | Claim a private code as a different account |
+| GET /research/listening/{id}, /{trial}/wav | Review state and scoped clip; expected text revealed only after both heard statements |
+| POST /research/listening/{id}/{trial}/heard, /judgment | Lock actual listening statement and then reviewer judgment |
+| POST /research/pairs/{screening_id}/repeat | Create one fresh confirmation draft, max five (no provider call) |
+| POST /research/controls, GET /research/controls | Authorize ASR-only control / report resolved denominators |
+| POST /research/longform | Descriptive pitch/energy drift across user-attested ordered, same-condition chunks |
+| GET /datasets/{id}, /validate | Private dataset manifest and actual technical WAV/digest validation |
+| POST /datasets/{id}/update, /snapshot, /datasets/assign | Edit, freeze version, attach/detach recording |
+| GET /datasets/{id}/snapshots/{revision} | Exact immutable metadata-only snapshot |
+| POST /anatomy/samples/{id}/metadata | User-attested transcript and language, separate from immutable provider transcripts |
+| POST /profiles/compare | Compare an actual held-out recording with a measured acoustic reference |
+
+The integration suite uses isolated temporary SQLite, artificial calibration WAVs, mocked GitHub OAuth and mocked Sarvam transport. It exercises the complete five-repeat control flow without a real provider request. Actual beta availability, free credits, voice performance and human results remain unverified until the owner completes genuine experiments. The application is local-first; do not expose it publicly without durable storage, quota/access management, moderation and an independently reviewed production deployment.

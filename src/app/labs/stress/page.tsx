@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Play, ShieldAlert } from "lucide-react";
+import HumanControl from "@/components/human-control";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -42,6 +43,7 @@ export default function VoiceStressLabPage() {
   const screenText=async(id:string)=>{if(!window.confirm("Confirm this is fictional text, not personal data or a verified speech result."))return;
     try{const r=await api<{screen:{status:string}}>("/benchmarks/screen",{case_id:id,transcript:transcripts[id]||"",fictional:true});setRunNotice("Written screen: "+r.screen.status+" (not speech evidence).");}
     catch(e){setRunNotice(e instanceof Error?e.message:"Screen failed.");}};
+  const runLongform=async()=>{if(!window.confirm("Confirm selected recordings are contiguous chunks in the order you selected, with matching source and conditions."))return;try{const r=await api<{summary:string;longform:{duration_seconds:number;pitch_hz_per_minute:number|null}}>("/research/longform",{sample_ids:selected,contiguous_order_confirmed:true});setRunNotice(r.summary+" Duration "+r.longform.duration_seconds+"s; pitch drift "+(r.longform.pitch_hz_per_minute??"unresolved")+" Hz/min.");}catch(e){setRunNotice(e instanceof Error?e.message:"Long-form analysis failed.");}};
   const runSeries=async()=>{try{const r=await api<{summary:string}>("/stress",{sample_ids:selected});setRunNotice(r.summary);}catch(e){setRunNotice(e instanceof Error?e.message:"Series failed.");}};
 
   return (
@@ -65,7 +67,8 @@ export default function VoiceStressLabPage() {
 
         {runNotice && <StatusNotice title="Benchmark Queue">{runNotice}</StatusNotice>}
 
-        <Card className="p-4 space-y-2"><p className="text-xs text-[#5C594F]">Select two or more saved recordings for acoustic variability analysis.</p><div className="flex flex-wrap gap-3 text-xs">{workspace.samples.map(a=><label key={a.id}><input type="checkbox" checked={selected.includes(a.id)} onChange={e=>setSelected(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/> {a.title}</label>)}</div><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runSeries}>Analyze selected recordings</Button></Card>
+        <Card className="p-4 space-y-2"><p className="text-xs text-[#5C594F]">Select two or more saved recordings for acoustic variability analysis.</p><div className="flex flex-wrap gap-3 text-xs">{workspace.samples.map(a=><label key={a.id}><input type="checkbox" checked={selected.includes(a.id)} onChange={e=>setSelected(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/> {a.title}</label>)}</div><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runSeries}>Analyze selected recordings</Button><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runLongform}>Analyze ordered long-form chunks</Button></Card>
+        <HumanControl samples={workspace.samples} cases={cases}/>
         {/* Mode Tabs */}
         <div className="flex flex-wrap gap-2 border-b border-[#292923]/10 pb-3">
           {[

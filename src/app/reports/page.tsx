@@ -24,8 +24,8 @@ export default function ReportsPage() {
   };
 
   const exportMarkdown = async () => {
-    try{const report=await api<{generatedAt:string;scope:string;experiments:{title:string;summary:string;checksum:string}[]}>("/reports");
-      downloadFile("# Shruti private report\n\n"+report.scope+"\n\n"+report.generatedAt+"\n\n"+report.experiments.map(e=>"- "+e.title+": "+e.summary+" ("+e.checksum+")").join("\n"),"shruti-report.md","text/markdown");
+    try{const report=await api<{generatedAt:string;scope:string;experiments:{title:string;summary:string;checksum:string}[];researchEvidence:{groups:{screening_id:string;screening:{matched_outcome:string};confirmation_count:number;baseline_failures:number;variant_failures:number;threshold_reached:boolean|null}[]};asrControls:{counts:Record<string,number>}}>("/reports");
+      downloadFile("# Shruti private report\n\n"+report.scope+"\n\n"+report.generatedAt+"\n\n"+report.experiments.map(e=>"- "+e.title+": "+e.summary+" ("+e.checksum+")").join("\n")+"\n\n## Research outcomes\n"+report.researchEvidence.groups.map(g=>"- "+g.screening_id+": "+g.screening.matched_outcome+"; confirmations "+g.confirmation_count+"/5; baseline failures "+g.baseline_failures+"; variant failures "+g.variant_failures+"; threshold "+(g.threshold_reached??"not evaluable")).join("\n")+"\n\n## ASR control counts\n"+Object.entries(report.asrControls.counts).map(([k,v])=>"- "+k+": "+v).join("\n"),"shruti-report.md","text/markdown");
     }catch(e){setNotice(e instanceof Error?e.message:"Export failed.");}
   };
   const exportJson=async()=>{try{downloadFile(JSON.stringify(await api("/reports"),null,2),"shruti-report.json","application/json");}catch(e){setNotice(e instanceof Error?e.message:"Export failed.");}};
