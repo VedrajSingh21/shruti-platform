@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .audio import get_audio
 from .auth import require_user
+from .config import live_owner_matches
 from .catalog import CASES, case_assertions
 from .db import digest, dumps, ident, now
 from .live import receipt_meta
@@ -86,13 +87,8 @@ def run(body: ControlInput, request: Request, background: BackgroundTasks, user=
     db = request.app.state.db
     s = request.app.state.settings
     uid = user["id"]
-    identity = (
-        "github:" + user["github_id"]
-        if user["github_id"]
-        else "local:" + str(user["email"])
-    )
     key = os.getenv("SARVAM_API_KEY", "")
-    if not s.live_enabled or s.live_owner != identity or not key:
+    if not live_owner_matches(s, user) or not key:
         raise HTTPException(
             403, "ASR controls are disabled for this account or not configured."
         )

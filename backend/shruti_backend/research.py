@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from .auth import require_user
+from .config import live_owner_matches
 from .db import digest, dumps, ident, now
 from .models import Assertion
 
@@ -145,11 +146,6 @@ def readiness(request: Request, user=User):
 
     s = request.app.state.settings
     db = request.app.state.db
-    identity = (
-        ("github:" + user["github_id"])
-        if user["github_id"]
-        else "local:" + str(user["email"])
-    )
     with db.connect() as c:
         tts, asr = c.execute(
             "SELECT coalesce(sum(tts),0),coalesce(sum(asr),0) FROM provider_reservations"
@@ -165,11 +161,11 @@ def readiness(request: Request, user=User):
         os.getenv(k, "").strip()
         for k in ("SARVAM_API_KEY", "SARVAM_TTS_MODEL", "SARVAM_TTS_VOICE")
     )
-    enabled = s.live_enabled and s.live_owner == identity
+    enabled = live_owner_matches(s, user)
     return {
         "database": "ready",
         "schema_version": schema,
-        "oauth_configured": bool(s.github_id and s.github_secret),
+        "oauth_configured": bool((s.github_id and s.github_secret or s.google_configured) and (s.smtp_configured or s.development_auth)),
         "live_enabled_for_account": enabled,
         "provider_configured": configured if enabled else False,
         "remaining_tts_reservations": max(0, s.tts_cap - tts) if enabled else 0,
