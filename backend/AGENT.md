@@ -134,8 +134,7 @@ Example apply body (use returned checksum, not this placeholder):
 {"approval_checksum":"sha256:<exact-returned-digest>","confirm":true}
 ```
 
-The database upgrades from prior schema versions to v3 in place, retaining
-existing data and sessions. The agent result is immutable, account-scoped and
+The v3 agent audit is retained under the additive v4 schema migration; existing data and sessions are preserved. Back up before upgrading; see the [operator checklist](README.md#operator-checklist-and-recovery). The agent result is immutable, account-scoped and
 digest-checked, while the separate application receipt records the one local
 draft ID. Retry cannot create duplicate drafts or trigger provider calls.
 Actual provider use remains with the separate reviewed and quota-gated

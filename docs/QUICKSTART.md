@@ -44,12 +44,14 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
+# If an existing private database predates schema v4, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v4.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Back up the private database securely before running a new schema migration; never commit the backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
+If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v4 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
 ## Configuration
 
@@ -70,4 +72,4 @@ The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE
 | Provider calls disabled or budget-limited | Offline tools still work. Check authenticated readiness and the private provider configuration; don't bypass review or quota limits. |
 | Agent created a draft but no audio | Expected: draft approval never calls a provider. Continue through the reviewed experiment workflow. |
 
-Check `http://localhost:3000/api/v1/health` for basic API health; signed-in research readiness is separate and does not prove provider access.
+Check `http://localhost:3000/api/v1/health` for basic API health or `http://localhost:3000/api/v1/ready` for local database/worker readiness; signed-in research readiness is separate and does not prove provider access.

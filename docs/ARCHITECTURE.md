@@ -15,6 +15,7 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 | `backend/shruti_backend/live.py`, `provider.py`, `research.py`, `controls.py`, `evidence.py` | Explicit provider execution, independent listening and research evidence |
 | `backend/shruti_backend/model_data/` | Original synthetic benchmark cases and trained Signal weights |
 | `backend/shruti_backend/db.py` | SQLite schema, migrations and account-owned state |
+| `backend/shruti_backend/projects.py`, `jobs.py`, `backend/backup.py` | Owner-scoped projects, durable local validation, verified SQLite online backup |
 | `backend/tests/`, `scripts/check_public_tree.py` | Unit/integration checks and public-source boundary |
 | `.github/workflows/` | Windows/Ubuntu CI |
 
@@ -30,6 +31,6 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 
 The automated suite covers local accounts, owner isolation, mocked OAuth, real artificial PCM analysis, typed screening, private research workflow and agent approval, without paid inference. The original Signal score is limited to artificial calibration. Real provider access, human-validated findings, public deployment, load behavior and encrypted production storage are not verified.
 
-Schema v3 includes the research agent audit. The pending [product infrastructure PR #1](https://github.com/VedrajSingh21/shruti-platform/pull/1) adds schema v4, project links, durable dataset-validation jobs and private evidence export. Those additional routes require frontend wiring and are not part of the released main branch until merged.
+Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The new routes require dedicated frontend wiring.
 
 For precise request contracts and limits see [backend README](../backend/README.md); for model details see [Signal model card](../backend/SIGNAL_MODEL.md).

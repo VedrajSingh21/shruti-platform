@@ -71,7 +71,7 @@ Browser / Next.js (localhost:3000)
       recordings · datasets · evidence
 ```
 
-Next.js, React, TypeScript, Tailwind CSS, GSAP, Framer Motion; Python, FastAPI, Pydantic and SQLite. The browser never receives provider credentials. See the [repository map](docs/ARCHITECTURE.md).
+Next.js, React, TypeScript, Tailwind CSS, GSAP, Framer Motion; Python, FastAPI, Pydantic and SQLite. The browser never receives provider credentials. A local SQLite-backed worker handles read-only dataset validation; live provider execution remains a separate, non-retrying workflow. See the [repository map](docs/ARCHITECTURE.md).
 
 ## Research and responsible use
 
@@ -92,7 +92,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v3 is the current release; [PR #1](https://github.com/VedrajSingh21/shruti-platform/pull/1) proposes additional schema v4 product infrastructure.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v4 adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. These additional APIs are available on the backend; dedicated frontend screens are not yet wired. Back up before upgrading.
 
 ## Documentation
 
