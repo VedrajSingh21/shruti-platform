@@ -29,11 +29,10 @@ export default function DocsPage() {
             </h2>
             <div className="space-y-3 text-xs leading-relaxed text-[#5C594F]">
               <div className="rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-3">
-                <p className="font-semibold text-[#292923]">1. Initial Pilot (66 Sentences)</p>
+                <p className="font-semibold text-[#292923]">1. Baseline Screening</p>
                 <p className="mt-1">
-                  10 base cases, 66 total input sentences, 1 fixed voice, fixed
-                  synthesis settings, explicit expected semantic values, and manual
-                  review of every generated clip.
+                  Fixed voice, fixed synthesis settings, explicit expected
+                  semantic values, and manual listening review of flagged clips.
                 </p>
               </div>
               <div className="rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-3">

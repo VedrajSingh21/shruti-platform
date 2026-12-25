@@ -199,16 +199,16 @@ export const SAMPLE_AI_ANALYSIS: AcousticAnalysisResult = {
 
 export const DATASETS: DatasetItem[] = [
   {
-    id: "ds_indian_reliability_66",
-    name: "indian-speech-reliability-pilot-v1",
+    id: "ds_indian_reliability",
+    name: "indian-speech-reliability-v1",
     category: "Number and currency pronunciation",
     language: "hi-IN / en-IN",
     version: "v1.0.0",
-    license: "CC-BY-4.0 (Research Pilot)",
+    license: "CC-BY-4.0",
     consentVerified: true,
     visibility: "Private",
-    samples: 66,
-    totalDurationSec: 294,
+    samples: 120,
+    totalDurationSec: 540,
     sampleRateHz: 24000,
     format: "WAV",
     validationIssues: {
@@ -287,7 +287,7 @@ export const VOICE_PROFILES: VoiceProfile[] = [
     sourceType: "Model Baseline",
     language: "hi-IN",
     version: "v0.1",
-    sampleCount: 66,
+    sampleCount: 120,
     pitchMeanHz: 148.1,
     pitchRangeHz: [118.0, 184.5],
     speakingRateSps: 5.1,
@@ -367,8 +367,8 @@ export const BENCHMARKS: BenchmarkSuite[] = [
     id: "bm_indian_reliability",
     slug: "indian-speech-v1",
     name: "Indian Speech Reliability Benchmark",
-    version: "v1.0 (Pilot)",
-    caseCount: 66,
+    version: "v1.0",
+    caseCount: 40,
     focus: "Currency, dates, times, phone numbers, OTPs, abbreviations, code-mixing",
     description:
       "Evaluates whether voice models pronounce critical Indian-format information accurately across baseline and controlled variants.",
@@ -481,7 +481,7 @@ export const PILOT_CASES: BenchmarkCase[] = [
 export const EXPERIMENTS: ExperimentRecord[] = [
   {
     id: "exp_2026_12_25_001",
-    title: "Pilot Run: 66-Sentence Indian Speech Reliability",
+    title: "Baseline Run: Indian Speech Reliability",
     pillar: "Voice Stress Lab",
     model: "Sarvam Bulbul v4 Pro",
     voice: "Pilot Fixed Voice",

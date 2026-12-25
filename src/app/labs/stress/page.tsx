@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Play, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -20,6 +21,18 @@ export default function VoiceStressLabPage() {
   const [tab, setTab] = useState<StressTab>("indian");
   const [cases, setCases] = useState<BenchmarkCase[]>(PILOT_CASES);
   const [runNotice, setRunNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      const h = window.location.hash.replace("#", "") as StressTab;
+      if (["indian", "breath", "repeat", "longform"].includes(h)) {
+        setTab(h);
+      }
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
 
   const toggleVerify = (id: string) => {
     setCases((prev) =>
@@ -42,12 +55,12 @@ export default function VoiceStressLabPage() {
               size="sm"
               onClick={() =>
                 setRunNotice(
-                  "Pilot benchmark queued in UI preview. Connect FastAPI /api/v1/benchmarks/run to execute all 66 sentences against Bulbul v4 Pro & Saaras."
+                  "Reliability suite queued in UI preview. Connect FastAPI /api/v1/benchmarks/run to execute controlled sentences against Bulbul v4 Pro & Saaras."
                 )
               }
             >
               <Play className="h-3.5 w-3.5" />
-              Run 66-Sentence Pilot
+              Run Reliability Suite
             </Button>
           }
         />
@@ -55,34 +68,53 @@ export default function VoiceStressLabPage() {
         {runNotice && <StatusNotice title="Benchmark Queue">{runNotice}</StatusNotice>}
 
         {/* Mode Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-[#DED5C5] pb-3">
+        <div className="flex flex-wrap gap-2 border-b border-[#292923]/10 pb-3">
           {[
-            { id: "indian", label: "Indian Speech Reliability (66)" },
+            { id: "indian", label: "Indian Speech Reliability" },
             { id: "breath", label: "Breath & Pause Variability" },
             { id: "repeat", label: "5x Repeat Confirmation" },
             { id: "longform", label: "Long-Form Consistency" },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id as StressTab)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                tab === item.id
-                  ? "bg-[#292923] text-[#F5F0E7]"
-                  : "bg-[#FAF7F2] text-[#5C594F] border border-[#DED5C5] hover:bg-[#EBE4D7]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+          ].map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id as StressTab)}
+                className={`relative rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? "text-[#F5F0E7]"
+                    : "bg-[#FAF7F2] text-[#5C594F] border border-[#292923]/10 hover:text-[#292923]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="stress-tab"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 -z-10 rounded-lg bg-[#292923]"
+                  />
+                )}
+                {item.label}
+              </button>
+            );
+          })}
         </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+          >
 
         {tab === "indian" && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <MetricTile
-                label="Pilot Corpus"
-                value="66 sentences"
-                subtext="10 base cases • 1 fixed voice"
+                label="Suite Status"
+                value="Ready"
+                subtext="Baseline & controlled variants"
                 accent="myna"
               />
               <MetricTile
@@ -241,6 +273,8 @@ export default function VoiceStressLabPage() {
             </p>
           </Card>
         )}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </AppShell>
   );

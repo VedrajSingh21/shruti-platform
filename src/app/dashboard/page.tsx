@@ -72,7 +72,7 @@ export default function DashboardPage() {
           <MetricTile
             label="Benchmark Suites"
             value={`${BENCHMARKS.length}`}
-            subtext="66-sentence pilot ready"
+            subtext="Active evaluation suites"
             accent="pass"
           />
           <MetricTile

@@ -79,9 +79,9 @@ export default function ReportsPage() {
           <Card className="p-5 space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#292923]">
-                Indian Speech Reliability Pilot Summary
+                Indian Speech Reliability Summary
               </h2>
-              <Badge variant="gold">66-Sentence Suite</Badge>
+              <Badge variant="gold">Reliability Suite</Badge>
             </div>
             <p className="text-xs text-[#5C594F]">
               Includes raw baseline/variant counts, Saaras STT signals, and human
