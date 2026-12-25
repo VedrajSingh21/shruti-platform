@@ -19,18 +19,14 @@ export default function SignUpPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean} | null>(null);
-  const [verificationToken, setVerificationToken] = useState("");
+  const [code, setCode] = useState("");
   const [checkEmail, setCheckEmail] = useState(false);
   React.useEffect(() => {
     const controller = new AbortController();
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("verify");
-    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean}>("/auth/session", undefined, controller.signal)
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
       .then(s => {
         setMethods(s);
-        if (token) {
-          setVerificationToken(token);
-          window.history.replaceState(null, "", window.location.pathname);
-        }
+        if (s.otpPending === "register") setCheckEmail(true);
       })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
@@ -39,12 +35,12 @@ export default function SignUpPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();setLoading(true);setError(null);
     try {
-      if (verificationToken) {
-        await api("/auth/verify-email", {token:verificationToken,password});
+      if (checkEmail) {
+        await api("/auth/otp/verify", {code});
         router.push("/dashboard");
       } else {
-        const result = await api<{verificationRequired?:boolean}>("/auth/register",{name,email,password,accepted});
-        if (result.verificationRequired) { setCheckEmail(true); setPassword(""); }
+        const result = await api<{otpRequired?:boolean}>("/auth/register",{name,email,password,accepted});
+        if (result.otpRequired) { setCheckEmail(true); setPassword(""); }
         else router.push("/dashboard");
       }
     }
@@ -117,14 +113,16 @@ export default function SignUpPage() {
           </div>
 
           {checkEmail ? (
-            <div role="status" className="rounded-lg border border-[#D8CEC0] p-4 text-sm">
-              <strong>Check your email</strong>
-              <p className="mt-2 text-[#625A50]">If registration is available, a verification link will arrive. Open it and enter the password you chose.</p>
-              <button type="button" className="mt-3 underline text-[#75492F]" onClick={() => setCheckEmail(false)}>Return to registration</button>
-            </div>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <p className="text-sm">If registration is available, a six-digit verification code will arrive. It expires in 10 minutes.</p>
+              <label htmlFor="signup-otp" className="block text-sm font-medium">Verification code</label>
+              <input id="signup-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-3 text-lg tracking-widest focus:border-[#986443] focus:outline-none" />
+              {error && <p role="alert" className="text-sm text-[#A32E39]">{error}</p>}
+              <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? "Verifying..." : "Verify and create account"}</Button>
+              <button type="button" className="text-sm underline text-[#75492F]" onClick={() => {setCheckEmail(false);setCode("");setError(null);}}>Start again / request a new code</button>
+            </form>
           ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
-            {verificationToken ? <p className="text-sm font-medium">Verify your email. Enter the password chosen during registration.</p> : <>
             <div>
               <label htmlFor="signup-name" className="mb-1 block text-xs font-medium">Full Name</label>
               <input id="signup-name" type="text" autoComplete="name" required value={name}
@@ -137,7 +135,6 @@ export default function SignUpPage() {
                 onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"
                 className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-2 text-sm focus:border-[#986443] focus:outline-none" />
             </div>
-            </>}
             <div>
               <label
                 htmlFor="signup-password"
@@ -149,7 +146,7 @@ export default function SignUpPage() {
                 <input
                   id="signup-password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete={verificationToken ? "current-password" : "new-password"}
+                  autoComplete="new-password"
                   minLength={6}
                   required
                   value={password}
@@ -172,7 +169,7 @@ export default function SignUpPage() {
               </div>
             </div>
 
-            {!verificationToken && <label className="flex items-start gap-2 pt-1 text-[11px] text-[#5C594F] cursor-pointer">
+            <label className="flex items-start gap-2 pt-1 text-[11px] text-[#5C594F] cursor-pointer">
               <input
                 type="checkbox"
                 required
@@ -184,7 +181,7 @@ export default function SignUpPage() {
                 I confirm uploaded audio is private by default and I hold rights
                 or consent for any voice recordings I analyze.
               </span>
-            </label>}
+            </label>
 
             {error && (
               <p className="rounded-lg bg-[#FAE9E6] px-3 py-2 text-xs text-[#B84A39]">
@@ -198,7 +195,7 @@ export default function SignUpPage() {
               className="w-full"
               disabled={loading || !methods?.emailConfigured}
             >
-              {loading ? "Please wait..." : verificationToken ? "Verify email" : "Create account"}
+              {loading ? "Please wait..." : "Create account"}
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </form>)}

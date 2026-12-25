@@ -15,12 +15,21 @@ export default function SignInPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [otpRequired, setOtpRequired] = useState(false);
+  const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean} | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setLoading(true); setError(null);
-    try { await api("/auth/login",{email,password}); router.push("/dashboard"); }
+    try {
+      if (otpRequired) { await api("/auth/otp/verify", {code}); router.push("/dashboard"); }
+      else {
+        const result = await api<{otpRequired?:boolean}>("/auth/login",{email,password});
+        if (result.otpRequired) { setOtpRequired(true); setPassword(""); }
+        else router.push("/dashboard");
+      }
+    }
     catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}
     finally{setLoading(false);}
   };
@@ -28,10 +37,11 @@ export default function SignInPage() {
   React.useEffect(() => {
     const controller = new AbortController();
     const auth = new URLSearchParams(window.location.search).get("auth");
-    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean}>("/auth/session", undefined, controller.signal)
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
       .then(s => {
         setMethods(s);
-        if (auth) setError(auth.includes("unconfigured") ? "This sign-in provider is not configured." : "Sign-in was canceled or failed. Please try again.");
+        if (s.otpPending && s.otpPending !== "register") setOtpRequired(true);
+        else if (auth) setError(auth.includes("unconfigured") ? "This sign-in provider is not configured." : "Sign-in was canceled or failed. Please try again.");
       })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
@@ -71,7 +81,16 @@ export default function SignInPage() {
           </p>
         </div>
 
-        <div className="mt-6 space-y-4">
+        {otpRequired ? (
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <p className="text-sm">Enter the six-digit code sent to your verified email. It expires in 10 minutes.</p>
+            <label htmlFor="signin-otp" className="block text-sm font-medium">Verification code</label>
+            <input id="signin-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-3 text-lg tracking-widest focus:border-[#986443] focus:outline-none" />
+            {error && <p role="alert" className="text-sm text-[#A32E39]">{error}</p>}
+            <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? "Verifying..." : "Verify and sign in"}</Button>
+            <button type="button" className="text-sm underline text-[#75492F]" onClick={() => {setOtpRequired(false);setCode("");setError(null);}}>Start again / request a new code</button>
+          </form>
+        ) : <div className="mt-6 space-y-4">
           <Button
             type="button"
             variant="outline"
@@ -171,7 +190,7 @@ export default function SignInPage() {
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </form>
-        </div>
+        </div>}
 
         <p className="mt-5 text-center text-[11px] text-[#858073]">
           Sign in with email, Google, or GitHub. Your workspace stays private.
