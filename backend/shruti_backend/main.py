@@ -10,8 +10,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .api import router
 from .auth import router as auth_router
 from .config import Settings
+from .controls import router as controls_router
 from .db import Database
+from .hub import router as hub_router
 from .live import router as live_router
+from .longform import router as longform_router
+from .research import router as research_router
 
 
 class RequestBoundary:
@@ -89,7 +93,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="1",
+        version="2",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -111,6 +115,10 @@ def create_app(settings=None):
     app.include_router(auth_router)
     app.include_router(router)
     app.include_router(live_router)
+    app.include_router(research_router)
+    app.include_router(hub_router)
+    app.include_router(controls_router)
+    app.include_router(longform_router)
 
     @app.exception_handler(ValueError)
     async def invalid(request: Request, exc: ValueError):

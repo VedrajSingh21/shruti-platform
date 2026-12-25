@@ -8,9 +8,17 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .audio import MAX_BYTES, avg, get_audio, list_audio, measure, store_audio
+from .audio import (
+    MAX_BYTES,
+    avg,
+    get_audio,
+    list_audio,
+    measure,
+    reviewed_breaths,
+    store_audio,
+)
 from .auth import require_user
-from .catalog import BENCHMARKS, CASES, cases, models
+from .catalog import BENCHMARKS, CASES, case_assertions, cases, models
 from .comparison import compare_audio
 from .db import digest, dumps, ident, now
 from .normalize import screen
@@ -55,6 +63,7 @@ class PairInput(BaseModel):
     expression: str = Field(default="neutral", max_length=20)
     pace: float = Field(default=1, ge=0.75, le=1.35)
     model: Literal["sarvam-latest"] = "sarvam-latest"
+    case_id: str | None = Field(default=None, max_length=40)
 
 
 class ReviewInput(BaseModel):
@@ -137,13 +146,35 @@ def records(db, owner, table):
     if table not in ("profiles", "experiments"):
         raise ValueError("Invalid resource")
     with db.connect() as c:
-        return [
-            json.loads(r["report"])
-            for r in c.execute(
-                f"SELECT report FROM {table} WHERE owner=? ORDER BY created DESC,id",
-                (owner,),
-            )
-        ]
+        result = []
+        for row in c.execute(
+            f"SELECT report FROM {table} WHERE owner=? ORDER BY created DESC,id",
+            (owner,),
+        ):
+            report = json.loads(row["report"])
+            if table == "experiments":
+                # Render actual listening state, never rely on pre-populated fixture claims.
+                from .research import summary
+
+                kind = c.execute(
+                    "SELECT kind FROM experiments WHERE owner=? AND id=?",
+                    (owner, report["id"]),
+                ).fetchone()[0]
+                if kind == "pair":
+                    report["research"] = summary(c, report["id"])
+                    observations = report["research"]["observations"]
+                    if report["research"]["matched_outcome"] != "unresolved":
+                        report["verificationStatus"] = "Verified"
+                        report["status"] = "Completed"
+                        report["summary"] = (
+                            "Separate reviewer submitted both locked listening judgments. Matched outcome: "
+                            + report["research"]["matched_outcome"]
+                            + " (attested; not a population claim)."
+                        )
+                    elif observations:
+                        report["verificationStatus"] = "Partial Review"
+            result.append(report)
+        return result
 
 
 def experiment(db, owner, kind, title, summary, payload, **extra):
@@ -151,7 +182,9 @@ def experiment(db, owner, kind, title, summary, payload, **extra):
     record = {
         "id": eid,
         "title": title,
-        "pillar": "Comparison Lab" if kind == "comparison" else "Voice Stress Lab",
+        "pillar": "Comparison Lab"
+        if kind in ("comparison", "profile_comparison")
+        else "Voice Stress Lab",
         "model": extra.pop("model", "Local DSP"),
         "voice": "Not specified",
         "language": extra.pop("language", "und"),
@@ -181,7 +214,7 @@ def experiment(db, owner, kind, title, summary, payload, **extra):
 
 @router.get("/health")
 def health():
-    return {"status": "ok", "version": "1", "providerCalls": "disabled by default"}
+    return {"status": "ok", "version": "2", "providerCalls": "disabled by default"}
 
 
 @router.get("/catalog")
@@ -423,6 +456,8 @@ def comparison(body: CompareInput, request: Request, user=User):
     report = compare_audio(
         ma,
         mb,
+        left_annotations=reviewed_breaths(a),
+        right_annotations=reviewed_breaths(b),
         left_label=a["title"],
         right_label=b["title"],
         context={
@@ -467,7 +502,7 @@ def stress(body: SeriesInput, request: Request, user=User):
                 "sha256": a["checksumSha256"],
                 "name": a["title"],
                 "analysis": m,
-                "annotations": [],
+                "annotations": reviewed_breaths(a),
             }
         )
     report = analyze_series(items, name="Repeated recording analysis")
@@ -499,7 +534,7 @@ def screen_text(body: TextInput, request: Request, user=User):
     case = next((c for c in CASES if c["id"] == body.case_id), None)
     if case is None:
         raise LookupError("Case not found.")
-    result = screen(body.transcript, [case["assertion"]]).model_dump(mode="json")
+    result = screen(body.transcript, case_assertions(case)).model_dump(mode="json")
     return experiment(
         data(request),
         user["id"],
@@ -513,15 +548,31 @@ def screen_text(body: TextInput, request: Request, user=User):
 
 @router.post("/tts/generate")
 def pair(body: PairInput, request: Request, user=User):
-    if body.baseline.strip() == body.variant.strip():
-        raise ValueError("Baseline and variant must differ.")
+    if (
+        not body.baseline.strip()
+        or not body.variant.strip()
+        or body.baseline.strip() == body.variant.strip()
+    ):
+        raise ValueError("Baseline and variant must be distinct nonempty text.")
+    payload = body.model_dump()
+    if body.case_id:
+        case = next((c for c in CASES if c["id"] == body.case_id), None)
+        if case is None:
+            raise LookupError("Benchmark case not found.")
+        rules = case_assertions(case)
+        payload["assertions"] = [a.model_dump(mode="json") for a in rules]
+        # Draft input screen is conservative; independent text review remains mandatory.
+        payload["script_screens"] = {
+            k: screen(payload[k], rules).model_dump(mode="json")
+            for k in ("baseline", "variant")
+        }
     return experiment(
         data(request),
         user["id"],
         "pair",
         "Controlled speech pair draft",
         "Saved exact text and settings; no API call or synthesis. Independent review and explicit free-credit authorization required.",
-        body.model_dump(),
+        payload,
         model="Sarvam’s latest TTS model",
         language=body.language,
     )
@@ -536,6 +587,9 @@ def experiments(request: Request, user=User):
 def reports(request: Request, user=User):
     db = data(request)
     uid = user["id"]
+    from .controls import report as controls_report
+    from .research import evidence_summary
+
     return {
         "generatedAt": now(),
         "scope": "Private workspace; drafts and automated checks are not human-verified speech evidence.",
@@ -543,6 +597,8 @@ def reports(request: Request, user=User):
         "profiles": records(db, uid, "profiles"),
         "experiments": records(db, uid, "experiments"),
         "analyses": list_audio(db, uid),
+        "researchEvidence": evidence_summary(db, uid),
+        "asrControls": controls_report(request, user),
     }
 
 
@@ -573,6 +629,10 @@ def delete_sample(sid: str, body: ConfirmDelete, request: Request, user=User):
         ).fetchone()
         if not row:
             raise LookupError("Recording not found.")
+        if c.execute(
+            "SELECT 1 FROM research_runs WHERE owner=? AND sample_id=?", (uid, sid)
+        ).fetchone():
+            raise ValueError("Recording belongs to immutable provider evidence.")
         # Preserve provenance of saved comparisons, profiles and provider records.
         for record in c.execute(
             "SELECT report FROM profiles WHERE owner=? UNION ALL SELECT report FROM experiments WHERE owner=? UNION ALL SELECT input FROM experiments WHERE owner=?",
@@ -605,6 +665,18 @@ def delete_profile(pid: str, body: ConfirmDelete, request: Request, user=User):
 @router.post("/experiments/{eid}/delete")
 def delete_experiment(eid: str, body: ConfirmDelete, request: Request, user=User):
     with data(request).connect(write=True) as c:
+        if c.execute(
+            "SELECT 1 FROM confirmation_links WHERE root=? OR experiment=?", (eid, eid)
+        ).fetchone():
+            # No cross-user disclosure: linked root and repeats are always same owner.
+            own = c.execute(
+                "SELECT 1 FROM experiments WHERE id=? AND owner=?", (eid, user["id"])
+            ).fetchone()
+            if not own:
+                raise LookupError("Experiment not found.")
+            raise ValueError(
+                "Confirmation drafts are retained with their research series."
+            )
         # Reservation rows remain permanently so quota cannot be bypassed.
         if c.execute(
             "SELECT 1 FROM provider_reservations WHERE owner=? AND experiment=?",
