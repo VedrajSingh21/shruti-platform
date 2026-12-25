@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Plus, Search } from "lucide-react";
+import DatasetTools from "@/components/dataset-tools";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -152,6 +153,7 @@ export default function DatasetsPage() {
                     </p>
                   </div>
                 </div>
+                <DatasetTools dataset={ds} samples={data.samples} onChange={refresh}/>
               </Card>
             );
           })}

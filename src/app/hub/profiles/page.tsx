@@ -14,7 +14,7 @@ import type { VoiceProfile } from "@/lib/types";
 
 export default function VoiceProfilesPage() {
   const {data,error,refresh}=useWorkspace();const VOICE_PROFILES=data.profiles;
-  const [name,setName]=useState(""),[ids,setIds]=useState<string[]>([]),[notice,setNotice]=useState("");
+  const [name,setName]=useState(""),[ids,setIds]=useState<string[]>([]),[notice,setNotice]=useState(""),[comparisonSample,setComparisonSample]=useState("");
   async function create(){try{await api("/profiles",{name,sample_ids:ids});setName("");setIds([]);setNotice("Measured profile saved.");refresh();}catch(e){setNotice(e instanceof Error?e.message:"Profile failed.");}}
 
   const exportProfile = (profile: VoiceProfile) => {
@@ -111,6 +111,10 @@ export default function VoiceProfilesPage() {
                     {vp.speechToSilenceRatio ?? "—"}:1
                   </p>
                 </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <select aria-label="Held-out recording" value={comparisonSample} onChange={e=>setComparisonSample(e.target.value)} className="rounded-lg border border-[#C8BCAB] bg-white px-3 py-2 text-xs"><option value="">Select held-out recording</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+                <Button variant="outline" size="sm" disabled={!comparisonSample} onClick={async()=>{try{const record=await api<{summary:string}>("/profiles/compare",{profile_id:vp.id,sample_id:comparisonSample});setNotice(record.summary);refresh();}catch(e){setNotice(e instanceof Error?e.message:"Comparison failed.");}}}>Compare reference</Button>
               </div>
             </Card>
           ))}

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { AudioWaveform, Play, Sparkles } from "lucide-react";
-import { api } from "@/lib/api";
+import { api,useCatalog } from "@/lib/api";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -41,10 +41,12 @@ export default function VoiceStudioPage() {
   const [baselineText, setBaselineText] = useState(PRESETS[0].baseline);
   const [variantText, setVariantText] = useState(PRESETS[0].variant);
   const [pace, setPace] = useState(1.0);
+  const {data:catalog}=useCatalog();
+  const [caseId,setCaseId]=useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const handleGeneratePreview = async () => {
-    try {const result=await api<{id:string;checksum:string;summary:string}>("/tts/generate",{baseline:baselineText,variant:variantText,language,expression,pace,model});
+    try {const result=await api<{id:string;checksum:string;summary:string}>("/tts/generate",{baseline:baselineText,variant:variantText,language,expression,pace,model,case_id:caseId||null});
       setStatusMessage(result.summary+" Pair ID: "+result.id+" | "+result.checksum);
     }catch(e){setStatusMessage(e instanceof Error?e.message:"Unable to queue pair.");}
   };
@@ -84,6 +86,7 @@ export default function VoiceStudioPage() {
                   <button
                     key={p.label}
                     onClick={() => {
+                      setCaseId("");
                       setLanguage(p.language);
                       setBaselineText(p.baseline);
                       setVariantText(p.variant);
@@ -97,6 +100,7 @@ export default function VoiceStudioPage() {
             </div>
 
             <div className="space-y-3">
+              <label className="block text-xs font-medium text-[#292923]">Optional typed benchmark case<select aria-label="Typed benchmark case" value={caseId} onChange={e=>{const id=e.target.value;setCaseId(id);const c=catalog.cases.find(x=>x.id===id);if(c){setBaselineText(c.inputText);setVariantText(Object.values(c.variants||{})[0]||c.acceptedEquivalent);}}} className="w-full rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-xs"><option value="">Custom pair (descriptive only)</option>{catalog.cases.map(c=><option key={c.id} value={c.id}>{c.id} · {c.category}</option>)}</select></label>
               <div>
                 <label className="mb-1 block text-xs font-medium text-[#292923]">
                   Baseline Input (Explicit / Spelled Form)
@@ -125,6 +129,7 @@ export default function VoiceStudioPage() {
             {statusMessage && (
               <div className="rounded-lg border border-[#2D6A4F]/30 bg-[#E6F2EC] p-3 text-xs text-[#1F4D39]">
                 {statusMessage}
+                <Link href="/hub/experiments" className="ml-2 underline">Open saved experiments →</Link>
               </div>
             )}
 

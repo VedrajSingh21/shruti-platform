@@ -120,6 +120,7 @@ export interface BenchmarkCase {
   variantStatus?: "pass" | "fail" | "flagged" | "pending";
   saarasTranscript: string;
   humanVerified: boolean;
+  variants?: Record<string,string>;
 }
 
 export interface BenchmarkSuite {
@@ -147,4 +148,5 @@ export interface ExperimentRecord {
   timestamp: string;
   summary: string;
   checksum: string;
+  research?: {matched_outcome:string;clips_saved:number};
 }

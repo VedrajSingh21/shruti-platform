@@ -30,6 +30,7 @@ export function AcousticInspector({
 }) {
   const {data:workspace,error:workspaceError,refresh}=useWorkspace();
   const [dataset,setDataset]=useState("");
+  const [audioLanguage,setAudioLanguage]=useState("und"),[transcript,setTranscript]=useState("");
   const [sourceType,setSourceType]=useState<"uploaded"|"human_reference"|"ai_generated">("uploaded");
   const [serverError,setServerError]=useState("");
   const [uploading,setUploading]=useState(false);
@@ -115,7 +116,7 @@ export function AcousticInspector({
       const form=new FormData();form.append("file",original || await wavFromBuffer(decoded),title.replace(/\.[^.]+$/,"")+".wav");
       form.append("rights_confirmed","true");
       if(dataset)form.append("dataset_id",dataset);
-      form.append("source_type",sourceType);
+      form.append("source_type",sourceType);form.append("language",audioLanguage);form.append("transcript",transcript);
       const result=await api<AcousticAnalysisResult>("/anatomy/inspect",form);
       setAudioBuffer(decoded);setAnalysis(result);setPlayheadMs(0);setSelectedRegionId(null);refresh();
     }catch(e){setServerError(e instanceof Error?e.message:"Audio analysis failed.");}
@@ -138,7 +139,7 @@ export function AcousticInspector({
       const blob=await fetch("/api/v1/anatomy/samples/"+id+"/wav",{cache:"no-store"});
       if(!blob.ok)throw Error("Recording unavailable.");
       const ctx=audioCtxRef.current??new AudioContext();audioCtxRef.current=ctx;
-      setAudioBuffer(await ctx.decodeAudioData(await blob.arrayBuffer()));setAnalysis(a);setPlayheadMs(0);setSelectedRegionId(null);
+      setAudioBuffer(await ctx.decodeAudioData(await blob.arrayBuffer()));setAnalysis(a);setAudioLanguage(a.language);setTranscript(a.transcript);setPlayheadMs(0);setSelectedRegionId(null);
     }catch(e){setServerError(e instanceof Error?e.message:"Recording unavailable.");}
   };
   const toggleRecording=async()=>{
@@ -322,6 +323,7 @@ export function AcousticInspector({
           <select aria-label="Recording source" value={sourceType} onChange={e=>setSourceType(e.target.value as typeof sourceType)} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="uploaded">Unknown source</option><option value="human_reference">Human reference</option><option value="ai_generated">AI-generated</option></select>
           <select aria-label="Saved recording" value={audioBuffer?analysis.id:""} onChange={e=>loadSaved(e.target.value)} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select saved audio</option>{workspace.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
         </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><input aria-label="Recording language" value={audioLanguage} onChange={e=>setAudioLanguage(e.target.value)} className="w-28 rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"/><input aria-label="Optional recording transcript" value={transcript} onChange={e=>setTranscript(e.target.value)} placeholder="Optional transcript" className="min-w-0 flex-1 rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"/>{audioBuffer&&<Button variant="outline" size="sm" onClick={async()=>{if(!window.confirm("Confirm the transcript and recording rights for private storage."))return;try{setAnalysis(await api<AcousticAnalysisResult>("/anatomy/samples/"+analysis.id+"/metadata",{transcript,language:audioLanguage,rights_confirmed:true}));refresh();}catch(e){setServerError(e instanceof Error?e.message:"Metadata failed.");}}}>Update recording metadata</Button>}</div>
         {(serverError||workspaceError||uploading)&&<p role="status" className="mt-2 text-xs text-[#986443]">{serverError||workspaceError||"Analyzing privately…"}</p>}
         {analysis.signalModel&&<p className="mt-2 text-xs text-[#5C594F]">Shruti Signal v1: {analysis.signalModel.evaluated_windows} evaluated windows · {Object.entries(analysis.signalModel.counts).map(([k,v])=>k.replaceAll("_"," ")+": "+v).join(" · ")}. Synthetic calibration only; not breath detection.</p>}
       </Card>
