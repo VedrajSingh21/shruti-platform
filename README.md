@@ -44,7 +44,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-Visit **http://localhost:3000**. Create a local test account with a unique password of at least 12 characters; it is not a verified email identity. No provider API key is needed for the local workflow. Ctrl+C stops the launcher. For macOS/Linux, production-mode local preview, configuration and troubleshooting, use the [quickstart](docs/QUICKSTART.md).
+Visit **http://localhost:3000**. Create a local test account with a unique long password (minimum six characters; prefer 16+); it is not a verified email identity. No provider API key is needed for the local workflow. Ctrl+C stops the launcher. For macOS/Linux, production-mode local preview, configuration and troubleshooting, use the [quickstart](docs/QUICKSTART.md).
 
 ## Original AI components
 
@@ -79,7 +79,7 @@ The key workflow is **draft → independent script review → actual paired audi
 
 - Local storage: ignored `private/shruti.sqlite3`, audio BLOBs and private metadata; SQLite is not encrypted at rest.
 - No automatic provider calls, paid agent inference, public data publishing or synthetic claims about real speech.
-- GitHub OAuth is optional and requires authentic server-side app credentials; local-only accounts are opt-in.
+- Email/password, Google OAuth and GitHub OAuth are the three sign-in routes. Hosted authentication requires a separate email verification code, authentic OAuth configuration and authenticated TLS SMTP. The explicit loopback development account mode bypasses OTP only when no SMTP is configured; do not deploy it.
 
 ## Verification
 
@@ -92,7 +92,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v4 adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 

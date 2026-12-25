@@ -71,7 +71,7 @@ for the CLI. Install dependencies via [the quickstart](../docs/QUICKSTART.md) fi
 ```
 
 In a second terminal, run the agent. The password is requested through the
-hidden local terminal prompt. No user or provider credential is included in
+hidden local terminal prompt. If email OTP is configured, the CLI also asks for the code at a private hidden prompt. No user or provider credential is included in
 the agent audit.
 
 ```powershell
@@ -105,7 +105,7 @@ Hub → Experiments to review the draft under the [established research process]
 
 The CLI supports an exact loopback origin via `--server`, defaulting to
 `http://localhost:3000`. It never sends local passwords elsewhere. With
-GitHub OAuth instead of local accounts, use the authenticated same-origin API
+Google or GitHub OAuth instead of local accounts, use the authenticated same-origin API
 from the existing signed-in Studio rather than extracting HTTP-only cookies.
 
 ## API integration
@@ -134,7 +134,7 @@ Example apply body (use returned checksum, not this placeholder):
 {"approval_checksum":"sha256:<exact-returned-digest>","confirm":true}
 ```
 
-The v3 agent audit is retained under the additive v4 schema migration; existing data and sessions are preserved. Back up before upgrading; see the [operator checklist](README.md#operator-checklist-and-recovery). The agent result is immutable, account-scoped and
+The v3 agent audit is retained under the additive v4 infrastructure and v5 authentication migrations. Existing data is preserved; hosted accounts require a fresh OTP-verified session. Back up before upgrading; see the [operator checklist](README.md#operator-checklist-and-recovery). The agent result is immutable, account-scoped and
 digest-checked, while the separate application receipt records the one local
 draft ID. Retry cannot create duplicate drafts or trigger provider calls.
 Actual provider use remains with the separate reviewed and quota-gated
