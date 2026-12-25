@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .agent.api import router as agent_router
 from .api import router
 from .auth import router as auth_router
 from .config import Settings
@@ -93,7 +94,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="2",
+        version="3",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -119,6 +120,7 @@ def create_app(settings=None):
     app.include_router(hub_router)
     app.include_router(controls_router)
     app.include_router(longform_router)
+    app.include_router(agent_router)
 
     @app.exception_handler(ValueError)
     async def invalid(request: Request, exc: ValueError):
