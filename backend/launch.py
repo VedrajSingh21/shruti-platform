@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FRONTEND_DIR = ROOT / "frontend"
 
 
 def main():
@@ -31,8 +32,8 @@ def main():
         env["SHRUTI_LOCAL_AUTH"] = "1"
     if not shutil.which("npm"):
         raise SystemExit("Install Node.js 24 and npm first.")
-    if not (ROOT / "node_modules").is_dir():
-        raise SystemExit("Run npm ci --legacy-peer-deps first.")
+    if not (FRONTEND_DIR / "node_modules").is_dir():
+        raise SystemExit("Run npm ci --legacy-peer-deps in frontend/ first.")
     api = subprocess.Popen(
         [
             sys.executable,
@@ -62,7 +63,7 @@ def main():
         next_cmd = ["cmd", "/d", "/c", *next_cmd]
     front = None
     try:
-        front = subprocess.Popen(next_cmd, cwd=ROOT, env=env)
+        front = subprocess.Popen(next_cmd, cwd=FRONTEND_DIR, env=env)
         print(
             "Shruti: http://localhost:3000 (private API at 127.0.0.1:8000)", flush=True
         )

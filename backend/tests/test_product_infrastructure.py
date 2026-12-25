@@ -5,6 +5,7 @@ import json
 import sqlite3
 import httpx
 import unittest
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -159,10 +160,14 @@ class InfrastructureTest(unittest.TestCase):
         self.assertEqual(doc["payload"]["kind"], "benchmark")
         target = self.settings.database.parent / "backup.sqlite3"
         backup(self.settings.database, target)
-        with sqlite3.connect(target) as c:
+        # SQLite's connection context manager commits/rolls back, but does not
+        # close the connection. Windows cannot unlink an open database file.
+        with closing(sqlite3.connect(target)) as c:
             self.assertEqual(c.execute("SELECT count(*) FROM experiments").fetchone()[0], 1)
         with self.assertRaises(ValueError):
             backup(self.settings.database, target)
+        target.unlink()  # Assert that all backup/read handles have been released.
+        self.assertFalse(target.exists())
         self.client.cookies.clear()
         self.register("second@example.invalid")
         self.assertEqual(self.get(f"/experiments/{eid}/export").status_code, 404)
