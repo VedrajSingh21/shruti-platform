@@ -256,6 +256,7 @@ def github(request: Request):
     s = request.app.state.settings
     if not s.github_id or not s.github_secret:
         return RedirectResponse(s.origin + "/signin?auth=unconfigured", 303)
+    limit_login(request, "github-oauth")
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     challenge = (
@@ -306,7 +307,8 @@ def github_callback(request: Request, code: str = "", state: str = ""):
         or not state
         or not s.github_id
         or not s.github_secret
-        or not hmac.compare_digest(state, request.cookies.get(STATE_COOKIE, ""))
+        or len(code) > 4096 or len(state) > 100
+        or not hmac.compare_digest(digest(state), digest(request.cookies.get(STATE_COOKIE, "")))
     ):
         return fail()
     with request.app.state.db.connect(write=True) as c:
@@ -362,3 +364,97 @@ def github_callback(request: Request, code: str = "", state: str = ""):
     r = RedirectResponse(s.origin + "/dashboard", 303)
     r.delete_cookie(STATE_COOKIE, path="/api/v1/auth/github/callback")
     return create_session(request, uid, r)
+
+
+GOOGLE_STATE_COOKIE = "shruti_google_state"
+GOOGLE_CALLBACK = "/api/v1/auth/google/callback"
+
+
+@router.get("/google")
+def google(request: Request):
+    settings = request.app.state.settings
+    if not settings.google_configured:
+        return RedirectResponse(settings.origin + "/signin?auth=google-unconfigured", 303)
+    limit_login(request, "google-oauth")
+    state = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    with request.app.state.db.connect(write=True) as c:
+        c.execute("DELETE FROM auth_google_states WHERE expires<=?", (int(time.time()),))
+        c.execute("INSERT INTO auth_google_states VALUES(?,?,?)", (digest(state), verifier, int(time.time()) + 600))
+    target = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
+        "client_id": settings.google_id,
+        "redirect_uri": settings.origin + GOOGLE_CALLBACK,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "prompt": "select_account",
+    })
+    response = RedirectResponse(target, 303)
+    response.set_cookie(GOOGLE_STATE_COOKIE, state, httponly=True,
+                        secure=settings.secure_cookie, samesite="lax", max_age=600,
+                        path=GOOGLE_CALLBACK)
+    return response
+
+
+@router.get("/google/callback")
+def google_callback(request: Request, code: str = "", state: str = ""):
+    settings = request.app.state.settings
+    db = request.app.state.db
+
+    def fail():
+        response = RedirectResponse(settings.origin + "/signin?auth=google-failed", 303)
+        response.delete_cookie(GOOGLE_STATE_COOKIE, path=GOOGLE_CALLBACK)
+        return response
+
+    if (not code or not state or len(code) > 4096 or len(state) > 100
+            or not settings.google_configured
+            or not hmac.compare_digest(digest(state), digest(request.cookies.get(GOOGLE_STATE_COOKIE, "")))):
+        return fail()
+    with db.connect(write=True) as c:
+        row = c.execute("SELECT verifier FROM auth_google_states WHERE digest=? AND expires>?",
+                        (digest(state), int(time.time()))).fetchone()
+        c.execute("DELETE FROM auth_google_states WHERE digest=?", (digest(state),))
+    if not row:
+        return fail()
+    # Identity is retrieved from Google's authenticated UserInfo endpoint using
+    # the access token obtained by this server's bound authorization-code exchange.
+    # No unverified ID token or browser-supplied identity is accepted.
+    try:
+        with httpx.Client(timeout=15, follow_redirects=False) as client:
+            result = client.post("https://oauth2.googleapis.com/token", data={
+                "client_id": settings.google_id,
+                "client_secret": settings.google_secret,
+                "code": code,
+                "code_verifier": row["verifier"],
+                "grant_type": "authorization_code",
+                "redirect_uri": settings.origin + GOOGLE_CALLBACK,
+            })
+            result.raise_for_status()
+            access = result.json()["access_token"]
+            if not isinstance(access, str) or not access:
+                return fail()
+            result = client.get("https://openidconnect.googleapis.com/v1/userinfo",
+                                headers={"Authorization": "Bearer " + access})
+            result.raise_for_status()
+            me = result.json()
+            subject = me["sub"]
+            if (not isinstance(subject, str) or not subject or len(subject) > 255
+                    or me.get("email_verified") is not True
+                    or not isinstance(me.get("email"), str)):
+                return fail()
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
+        return fail()
+    # Provider subject is the identity. Never merge automatically by email.
+    with db.connect(write=True) as c:
+        row = c.execute("SELECT owner FROM auth_google_identities WHERE subject=?", (subject,)).fetchone()
+        uid = row["owner"] if row else ident()
+        if not row:
+            name = str(me.get("name") or "Google developer")[:100]
+            c.execute("INSERT INTO users VALUES(?,NULL,?,NULL,NULL)", (uid, name))
+            c.execute("INSERT INTO auth_google_identities VALUES(?,?)", (subject, uid))
+    response = RedirectResponse(settings.origin + "/dashboard", 303)
+    response.delete_cookie(GOOGLE_STATE_COOKIE, path=GOOGLE_CALLBACK)
+    return create_session(request, uid, response)
