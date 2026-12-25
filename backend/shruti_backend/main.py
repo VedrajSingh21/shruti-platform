@@ -16,6 +16,9 @@ from .hub import router as hub_router
 from .live import router as live_router
 from .longform import router as longform_router
 from .research import router as research_router
+from .projects import router as projects_router
+from .jobs import router as jobs_router, Worker
+from .evidence import router as evidence_router
 
 
 class RequestBoundary:
@@ -89,7 +92,13 @@ def create_app(settings=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.db = Database(settings.database)
-        yield
+        worker = Worker(app.state.db)
+        app.state.worker = worker
+        worker.start()
+        try:
+            yield
+        finally:
+            worker.close()
 
     app = FastAPI(
         title="Shruti private REST API",
@@ -119,6 +128,20 @@ def create_app(settings=None):
     app.include_router(hub_router)
     app.include_router(controls_router)
     app.include_router(longform_router)
+    app.include_router(projects_router)
+    app.include_router(jobs_router)
+    app.include_router(evidence_router)
+
+    @app.get("/api/v1/ready")
+    def ready(request: Request):
+        try:
+            with request.app.state.db.connect() as c:
+                c.execute("SELECT 1").fetchone()
+            if not request.app.state.worker.thread.is_alive():
+                return JSONResponse({"status": "unavailable"}, 503)
+            return {"status": "ready", "database": "ready", "local_worker": "ready"}
+        except Exception:
+            return JSONResponse({"status": "unavailable"}, 503)
 
     @app.exception_handler(ValueError)
     async def invalid(request: Request, exc: ValueError):
@@ -126,6 +149,8 @@ def create_app(settings=None):
 
     @app.exception_handler(LookupError)
     async def missing(request: Request, exc: LookupError):
+        if type(exc) is not LookupError:
+            return JSONResponse({"detail": "Internal server error."}, 500)
         return JSONResponse({"detail": "Resource not found."}, 404)
 
     @app.exception_handler(RequestValidationError)
