@@ -1,0 +1,247 @@
+"use client";
+
+import React, { useState } from "react";
+import { CheckCircle2, Play, ShieldAlert } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import {
+  Badge,
+  Button,
+  Card,
+  MetricTile,
+  SectionHeader,
+  StatusNotice,
+} from "@/components/ui/primitives";
+import { PILOT_CASES } from "@/lib/mock-data";
+import type { BenchmarkCase } from "@/lib/types";
+
+type StressTab = "indian" | "breath" | "repeat" | "longform";
+
+export default function VoiceStressLabPage() {
+  const [tab, setTab] = useState<StressTab>("indian");
+  const [cases, setCases] = useState<BenchmarkCase[]>(PILOT_CASES);
+  const [runNotice, setRunNotice] = useState<string | null>(null);
+
+  const toggleVerify = (id: string) => {
+    setCases((prev) =>
+      prev.map((c) =>
+        c.id === id ? { ...c, humanVerified: !c.humanVerified } : c
+      )
+    );
+  };
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Pillar 03 • Controlled Testing"
+          title="Voice Stress Lab"
+          description="Systematically test Bulbul v4 Pro on Indian-format critical data, breath variability, long-form drift, and 5x repeat confirmation."
+          actions={
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() =>
+                setRunNotice(
+                  "Pilot benchmark queued in UI preview. Connect FastAPI /api/v1/benchmarks/run to execute all 66 sentences against Bulbul v4 Pro & Saaras."
+                )
+              }
+            >
+              <Play className="h-3.5 w-3.5" />
+              Run 66-Sentence Pilot
+            </Button>
+          }
+        />
+
+        {runNotice && <StatusNotice title="Benchmark Queue">{runNotice}</StatusNotice>}
+
+        {/* Mode Tabs */}
+        <div className="flex flex-wrap gap-2 border-b border-[#DED5C5] pb-3">
+          {[
+            { id: "indian", label: "Indian Speech Reliability (66)" },
+            { id: "breath", label: "Breath & Pause Variability" },
+            { id: "repeat", label: "5x Repeat Confirmation" },
+            { id: "longform", label: "Long-Form Consistency" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id as StressTab)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                tab === item.id
+                  ? "bg-[#292923] text-[#F5F0E7]"
+                  : "bg-[#FAF7F2] text-[#5C594F] border border-[#DED5C5] hover:bg-[#EBE4D7]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "indian" && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricTile
+                label="Pilot Corpus"
+                value="66 sentences"
+                subtext="10 base cases • 1 fixed voice"
+                accent="myna"
+              />
+              <MetricTile
+                label="Sample Cases Shown"
+                value={`${cases.length}`}
+                subtext="Representative failure modes"
+              />
+              <MetricTile
+                label="Flagged / Failed"
+                value={`${cases.filter((c) => c.variantStatus !== "pass").length}`}
+                subtext="Awaiting listening check"
+                accent="gold"
+              />
+              <MetricTile
+                label="Human Verified"
+                value={`${cases.filter((c) => c.humanVerified).length}/${cases.length}`}
+                subtext="Saaras is advisory only"
+                accent="pass"
+              />
+            </div>
+
+            <Card className="p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#292923]">
+                  Controlled Baseline vs Variant Cases
+                </h2>
+                <span className="text-xs text-[#7D796D]">
+                  Click Verify after manual audio review
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#DED5C5] text-[#7D796D]">
+                      <th className="py-2 pr-3 font-medium">ID</th>
+                      <th className="py-2 pr-3 font-medium">Category</th>
+                      <th className="py-2 pr-3 font-medium">Input & Expected</th>
+                      <th className="py-2 pr-3 font-medium">Saaras Signal</th>
+                      <th className="py-2 pr-3 font-medium">Variant</th>
+                      <th className="py-2 text-right font-medium">Human Review</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EBE4D7]">
+                    {cases.map((c) => (
+                      <tr key={c.id} className="align-top">
+                        <td className="font-mono-num py-3 pr-3 font-semibold text-[#986443]">
+                          {c.id}
+                        </td>
+                        <td className="py-3 pr-3 text-[#5C594F]">{c.category}</td>
+                        <td className="py-3 pr-3">
+                          <p className="font-medium text-[#292923]">{c.inputText}</p>
+                          <p className="font-mono-num mt-0.5 text-[11px] text-[#7D796D]">
+                            Expected: {c.expectedSemantic}
+                          </p>
+                        </td>
+                        <td className="py-3 pr-3 text-[#5C594F]">
+                          {c.saarasTranscript}
+                        </td>
+                        <td className="py-3 pr-3">
+                          <Badge
+                            variant={
+                              c.variantStatus === "pass"
+                                ? "pass"
+                                : c.variantStatus === "flagged"
+                                ? "warn"
+                                : "fail"
+                            }
+                          >
+                            {c.variantStatus ?? "pending"}
+                          </Badge>
+                        </td>
+                        <td className="py-3 text-right">
+                          <Button
+                            variant={c.humanVerified ? "outline" : "secondary"}
+                            size="sm"
+                            onClick={() => toggleVerify(c.id)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {c.humanVerified ? "Verified" : "Mark Verified"}
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {tab === "breath" && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-[#986443]" />
+              <h2 className="text-sm font-semibold text-[#292923]">
+                Breath & Pause Variability Test Matrix
+              </h2>
+            </div>
+            <p className="text-xs text-[#5C594F]">
+              Evaluates audible breathing and pause placement across short sentences,
+              long multi-clause sentences, ellipses, and expressive conditions.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                {
+                  title: "Sentence Length Sweep",
+                  detail: "Compare 6-word vs 28-word prompts for breath insertion.",
+                },
+                {
+                  title: "Punctuation Stress",
+                  detail: "Measure pause duration across commas, full stops, and ellipses.",
+                },
+                {
+                  title: "Repeated Breath Variance",
+                  detail: "Check whether breath duration & RMS SD collapse across turns.",
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-3.5"
+                >
+                  <p className="text-xs font-semibold text-[#292923]">{card.title}</p>
+                  <p className="mt-1 text-xs text-[#5C594F]">{card.detail}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {tab === "repeat" && (
+          <Card className="p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#292923]">
+              5x Interleaved Repeat Confirmation Protocol
+            </h2>
+            <p className="text-xs text-[#5C594F]">
+              For suspected pronunciation regressions, Shruti interleaves 5 new
+              baseline recordings and 5 new variant recordings. An operational
+              regression is confirmed only when baseline fails ≤ 1/5 and variant
+              fails ≥ 3/5.
+            </p>
+            <div className="rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-4 font-mono-num text-xs text-[#292923]">
+              Threshold Rule: baseline_fails &lt;= 1 AND variant_fails &gt;= 3 →
+              Confirmed Operational Regression (raw counts always reported)
+            </div>
+          </Card>
+        )}
+
+        {tab === "longform" && (
+          <Card className="p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#292923]">
+              Long-Form Voice Consistency (&gt;90s Passages)
+            </h2>
+            <p className="text-xs text-[#5C594F]">
+              Tracks windowed pitch drift (F0), speaking rate changes, repetitive
+              pauses, and pronunciation stability across multi-paragraph synthesis.
+            </p>
+          </Card>
+        )}
+      </div>
+    </AppShell>
+  );
+}

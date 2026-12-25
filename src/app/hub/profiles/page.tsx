@@ -1,0 +1,111 @@
+"use client";
+
+import React from "react";
+import { Download } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import {
+  Badge,
+  Button,
+  Card,
+  SectionHeader,
+} from "@/components/ui/primitives";
+import { VOICE_PROFILES } from "@/lib/mock-data";
+import type { VoiceProfile } from "@/lib/types";
+
+export default function VoiceProfilesPage() {
+  const exportProfile = (profile: VoiceProfile) => {
+    const blob = new Blob([JSON.stringify(profile, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${profile.id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Pillar 02 • Shruti Hub"
+          title="Voice Profile Registry"
+          description="Reusable behavioral acoustic profiles capturing pitch, breath, pause, and rhythm distributions—never unauthorized voice cloning."
+        />
+
+        <div className="grid gap-5 lg:grid-cols-2">
+          {VOICE_PROFILES.map((vp) => (
+            <Card key={vp.id} className="p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-semibold text-[#292923]">
+                      {vp.name}
+                    </h2>
+                    <Badge
+                      variant={vp.sourceType === "Human Reference" ? "pass" : "gold"}
+                    >
+                      {vp.sourceType}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-[#5C594F]">
+                    {vp.language} • {vp.version} • {vp.sampleCount} samples •{" "}
+                    {vp.recordingCondition}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => exportProfile(vp)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  JSON
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-3 text-xs sm:grid-cols-3">
+                <div>
+                  <span className="text-[#7D796D]">Mean Pitch (F0)</span>
+                  <p className="font-mono-num font-semibold text-[#292923]">
+                    {vp.pitchMeanHz} Hz
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#7D796D]">Speaking Rate</span>
+                  <p className="font-mono-num font-semibold text-[#292923]">
+                    {vp.speakingRateSps} syl/s
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#7D796D]">Mean Breath</span>
+                  <p className="font-mono-num font-semibold text-[#292923]">
+                    {vp.meanBreathMs} ms
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#7D796D]">Breath Intensity SD</span>
+                  <p className="font-mono-num font-semibold text-[#292923]">
+                    {vp.breathIntensityStdDb} dB
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#7D796D]">Mean Pause</span>
+                  <p className="font-mono-num font-semibold text-[#292923]">
+                    {vp.meanPauseMs} ms
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#7D796D]">Speech : Silence</span>
+                  <p className="font-mono-num font-semibold text-[#292923]">
+                    {vp.speechToSilenceRatio}:1
+                  </p>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </AppShell>
+  );
+}
