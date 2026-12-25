@@ -83,3 +83,13 @@ Select a private dataset and open Manage dataset: validate actual PCM metadata a
 | POST /profiles/compare | Compare an actual held-out recording with a measured acoustic reference |
 
 The integration suite uses isolated temporary SQLite, artificial calibration WAVs, mocked GitHub OAuth and mocked Sarvam transport. It exercises the complete five-repeat control flow without a real provider request. Actual beta availability, free credits, voice performance and human results remain unverified until the owner completes genuine experiments. The application is local-first; do not expose it publicly without durable storage, quota/access management, moderation and an independently reviewed production deployment.
+
+
+## Shruti Research Agent
+
+See [AGENT.md](AGENT.md). Schema v3 adds immutable account-owned agent audit
+records and an exactly approved local draft receipt without changing the
+existing research evidence tables. The agent reuses the existing measured
+backend tools and original Signal model; it never executes live provider
+calls or fabricates a judgment. Use the CLI or authenticated same-origin
+`/api/v1/agent` endpoints.

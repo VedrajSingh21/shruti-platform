@@ -19,6 +19,16 @@ Open **http://localhost:3000**. With the explicit `--local-account` flag you can
 
 On macOS/Linux, replace the two `.venv\Scripts\python.exe` paths with `.venv/bin/python`. For production-mode local preview run `npm run build` first and add `--production` to the launcher command. Don't expose either development server through a tunnel.
 
+## Shruti Research Agent v1
+
+The original local tool agent audits datasets, verifies actual waveforms,
+runs Shruti Signal, compares measured acoustic evidence, and determines the
+next research action from the private ledger. It can prepare a typed pair
+draft for explicit checksum-bound approval without any provider request.
+It is a deterministic agent, not an LLM; no paid model or additional API
+key is required. The [agent guide](backend/AGENT.md) documents CLI, API,
+policy, tools, audit format and evaluation.
+
 ## Backend and data
 
 - **GitHub sign-in** with OAuth state, PKCE, stable GitHub user ID, HTTP-only session cookies; tokens are not retained. Optional local accounts are disabled by default.
