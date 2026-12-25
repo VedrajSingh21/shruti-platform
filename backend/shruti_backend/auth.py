@@ -17,9 +17,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from .db import digest, ident, now
-from .email_delivery import send_verification
+from .email_delivery import send_otp
 
 COOKIE = "shruti_session"
+OTP_COOKIE = "shruti_otp"
+OTP_TTL = 600
 STATE_COOKIE = "shruti_oauth_state"
 TTL = 60 * 60 * 24 * 7
 router = APIRouter(prefix="/api/v1/auth")
@@ -72,22 +74,50 @@ def normalized_email(email):
 
 
 def email_available(settings):
-    return settings.email_configured or (settings.local_auth and not settings.email_auth)
+    return settings.email_configured or settings.development_auth
 
 
-class VerifyEmail(BaseModel):
-    token: str = Field(min_length=32, max_length=100)
-    password: str = Field(min_length=6)
+class VerifyOTP(BaseModel):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+def current_user(request):
+    return request.app.state.db.session(request.cookies.get(COOKIE),
+                                        require_otp=not request.app.state.settings.development_auth)
+
+
+def start_otp(request, email, kind, response, owner=None, name=None, hashed=None):
+    settings = request.app.state.settings
+    if not settings.smtp_configured:
+        raise HTTPException(503, "Email delivery is not configured.")
+    token = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(1000000):06d}"
+    code_digest = hmac.new(token.encode(), code.encode(), hashlib.sha256).hexdigest()
+    db = request.app.state.db
+    with db.connect(write=True) as c:
+        c.execute("DELETE FROM auth_otp_challenges WHERE expires<=? OR digest=?",
+                  (int(time.time()), digest(request.cookies.get(OTP_COOKIE, ""))))
+        c.execute("INSERT INTO auth_otp_challenges VALUES(?,?,?,?,?,?,?,?,0)",
+                  (digest(token), code_digest, kind, owner, email, name, hashed, int(time.time()) + OTP_TTL))
+    try:
+        send_otp(settings, email, code)
+    except (OSError, smtplib.SMTPException, ValueError):
+        with db.connect(write=True) as c:
+            c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (digest(token),))
+        raise HTTPException(503, "Email delivery unavailable. Try again later.") from None
+    response.set_cookie(OTP_COOKIE, token, httponly=True, secure=settings.secure_cookie,
+                        samesite="lax", max_age=OTP_TTL, path="/api/v1/auth")
+    return response
 
 
 def require_user(request: Request):
-    user = request.app.state.db.session(request.cookies.get(COOKIE))
+    user = current_user(request)
     if not user:
         raise HTTPException(401, "Sign in to your private workspace.")
     return user
 
 
-def create_session(request, user_id, response):
+def create_session(request, user_id, response, *, otp_verified=False):
     token = secrets.token_urlsafe(32)
     settings = request.app.state.settings
     with request.app.state.db.connect(write=True) as c:
@@ -99,6 +129,8 @@ def create_session(request, user_id, response):
             "INSERT INTO sessions VALUES(?,?,?)",
             (digest(token), user_id, int(time.time()) + TTL),
         )
+        if otp_verified:
+            c.execute("INSERT INTO auth_otp_sessions VALUES(?)", (digest(token),))
     response.set_cookie(
         COOKIE,
         token,
@@ -132,15 +164,19 @@ def limit_login(request, email):
 
 @router.get("/session")
 def session(request: Request):
-    user = request.app.state.db.session(request.cookies.get(COOKIE))
+    user = current_user(request)
     s = request.app.state.settings
+    with request.app.state.db.connect() as c:
+        pending = c.execute("SELECT kind FROM auth_otp_challenges WHERE digest=? AND expires>?",
+                            (digest(request.cookies.get(OTP_COOKIE, "")), int(time.time()))).fetchone()
     return {
         "user": user,
-        "githubConfigured": bool(s.github_id and s.github_secret),
-        "localAuth": s.local_auth,
+        "otpPending": pending["kind"] if pending else None,
+        "githubConfigured": bool(s.github_id and s.github_secret and (s.smtp_configured or s.development_auth)),
+        "localAuth": s.development_auth,
         "emailConfigured": email_available(s),
         "emailVerificationRequired": s.email_configured,
-        "googleConfigured": s.google_configured,
+        "googleConfigured": s.google_configured and (s.smtp_configured or s.development_auth),
     }
 
 
@@ -161,24 +197,17 @@ def register(body: Credentials, request: Request):
     db = request.app.state.db
     hashed = password_hash(body.password)
     if settings.email_configured:
-        token = secrets.token_urlsafe(32)
-        with db.connect(write=True) as c:
-            c.execute("DELETE FROM auth_pending_emails WHERE expires<=?", (int(time.time()),))
-            existing = c.execute(
-                "SELECT 1 FROM users WHERE email=?", (email,)
-            ).fetchone()
-            if not existing:
-                c.execute("INSERT INTO auth_pending_emails VALUES(?,?,?,?,?)",
-                          (digest(token), email, body.name.strip(), hashed, int(time.time()) + 1800))
-        if not existing:
-            try:
-                send_verification(settings, email, token)
-            except (OSError, smtplib.SMTPException, ValueError):
-                with db.connect(write=True) as c:
-                    c.execute("DELETE FROM auth_pending_emails WHERE digest=?", (digest(token),))
-                raise HTTPException(503, "Email delivery unavailable. Try again later.") from None
-        # Avoid returning account-existence information for verified email registration.
-        return JSONResponse({"ok": True, "verificationRequired": True}, status_code=202)
+        # A duplicate account receives no new registration challenge. Existing
+        # accounts cannot be overwritten; the response shape stays generic.
+        with db.connect() as c:
+            existing = c.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone()
+        response = JSONResponse({"ok": True, "otpRequired": True}, status_code=202)
+        if existing:
+            with db.connect(write=True) as c:
+                c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (digest(request.cookies.get(OTP_COOKIE, "")),))
+            response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
+            return response
+        return start_otp(request, email, "register", response, name=body.name.strip(), hashed=hashed)
     user_id = ident()
     try:
         with db.connect(write=True) as c:
@@ -189,32 +218,41 @@ def register(body: Credentials, request: Request):
     return create_session(request, user_id, JSONResponse({"ok": True}))
 
 
-@router.post("/verify-email")
-def verify_email(body: VerifyEmail, request: Request):
-    if not request.app.state.settings.email_configured:
-        raise HTTPException(403, "Email verification is not configured.")
-    db = request.app.state.db
-    token_digest = digest(body.token)
-    # The link alone does not activate an attacker-chosen password.
-    limit_login(request, "verify:" + token_digest)
-    with db.connect() as c:
-        pending = c.execute("SELECT * FROM auth_pending_emails WHERE digest=? AND expires>?",
-                            (token_digest, int(time.time()))).fetchone()
-    if not verify_password(body.password, pending["password_hash"] if pending else None):
-        raise HTTPException(400, "Invalid or expired verification request.")
-    uid = ident()
-    try:
-        with db.connect(write=True) as c:
-            if not c.execute("DELETE FROM auth_pending_emails WHERE digest=? AND expires>?",
-                             (token_digest, int(time.time()))).rowcount:
-                raise HTTPException(400, "Invalid or expired verification request.")
-            c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)",
-                      (uid, pending["email"], pending["name"], pending["password_hash"]))
-            c.execute("INSERT INTO auth_verified_emails VALUES(?,?)", (uid, now()))
-            c.execute("DELETE FROM auth_pending_emails WHERE email=?", (pending["email"],))
-    except sqlite3.IntegrityError:
-        raise HTTPException(400, "Invalid or expired verification request.") from None
-    return create_session(request, uid, JSONResponse({"ok": True}))
+@router.post("/otp/verify")
+def verify_otp(body: VerifyOTP, request: Request):
+    token = request.cookies.get(OTP_COOKIE, "")
+    if not token or len(token) > 100:
+        raise HTTPException(400, "Invalid or expired code. Start again.")
+    key = digest(token)
+    supplied = hmac.new(token.encode(), body.code.encode(), hashlib.sha256).hexdigest()
+    uid = None
+    with request.app.state.db.connect(write=True) as c:
+        pending = c.execute("SELECT * FROM auth_otp_challenges WHERE digest=?", (key,)).fetchone()
+        if pending:
+            if pending["expires"] <= int(time.time()) or pending["attempts"] >= 5:
+                c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
+            elif not hmac.compare_digest(supplied, pending["code_digest"]):
+                if pending["attempts"] >= 4:
+                    c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
+                else:
+                    c.execute("UPDATE auth_otp_challenges SET attempts=attempts+1 WHERE digest=?", (key,))
+            else:
+                c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
+                if pending["kind"] == "register":
+                    if not c.execute("SELECT 1 FROM users WHERE email=?", (pending["email"],)).fetchone():
+                        uid = ident()
+                        c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)",
+                                  (uid, pending["email"], pending["name"], pending["password_hash"]))
+                        c.execute("INSERT INTO auth_verified_emails VALUES(?,?)", (uid, now()))
+                else:
+                    uid = pending["owner"]
+                    if pending["kind"] == "login" and uid:
+                        c.execute("INSERT OR IGNORE INTO auth_verified_emails VALUES(?,?)", (uid, now()))
+    if not uid:
+        raise HTTPException(400, "Invalid or expired code. Start again if attempts are exhausted.")
+    response = create_session(request, uid, JSONResponse({"ok": True}), otp_verified=True)
+    response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
+    return response
 
 
 @router.post("/login")
@@ -230,12 +268,14 @@ def login(body: Credentials, request: Request):
             "SELECT u.id,u.password,v.owner AS verified FROM users u LEFT JOIN auth_verified_emails v ON v.owner=u.id WHERE u.email=?", (email,)
         ).fetchone()
     valid = verify_password(body.password, row["password"] if row else None)
-    if not row or not valid or (settings.email_configured and not row["verified"]):
+    if not row or not valid:
         raise HTTPException(401, "Invalid credentials or email not verified.")
     if not row["password"].startswith("scrypt-v2:"):
         upgraded = password_hash(body.password)
         with db.connect(write=True) as c:
             c.execute("UPDATE users SET password=? WHERE id=? AND password=?", (upgraded, row["id"], row["password"]))
+    if settings.email_configured:
+        return start_otp(request, email, "login", JSONResponse({"ok": True, "otpRequired": True}, status_code=202), owner=row["id"])
     return create_session(request, row["id"], JSONResponse({"ok": True}))
 
 
@@ -248,13 +288,16 @@ def logout(request: Request):
         )
     response = JSONResponse({"ok": True})
     response.delete_cookie(COOKIE, path="/")
+    with request.app.state.db.connect(write=True) as c:
+        c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (digest(request.cookies.get(OTP_COOKIE, "")),))
+    response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
     return response
 
 
 @router.get("/github")
 def github(request: Request):
     s = request.app.state.settings
-    if not s.github_id or not s.github_secret:
+    if not s.github_id or not s.github_secret or not (s.smtp_configured or s.development_auth):
         return RedirectResponse(s.origin + "/signin?auth=unconfigured", 303)
     limit_login(request, "github-oauth")
     state = secrets.token_urlsafe(32)
@@ -274,7 +317,7 @@ def github(request: Request):
         {
             "client_id": s.github_id,
             "redirect_uri": s.origin + "/api/v1/auth/github/callback",
-            "scope": "read:user",
+            "scope": "read:user user:email" if s.smtp_configured else "read:user",
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
@@ -307,6 +350,7 @@ def github_callback(request: Request, code: str = "", state: str = ""):
         or not state
         or not s.github_id
         or not s.github_secret
+        or not (s.smtp_configured or s.development_auth)
         or len(code) > 4096 or len(state) > 100
         or not hmac.compare_digest(digest(state), digest(request.cookies.get(STATE_COOKIE, "")))
     ):
@@ -348,7 +392,17 @@ def github_callback(request: Request, code: str = "", state: str = ""):
                 me.get("login"), str
             ):
                 return fail()
-    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            if s.smtp_configured:
+                result = client.get("https://api.github.com/user/emails", headers={
+                    "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                    "User-Agent": "Shruti-Platform"})
+                result.raise_for_status()
+                mailbox = next((item["email"] for item in result.json()
+                                if item.get("primary") is True and item.get("verified") is True
+                                and isinstance(item.get("email"), str)), None)
+                if not mailbox:
+                    return fail()
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
         return fail()
     # Never link accounts by email or retain the OAuth token.
     with request.app.state.db.connect(write=True) as c:
@@ -363,6 +417,10 @@ def github_callback(request: Request, code: str = "", state: str = ""):
             )
     r = RedirectResponse(s.origin + "/dashboard", 303)
     r.delete_cookie(STATE_COOKIE, path="/api/v1/auth/github/callback")
+    if s.smtp_configured:
+        limit_login(request, "otp:" + normalized_email(mailbox))
+        r.headers["location"] = s.origin + "/signin?auth=otp"
+        return start_otp(request, normalized_email(mailbox), "github", r, owner=uid)
     return create_session(request, uid, r)
 
 
@@ -373,7 +431,7 @@ GOOGLE_CALLBACK = "/api/v1/auth/google/callback"
 @router.get("/google")
 def google(request: Request):
     settings = request.app.state.settings
-    if not settings.google_configured:
+    if not settings.google_configured or not (settings.smtp_configured or settings.development_auth):
         return RedirectResponse(settings.origin + "/signin?auth=google-unconfigured", 303)
     limit_login(request, "google-oauth")
     state = secrets.token_urlsafe(32)
@@ -411,6 +469,7 @@ def google_callback(request: Request, code: str = "", state: str = ""):
 
     if (not code or not state or len(code) > 4096 or len(state) > 100
             or not settings.google_configured
+            or not (settings.smtp_configured or settings.development_auth)
             or not hmac.compare_digest(digest(state), digest(request.cookies.get(GOOGLE_STATE_COOKIE, "")))):
         return fail()
     with db.connect(write=True) as c:
@@ -457,4 +516,9 @@ def google_callback(request: Request, code: str = "", state: str = ""):
             c.execute("INSERT INTO auth_google_identities VALUES(?,?)", (subject, uid))
     response = RedirectResponse(settings.origin + "/dashboard", 303)
     response.delete_cookie(GOOGLE_STATE_COOKIE, path=GOOGLE_CALLBACK)
+    if settings.smtp_configured:
+        mailbox = normalized_email(me["email"])
+        limit_login(request, "otp:" + mailbox)
+        response.headers["location"] = settings.origin + "/signin?auth=otp"
+        return start_otp(request, mailbox, "google", response, owner=uid)
     return create_session(request, uid, response)

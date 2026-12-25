@@ -72,7 +72,15 @@ class Settings:
 
     @property
     def email_configured(self):
-        return bool(self.email_auth and self.smtp_host and self.smtp_from and self.smtp_user and self.smtp_password)
+        return self.email_auth and self.smtp_configured
+
+    @property
+    def smtp_configured(self):
+        return bool(self.smtp_host and self.smtp_from and self.smtp_user and self.smtp_password)
+
+    @property
+    def development_auth(self):
+        return self.local_auth and not self.email_auth and not self.smtp_configured and urlsplit(self.origin).hostname in ("localhost", "127.0.0.1", "::1")
 
     @property
     def google_configured(self):

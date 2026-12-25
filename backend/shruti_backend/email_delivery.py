@@ -2,19 +2,17 @@
 import smtplib
 import ssl
 from email.message import EmailMessage
-from urllib.parse import quote
 
 
-def send_verification(settings, email, token):
+def send_otp(settings, email, code):
     message = EmailMessage()
     message["From"] = settings.smtp_from
     message["To"] = email
-    message["Subject"] = "Verify your Shruti email"
-    link = settings.origin + "/signup#verify=" + quote(token, safe="")
+    message["Subject"] = "Your Shruti sign-in code"
     message.set_content(
-        "Complete your Shruti account registration by opening the link below "
-        "and entering the password you chose. The link expires in 30 minutes.\n\n"
-        + link + "\n\nIf you did not request this, ignore this email."
+        "Your Shruti verification code is: " + code
+        + "\n\nIt expires in 10 minutes. Enter it only in the browser where you started."
+        + "\nIf you did not request this, ignore this email. Never share the code."
     )
     context = ssl.create_default_context()
     if settings.smtp_ssl:

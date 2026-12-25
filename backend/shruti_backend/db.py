@@ -71,10 +71,13 @@ CREATE TABLE IF NOT EXISTS auth_google_states(
     digest TEXT PRIMARY KEY, verifier TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_verified_emails(
     owner TEXT PRIMARY KEY REFERENCES users(id), verified_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS auth_pending_emails(
-    digest TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL,
-    password_hash TEXT NOT NULL, expires INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS auth_pending_email ON auth_pending_emails(email,expires);
+CREATE TABLE IF NOT EXISTS auth_otp_challenges(
+    digest TEXT PRIMARY KEY, code_digest TEXT NOT NULL, kind TEXT NOT NULL,
+    owner TEXT REFERENCES users(id), email TEXT NOT NULL, name TEXT,
+    password_hash TEXT, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS auth_otp_expiry ON auth_otp_challenges(expires);
+CREATE TABLE IF NOT EXISTS auth_otp_sessions(
+    digest TEXT PRIMARY KEY REFERENCES sessions(digest) ON DELETE CASCADE);
 """
 
 
@@ -128,12 +131,12 @@ class Database:
         finally:
             conn.close()
 
-    def session(self, token):
+    def session(self, token, require_otp=False):
         if not token or len(token) > 100:
             return None
         with self.connect() as c:
             row = c.execute(
-                "SELECT u.id,u.name,u.email,u.github_id FROM sessions s JOIN users u ON u.id=s.owner WHERE s.digest=? AND s.expires>?",
-                (digest(token), int(time.time())),
+                "SELECT u.id,u.name,u.email,u.github_id FROM sessions s JOIN users u ON u.id=s.owner WHERE s.digest=? AND s.expires>? AND (?=0 OR EXISTS(SELECT 1 FROM auth_otp_sessions o WHERE o.digest=s.digest))",
+                (digest(token), int(time.time()), require_otp),
             ).fetchone()
         return dict(row) if row else None
