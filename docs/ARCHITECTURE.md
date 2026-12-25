@@ -31,6 +31,6 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 
 The automated suite covers local accounts, owner isolation, mocked OAuth, real artificial PCM analysis, typed screening, private research workflow and agent approval, without paid inference. The original Signal score is limited to artificial calibration. Real provider access, human-validated findings, public deployment, load behavior and encrypted production storage are not verified.
 
-Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The new routes require dedicated frontend wiring.
+Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The Projects & validation screen exposes linked resources and durable jobs; Research Agent and experiment evidence panels use account-scoped APIs.
 
 For precise request contracts and limits see [backend README](../backend/README.md); for model details see [Signal model card](../backend/SIGNAL_MODEL.md).

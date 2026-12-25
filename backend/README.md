@@ -102,8 +102,7 @@ calls or fabricates a judgment. Use the CLI or authenticated same-origin
 
 The v4 migration is additive: existing resources, session digests, recordings, research
 evidence, snapshots and provider reservations remain intact. Back up before upgrading.
-New endpoints are under the same authenticated /api/v1 boundary. Existing frontend
-contracts are unchanged; the new endpoints require frontend wiring for dedicated screens.
+New endpoints are under the same authenticated /api/v1 boundary. Projects & validation, experiment evidence export and profile export use these real account-scoped endpoints.
 
 | Method and path | Purpose |
 |---|---|

@@ -17,8 +17,10 @@ export default function VoiceProfilesPage() {
   const [name,setName]=useState(""),[ids,setIds]=useState<string[]>([]),[notice,setNotice]=useState(""),[comparisonSample,setComparisonSample]=useState("");
   async function create(){try{await api("/profiles",{name,sample_ids:ids});setName("");setIds([]);setNotice("Measured profile saved.");refresh();}catch(e){setNotice(e instanceof Error?e.message:"Profile failed.");}}
 
-  const exportProfile = (profile: VoiceProfile) => {
-    const blob = new Blob([JSON.stringify(profile, null, 2)], {
+  const exportProfile = async (profile: VoiceProfile) => {
+    try {
+    const actual=await api<VoiceProfile>("/profiles/"+profile.id);
+    const blob = new Blob([JSON.stringify(actual, null, 2)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
@@ -26,7 +28,9 @@ export default function VoiceProfilesPage() {
     a.href = url;
     a.download = `${profile.id}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    setNotice("Private measured profile exported.");
+    } catch(e) {setNotice(e instanceof Error?e.message:"Profile export failed.");}
   };
 
   return (

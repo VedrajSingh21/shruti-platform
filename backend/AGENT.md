@@ -112,7 +112,7 @@ from the existing signed-in Studio rather than extracting HTTP-only cookies.
 
 All private requests require an authenticated Shruti session. Writes also
 require the configured exact Origin and `X-Shruti-Request: 1`. Existing Next
-rewrites proxy these endpoints. No frontend changes are needed for the API.
+rewrites proxy these endpoints. The new Research Agent screen is available through the dashboard and Hub workspace links. The CLI and API remain available.
 
 | Method/path | Purpose |
 | --- | --- |

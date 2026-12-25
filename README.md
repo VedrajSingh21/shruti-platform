@@ -31,7 +31,7 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 | **Voice Stress Lab** | Screen fictional written cases, examine repeat variability and collect ASR-only controls against independently attested spoken truth. |
 | **Hub** | Manage private datasets, immutable metadata snapshots, measured reference profiles, benchmark cases and experiment evidence. |
 | **Reports** | Export account-scoped actual records as JSON or Markdown. No raw audio or provider credentials in reports. |
-| **Research Agent** | Audit source bytes and records, run local measurement tools and prepare the next evidence-gathering step through CLI or API. |
+| **Research Agent** | Audit source bytes and records, run local measurement tools and prepare the next evidence-gathering step through the Research Agent screen, CLI or API. |
 
 ## Start locally
 
@@ -92,7 +92,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v4 adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. These additional APIs are available on the backend; dedicated frontend screens are not yet wired. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v4 adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 
