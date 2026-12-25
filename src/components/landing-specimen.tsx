@@ -65,7 +65,7 @@ export function LandingSpecimen() {
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(
-        active.metrics.pitchMeanHz,
+        active.metrics.pitchMeanHz ?? 0,
         ctx.currentTime
       );
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -78,7 +78,7 @@ export function LandingSpecimen() {
         gain.gain.linearRampToValueAtTime(targetGain, t);
         if (idx % 6 === 0 && p >= 0.1) {
           const pitchShift =
-            active.metrics.pitchMeanHz +
+            (active.metrics.pitchMeanHz ?? 0) +
             Math.sin(idx * 0.5) * (mode === "human" ? 18 : 8);
           osc.frequency.linearRampToValueAtTime(pitchShift, t);
         }
@@ -137,10 +137,10 @@ export function LandingSpecimen() {
           </button>
           <div>
             <span className="font-mono-num block text-[10px] uppercase tracking-[0.14em] text-[#858073]">
-              Specimen #04 • hi-IN
+              Illustration • not measured speech
             </span>
             <span className="text-xs font-medium text-[#292923]">
-              {mode === "human" ? "Studio Condenser R-04" : "Sarvam Bulbul v4 Pro"}
+              {mode === "human" ? "Illustrative reference" : "Illustrative synthetic signal"}
             </span>
           </div>
         </div>
@@ -149,8 +149,8 @@ export function LandingSpecimen() {
         <div className="relative inline-flex rounded-lg border border-[#292923]/12 bg-[#F5F0E7] p-0.5 text-xs">
           {(
             [
-              { id: "human", label: "Human Reference" },
-              { id: "ai", label: "Bulbul v4 Pro" },
+              { id: "human", label: "Reference illustration" },
+              { id: "ai", label: "Synthetic illustration" },
             ] as const
           ).map((item) => {
             const activeTab = mode === item.id;

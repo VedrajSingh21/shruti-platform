@@ -11,7 +11,7 @@ export interface AcousticRegion {
   type: RegionType;
   startMs: number;
   endMs: number;
-  rmsDb: number;
+  rmsDb: number | null;
   spectralCentroidHz?: number;
   linguisticPosition?: "sentence_boundary" | "mid_sentence" | "utterance_start";
   verification: VerificationStatus;
@@ -29,25 +29,27 @@ export interface AcousticAnalysisResult {
   channels: number;
   checksumSha256: string;
   metrics: {
-    pitchMeanHz: number;
-    pitchRangeHz: [number, number];
-    pitchStdHz: number;
-    speakingRateSps: number; // syllables per second
-    speechToSilenceRatio: number;
+    pitchMeanHz: number | null;
+    pitchRangeHz: [number | null, number | null];
+    pitchStdHz: number | null;
+    speakingRateSps: number | null; // syllables per second
+    speechToSilenceRatio: number | null;
     pauseCount: number;
-    meanPauseMs: number;
+    meanPauseMs: number | null;
     candidateBreathCount: number;
-    meanBreathMs: number;
-    breathIntensityStdDb: number;
-    rmsDb: number;
+    meanBreathMs: number | null;
+    breathIntensityStdDb: number | null;
+    rmsDb: number | null;
     clippingEvents: number;
-    snrEstimateDb: number;
+    snrEstimateDb: number | null;
   };
   waveformPeaks: number[];
   pitchContourHz: number[];
   energyContourDb: number[];
   regions: AcousticRegion[];
   transcript: string;
+  warnings?: string[];
+  signalModel?: { model_id:string; counts:Record<string,number>; evaluated_windows:number; warnings:string[] };
 }
 
 export interface DatasetItem {
@@ -81,17 +83,17 @@ export interface DatasetItem {
 export interface VoiceProfile {
   id: string;
   name: string;
-  sourceType: "Human Reference" | "Model Baseline";
+  sourceType: "Human Reference" | "Model Baseline" | "Measured Reference";
   language: string;
   version: string;
   sampleCount: number;
-  pitchMeanHz: number;
-  pitchRangeHz: [number, number];
-  speakingRateSps: number;
-  meanBreathMs: number;
-  breathIntensityStdDb: number;
-  meanPauseMs: number;
-  speechToSilenceRatio: number;
+  pitchMeanHz: number | null;
+  pitchRangeHz: [number | null, number | null];
+  speakingRateSps: number | null;
+  meanBreathMs: number | null;
+  breathIntensityStdDb: number | null;
+  meanPauseMs: number | null;
+  speechToSilenceRatio: number | null;
   recordingCondition: string;
   analysisVersion: string;
 }
@@ -101,7 +103,7 @@ export interface ModelCard {
   name: string;
   version: string;
   provider: string;
-  category: "Text-to-Speech" | "Speech-to-Text" | "LLM" | "VAD";
+  category: "Text-to-Speech" | "Speech-to-Text" | "LLM" | "VAD" | "Acoustic Utility";
   languages: string[];
   status: "Primary Integration" | "Secondary Integration" | "Acoustic Utility";
   capabilities: string[];
@@ -114,8 +116,8 @@ export interface BenchmarkCase {
   inputText: string;
   expectedSemantic: string;
   acceptedEquivalent: string;
-  baselineStatus: "pass" | "fail" | "flagged";
-  variantStatus?: "pass" | "fail" | "flagged";
+  baselineStatus: "pass" | "fail" | "flagged" | "pending";
+  variantStatus?: "pass" | "fail" | "flagged" | "pending";
   saarasTranscript: string;
   humanVerified: boolean;
 }

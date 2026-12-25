@@ -13,7 +13,7 @@ export default function VoiceAnatomyPage() {
         <SectionHeader
           eyebrow="Pillar 01 • Acoustic Intelligence"
           title="Voice Anatomy"
-          description="Inspect waveforms, pitch contours, energy timelines, pause distributions, and candidate breath events. Upload a local WAV/MP3 or record from your microphone for live client-side decoding."
+          description="Inspect waveforms, pitch contours, energy timelines, pause distributions, and candidate breath events. Upload a local WAV/MP3 or record from your microphone for private server-side measurement after local decoding."
         />
 
         <AcousticInspector

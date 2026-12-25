@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { api, useWorkspace } from "@/lib/api";
+import type { AcousticAnalysisResult } from "@/lib/types";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -26,52 +28,33 @@ export default function ComparisonLabPage() {
   const [notes, setNotes] = useState("");
   const [savedToast, setSavedToast] = useState(false);
 
-  const human = SAMPLE_HUMAN_ANALYSIS;
-  const ai = SAMPLE_AI_ANALYSIS;
-
-  const metricRows = [
-    {
-      label: "Duration",
-      human: `${(human.durationMs / 1000).toFixed(2)}s`,
-      ai: `${(ai.durationMs / 1000).toFixed(2)}s`,
-      delta: `${((ai.durationMs - human.durationMs) / 1000).toFixed(2)}s`,
-    },
-    {
-      label: "Mean Pitch (F0)",
-      human: `${human.metrics.pitchMeanHz} Hz`,
-      ai: `${ai.metrics.pitchMeanHz} Hz`,
-      delta: `+${(ai.metrics.pitchMeanHz - human.metrics.pitchMeanHz).toFixed(1)} Hz`,
-    },
-    {
-      label: "Pitch Std Dev",
-      human: `${human.metrics.pitchStdHz} Hz`,
-      ai: `${ai.metrics.pitchStdHz} Hz`,
-      delta: `${(ai.metrics.pitchStdHz - human.metrics.pitchStdHz).toFixed(1)} Hz`,
-    },
-    {
-      label: "Speaking Rate",
-      human: `${human.metrics.speakingRateSps} syl/s`,
-      ai: `${ai.metrics.speakingRateSps} syl/s`,
-      delta: `+${(ai.metrics.speakingRateSps - human.metrics.speakingRateSps).toFixed(1)}`,
-    },
-    {
-      label: "Mean Breath Duration",
-      human: `${human.metrics.meanBreathMs} ms`,
-      ai: `${ai.metrics.meanBreathMs} ms`,
-      delta: `${ai.metrics.meanBreathMs - human.metrics.meanBreathMs} ms`,
-    },
-    {
-      label: "Breath Intensity SD",
-      human: `${human.metrics.breathIntensityStdDb} dB`,
-      ai: `${ai.metrics.breathIntensityStdDb} dB`,
-      delta: `${(ai.metrics.breathIntensityStdDb - human.metrics.breathIntensityStdDb).toFixed(1)} dB`,
-    },
-    {
-      label: "Mean Pause Duration",
-      human: `${human.metrics.meanPauseMs} ms`,
-      ai: `${ai.metrics.meanPauseMs} ms`,
-      delta: `${ai.metrics.meanPauseMs - human.metrics.meanPauseMs} ms`,
-    },
+  const {data,error}=useWorkspace();
+  const [left,setLeft]=useState(""),[right,setRight]=useState("");
+  const [loadedHuman,setHuman]=useState<AcousticAnalysisResult>(SAMPLE_HUMAN_ANALYSIS),[loadedAi,setAi]=useState<AcousticAnalysisResult>(SAMPLE_AI_ANALYSIS);
+  const human=loadedHuman.id===left?loadedHuman:SAMPLE_HUMAN_ANALYSIS,ai=loadedAi.id===right?loadedAi:SAMPLE_AI_ANALYSIS;
+  const [notice,setNotice]=useState("");
+  useEffect(()=>{
+    const c=new AbortController();
+    if(left)api<AcousticAnalysisResult>("/anatomy/samples/"+left,undefined,c.signal).then(setHuman).catch(e=>{if(!c.signal.aborted)setNotice(e.message);});
+    if(right)api<AcousticAnalysisResult>("/anatomy/samples/"+right,undefined,c.signal).then(setAi).catch(e=>{if(!c.signal.aborted)setNotice(e.message);});
+    return()=>c.abort();
+  },[left,right]);
+  const ready=!!left&&!!right&&left!==right&&human.id===left&&ai.id===right;
+  const save=async()=>{
+    if(!ready||!window.confirm("Confirm you listened to both real recordings and these are your own subjective observations."))return;
+    try{await api("/comparison",{left_id:left,right_id:right,ratings,notes,listened:true});setSavedToast(true);setNotice("");}
+    catch(e){setNotice(e instanceof Error?e.message:"Unable to save assessment.");}
+  };
+  const fmt=(v:number|null,unit:string)=>v===null?"—":v.toFixed(2)+unit;
+  const row=(label:string,a:number|null,b:number|null,unit:string)=>({label,human:fmt(a,unit),ai:fmt(b,unit),delta:a===null||b===null?"—":fmt(b-a,unit)});
+  const metricRows=[
+    row("Duration",human.durationMs/1000,ai.durationMs/1000,"s"),
+    row("Mean Pitch (F0)",human.metrics.pitchMeanHz,ai.metrics.pitchMeanHz," Hz"),
+    row("Pitch Std Dev",human.metrics.pitchStdHz,ai.metrics.pitchStdHz," Hz"),
+    row("Speaking Rate",human.metrics.speakingRateSps,ai.metrics.speakingRateSps," syl/s"),
+    row("Mean Candidate Breath Duration",human.metrics.meanBreathMs,ai.metrics.meanBreathMs," ms"),
+    row("Candidate Intensity SD",human.metrics.breathIntensityStdDb,ai.metrics.breathIntensityStdDb," dB"),
+    row("Mean Pause Duration",human.metrics.meanPauseMs,ai.metrics.meanPauseMs," ms"),
   ];
 
   return (
@@ -80,28 +63,34 @@ export default function ComparisonLabPage() {
         <SectionHeader
           eyebrow="Pillar 04 • Side-by-Side Evidence"
           title="Comparison Lab"
-          description="Compare human reference speech against Bulbul v4 Pro outputs using normalized acoustic metrics and blind-ready human listening notes."
+          description="Compare human reference speech against Sarvam’s latest TTS model outputs using normalized acoustic metrics and subjective listening notes."
           actions={
             <Button
               variant={blindMode ? "secondary" : "outline"}
               size="sm"
               onClick={() => setBlindMode(!blindMode)}
             >
-              {blindMode ? "Blind Mode: ON (Identities Hidden)" : "Enable Blind Mode"}
+              {blindMode ? "Labels Hidden (Preview)" : "Hide labels"}
             </Button>
           }
         />
 
         <StatusNotice title="Neutral Reporting Principle">
           A measurable difference between human and AI speech is reported as an
-          acoustic observation—not automatically classified as a defect.
+          acoustic observation—not automatically classified as a defect. Label hiding is not an independent blind experiment.
         </StatusNotice>
 
+        <Card className="p-4 flex flex-wrap items-center gap-3 text-xs">
+          <select aria-label="First saved recording" value={left} onChange={e=>{setLeft(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Illustration A</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+          <select aria-label="Second saved recording" value={right} onChange={e=>{setRight(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Illustration B</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+          <span className="text-[#5C594F]">{ready?"Measured recordings":"Illustrations are not measured speech results."}</span>
+          {(notice||error)&&<p role="status" className="text-[#986443]">{notice||error}</p>}
+        </Card>
         {/* Side-by-Side Waveforms */}
         <div className="grid gap-4 lg:grid-cols-2">
           {[
-            { label: blindMode ? "Sample A" : "Human Reference R-04", data: human, color: "#292923" },
-            { label: blindMode ? "Sample B" : "Sarvam Bulbul v4 Pro", data: ai, color: "#986443" },
+            { label: blindMode ? "Sample A" : human.title, data: human, color: "#292923" },
+            { label: blindMode ? "Sample B" : ai.title, data: ai, color: "#986443" },
           ].map((track) => (
             <Card key={track.label} className="p-4 space-y-3">
               <div className="flex items-center justify-between">
@@ -131,7 +120,8 @@ export default function ComparisonLabPage() {
                   })}
                 </svg>
               </div>
-              <p className="text-xs text-[#5C594F]">{track.data.transcript}</p>
+              {(track.data.id===left||track.data.id===right)&&<audio className="w-full" controls preload="none" src={"/api/v1/anatomy/samples/"+track.data.id+"/wav"}/>}
+              <p className="text-xs text-[#5C594F]">{blindMode?"":track.data.transcript}</p>
             </Card>
           ))}
         </div>
@@ -148,10 +138,10 @@ export default function ComparisonLabPage() {
                   <tr className="border-b border-[#DED5C5] text-[#7D796D]">
                     <th className="py-2 pr-3 font-medium">Metric</th>
                     <th className="py-2 pr-3 font-medium">
-                      {blindMode ? "Sample A" : "Human R-04"}
+                      {blindMode ? "Sample A" : human.title}
                     </th>
                     <th className="py-2 pr-3 font-medium">
-                      {blindMode ? "Sample B" : "Bulbul v4 Pro"}
+                      {blindMode ? "Sample B" : ai.title}
                     </th>
                     <th className="py-2 text-right font-medium">Delta</th>
                   </tr>
@@ -219,13 +209,14 @@ export default function ComparisonLabPage() {
               variant="primary"
               size="sm"
               className="w-full"
-              onClick={() => setSavedToast(true)}
+              onClick={save}
+              disabled={!ready}
             >
               Save Listening Assessment
             </Button>
             {savedToast && (
               <p className="text-[11px] text-[#2D6A4F]">
-                Assessment recorded in local session state.
+                Assessment saved privately. Subjective ratings are not verified speech defects.
               </p>
             )}
           </Card>

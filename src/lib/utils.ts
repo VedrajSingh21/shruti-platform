@@ -15,10 +15,10 @@ export function formatDurationMs(ms: number): string {
   return `${mins}m ${rem}s`;
 }
 
-export function formatHz(hz: number): string {
-  return `${hz.toFixed(1)} Hz`;
+export function formatHz(hz: number | null): string {
+  return hz===null ? "—" : `${hz.toFixed(1)} Hz`;
 }
 
-export function formatDb(db: number): string {
-  return `${db.toFixed(1)} dB`;
+export function formatDb(db: number | null): string {
+  return db===null ? "—" : `${db.toFixed(1)} dB`;
 }
