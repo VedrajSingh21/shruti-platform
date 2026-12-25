@@ -136,6 +136,18 @@ class InfrastructureTest(unittest.TestCase):
         self.assertIsNone(claim(self.app.state.db, clock=1000))
         self.assertEqual(self.get(f"/jobs/{jid}").json()["error"], "attempt_limit")
 
+    def test_v3_agent_audit_preserved_in_v4_upgrade(self):
+        db = self.app.state.db
+        with db.connect(write=True) as c:
+            uid = c.execute("SELECT id FROM users").fetchone()[0]
+            c.execute("INSERT INTO agent_runs(id,owner,goal,status,result,result_digest,created) VALUES(?,?,?,?,?,?,?)",
+                      ("fixture-agent", uid, "inspect", "completed", "{}", digest("{}"), "2026-12-25"))
+            c.execute("PRAGMA user_version=3")
+        migrated = Database(self.settings.database)
+        with migrated.connect() as c:
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 4)
+            self.assertEqual(c.execute("SELECT result_digest FROM agent_runs WHERE id='fixture-agent'").fetchone()[0], digest("{}"))
+
     def test_private_export_and_online_backup(self):
         r = self.post("/benchmarks/run", {"benchmark_slug": "indian-speech-v1"})
         self.assertEqual(r.status_code, 200, r.text)

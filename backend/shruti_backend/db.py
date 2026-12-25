@@ -61,6 +61,11 @@ CREATE TABLE IF NOT EXISTS dataset_revisions(
     manifest TEXT NOT NULL, manifest_digest TEXT NOT NULL, created TEXT NOT NULL,
     UNIQUE(dataset,version));
 
+CREATE TABLE IF NOT EXISTS agent_runs(
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), goal TEXT, status TEXT NOT NULL,
+    result TEXT NOT NULL, result_digest TEXT NOT NULL, created TEXT NOT NULL,
+    applied_experiment TEXT, applied_at TEXT);
+CREATE INDEX IF NOT EXISTS agent_owner ON agent_runs(owner,created);
 CREATE TABLE IF NOT EXISTS projects(
     id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),
     name TEXT NOT NULL, description TEXT NOT NULL, created TEXT NOT NULL,
@@ -124,14 +129,14 @@ class Database:
         with self.connect() as c:
             c.execute("PRAGMA journal_mode=WAL")
             version = c.execute("PRAGMA user_version").fetchone()[0]
-            if version > 3:
+            if version > 4:
                 raise RuntimeError("Database belongs to a newer Shruti version.")
             c.executescript(SCHEMA)
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
             }:
                 c.execute("ALTER TABLE listening_trials ADD COLUMN served_at TEXT")
-            c.execute("PRAGMA user_version=3")
+            c.execute("PRAGMA user_version=4")
 
     @contextmanager
     def connect(self, write=False):

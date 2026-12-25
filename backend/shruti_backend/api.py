@@ -214,7 +214,7 @@ def experiment(db, owner, kind, title, summary, payload, **extra):
 
 @router.get("/health")
 def health():
-    return {"status": "ok", "version": "2", "providerCalls": "disabled by default"}
+    return {"status": "ok", "version": "4", "providerCalls": "disabled by default"}
 
 
 @router.get("/catalog")

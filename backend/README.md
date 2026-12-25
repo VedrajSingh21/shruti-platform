@@ -84,9 +84,18 @@ Select a private dataset and open Manage dataset: validate actual PCM metadata a
 
 The integration suite uses isolated temporary SQLite, artificial calibration WAVs, mocked GitHub OAuth and mocked Sarvam transport. It exercises the complete five-repeat control flow without a real provider request. Actual beta availability, free credits, voice performance and human results remain unverified until the owner completes genuine experiments. The application is local-first; do not expose it publicly without durable storage, quota/access management, moderation and an independently reviewed production deployment.
 
-## Product infrastructure (schema v3)
+## Shruti Research Agent
 
-The v3 migration is additive: existing resources, session digests, recordings, research
+See [AGENT.md](AGENT.md). Schema v3 adds immutable account-owned agent audit
+records and an exactly approved local draft receipt without changing the
+existing research evidence tables. The agent reuses the existing measured
+backend tools and original Signal model; it never executes live provider
+calls or fabricates a judgment. Use the CLI or authenticated same-origin
+`/api/v1/agent` endpoints.
+
+## Product infrastructure (schema v4)
+
+The v4 migration is additive: existing resources, session digests, recordings, research
 evidence, snapshots and provider reservations remain intact. Back up before upgrading.
 New endpoints are under the same authenticated /api/v1 boundary. Existing frontend
 contracts are unchanged; the new endpoints require frontend wiring for dedicated screens.
@@ -149,7 +158,7 @@ production controls described below.
 1. Before installing the schema migration, create a consistent online backup:
 
    ```sh
-   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v3.sqlite3
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v4.sqlite3
    ```
 
    The command requires an existing source and a new destination, checks integrity
