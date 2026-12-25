@@ -10,6 +10,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { WorkspaceLinks } from "@/components/workspace-links";
 import {
   Badge,
   Card,
@@ -52,6 +53,8 @@ export default function DashboardPage() {
         />
 
         <StatusNotice title="Private Workspace">{error || "Live local data. Drafts and automated observations are not verified speech research."}</StatusNotice>
+
+        <WorkspaceLinks/>
 
         {/* Summary Metrics */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

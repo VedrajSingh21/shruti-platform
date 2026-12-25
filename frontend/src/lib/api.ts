@@ -9,11 +9,11 @@ export type Workspace = {
 };
 export const EMPTY_WORKSPACE:Workspace={datasets:[],profiles:[],experiments:[],samples:[],benchmarks:[],models:[],cases:[]};
 
-export async function api<T>(path:string, body?:unknown, signal?:AbortSignal):Promise<T>{
+export async function api<T>(path:string, body?:unknown, signal?:AbortSignal, method:"POST"|"PATCH"="POST"):Promise<T>{
   const headers = new Headers();
   const options:RequestInit={cache:"no-store",credentials:"same-origin",signal};
   if(body!==undefined){
-    options.method="POST";
+    options.method=method;
     headers.set("X-Shruti-Request","1");
     if(body instanceof FormData) options.body=body;
     else {headers.set("Content-Type","application/json");options.body=JSON.stringify(body);}
