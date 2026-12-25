@@ -1,10 +1,12 @@
-"""GitHub OAuth with state/PKCE and local-only optional password authentication."""
+"""Server-managed sessions, verified email and OAuth authentication."""
 
 import base64
 import hashlib
 import hmac
 import re
 import secrets
+import smtplib
+import threading
 import sqlite3
 import time
 from urllib.parse import urlencode
@@ -14,7 +16,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from .db import digest, ident
+from .db import digest, ident, now
+from .email_delivery import send_verification
 
 COOKIE = "shruti_session"
 STATE_COOKIE = "shruti_oauth_state"
@@ -24,17 +27,57 @@ router = APIRouter(prefix="/api/v1/auth")
 
 class Credentials(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1)
     name: str = Field(default="", max_length=100)
     accepted: bool = False
 
 
-def password_hash(password, salt=None):
+HASH_SLOTS = threading.BoundedSemaphore(2)
+
+
+def password_hash(password, salt=None, *, legacy=False):
     salt = salt or secrets.token_hex(16)
-    value = hashlib.scrypt(
-        password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1
-    )
-    return salt + ":" + value.hex()
+    # No password-specific maximum or truncation. RequestBoundary bounds all JSON bodies.
+    if not HASH_SLOTS.acquire(timeout=3):
+        raise HTTPException(429, "Authentication busy. Try again shortly.")
+    try:
+        value = hashlib.scrypt(
+            password.encode(), salt=bytes.fromhex(salt),
+            n=2**14 if legacy else 2**15, r=8, p=1 if legacy else 3,
+            maxmem=64 * 1024 * 1024,
+        )
+    finally:
+        HASH_SLOTS.release()
+    return ("" if legacy else "scrypt-v2:") + salt + ":" + value.hex()
+
+
+def verify_password(password, stored):
+    # Legacy hashes remain readable and are upgraded on successful login.
+    dummy = "scrypt-v2:" + "00" * 16 + ":" + "00" * 64
+    value = stored or dummy
+    try:
+        parts = value.split(":")
+        legacy = len(parts) == 2
+        salt = parts[0] if legacy else parts[1]
+        if not legacy and (len(parts) != 3 or parts[0] != "scrypt-v2"):
+            return False
+        computed = password_hash(password, salt, legacy=legacy)
+        return bool(stored) and hmac.compare_digest(computed, value)
+    except (ValueError, IndexError):
+        return False
+
+
+def normalized_email(email):
+    return email.strip().lower()
+
+
+def email_available(settings):
+    return settings.email_configured or (settings.local_auth and not settings.email_auth)
+
+
+class VerifyEmail(BaseModel):
+    token: str = Field(min_length=32, max_length=100)
+    password: str = Field(min_length=6)
 
 
 def require_user(request: Request):
@@ -75,7 +118,7 @@ def limit_login(request, email):
         c.execute("DELETE FROM login_attempts WHERE expires<=?", (t,))
         # Also restrict aggregate attempts for this peer.
         peer = digest("peer:" + (request.client.host if request.client else "local"))
-        for k, limit in ((key, 8), (peer, 40)):
+        for k, limit in ((key, 8), (digest("account:" + email), 12), (peer, 40)):
             row = c.execute(
                 "SELECT count FROM login_attempts WHERE key=?", (k,)
             ).fetchone()
@@ -95,53 +138,104 @@ def session(request: Request):
         "user": user,
         "githubConfigured": bool(s.github_id and s.github_secret),
         "localAuth": s.local_auth,
+        "emailConfigured": email_available(s),
+        "emailVerificationRequired": s.email_configured,
+        "googleConfigured": s.google_configured,
     }
 
 
 @router.post("/register")
 def register(body: Credentials, request: Request):
-    if not request.app.state.settings.local_auth:
-        raise HTTPException(403, "Use GitHub sign-in; local accounts are disabled.")
-    email = body.email.strip().lower()
+    settings = request.app.state.settings
+    if not email_available(settings):
+        raise HTTPException(403, "Email authentication is not configured.")
+    email = normalized_email(body.email)
     limit_login(request, email)
     if (
         not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
         or len(body.name.strip()) < 2
-        or len(body.password) < 12
+        or len(body.password) < 6
         or not body.accepted
     ):
-        raise HTTPException(
-            400,
-            "Provide a name, valid email, password of at least 12 characters, and consent.",
-        )
+        raise HTTPException(400, "Provide a name, valid email, password of at least 6 characters, and consent.")
+    db = request.app.state.db
+    hashed = password_hash(body.password)
+    if settings.email_configured:
+        token = secrets.token_urlsafe(32)
+        with db.connect(write=True) as c:
+            c.execute("DELETE FROM auth_pending_emails WHERE expires<=?", (int(time.time()),))
+            existing = c.execute(
+                "SELECT 1 FROM users WHERE email=?", (email,)
+            ).fetchone()
+            if not existing:
+                c.execute("INSERT INTO auth_pending_emails VALUES(?,?,?,?,?)",
+                          (digest(token), email, body.name.strip(), hashed, int(time.time()) + 1800))
+        if not existing:
+            try:
+                send_verification(settings, email, token)
+            except (OSError, smtplib.SMTPException, ValueError):
+                with db.connect(write=True) as c:
+                    c.execute("DELETE FROM auth_pending_emails WHERE digest=?", (digest(token),))
+                raise HTTPException(503, "Email delivery unavailable. Try again later.") from None
+        # Avoid returning account-existence information for verified email registration.
+        return JSONResponse({"ok": True, "verificationRequired": True}, status_code=202)
     user_id = ident()
     try:
-        with request.app.state.db.connect(write=True) as c:
-            c.execute(
-                "INSERT INTO users VALUES(?,?,?,?,NULL)",
-                (user_id, email, body.name.strip(), password_hash(body.password)),
-            )
+        with db.connect(write=True) as c:
+            c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)",
+                      (user_id, email, body.name.strip(), hashed))
     except sqlite3.IntegrityError:
         raise HTTPException(409, "Unable to register this local account.") from None
     return create_session(request, user_id, JSONResponse({"ok": True}))
 
 
+@router.post("/verify-email")
+def verify_email(body: VerifyEmail, request: Request):
+    if not request.app.state.settings.email_configured:
+        raise HTTPException(403, "Email verification is not configured.")
+    db = request.app.state.db
+    token_digest = digest(body.token)
+    # The link alone does not activate an attacker-chosen password.
+    limit_login(request, "verify:" + token_digest)
+    with db.connect() as c:
+        pending = c.execute("SELECT * FROM auth_pending_emails WHERE digest=? AND expires>?",
+                            (token_digest, int(time.time()))).fetchone()
+    if not verify_password(body.password, pending["password_hash"] if pending else None):
+        raise HTTPException(400, "Invalid or expired verification request.")
+    uid = ident()
+    try:
+        with db.connect(write=True) as c:
+            if not c.execute("DELETE FROM auth_pending_emails WHERE digest=? AND expires>?",
+                             (token_digest, int(time.time()))).rowcount:
+                raise HTTPException(400, "Invalid or expired verification request.")
+            c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)",
+                      (uid, pending["email"], pending["name"], pending["password_hash"]))
+            c.execute("INSERT INTO auth_verified_emails VALUES(?,?)", (uid, now()))
+            c.execute("DELETE FROM auth_pending_emails WHERE email=?", (pending["email"],))
+    except sqlite3.IntegrityError:
+        raise HTTPException(400, "Invalid or expired verification request.") from None
+    return create_session(request, uid, JSONResponse({"ok": True}))
+
+
 @router.post("/login")
 def login(body: Credentials, request: Request):
-    if not request.app.state.settings.local_auth:
-        raise HTTPException(403, "Use GitHub sign-in; local accounts are disabled.")
-    email = body.email.strip().lower()
+    settings = request.app.state.settings
+    if not email_available(settings):
+        raise HTTPException(403, "Email authentication is not configured.")
+    email = normalized_email(body.email)
     limit_login(request, email)
-    with request.app.state.db.connect() as c:
+    db = request.app.state.db
+    with db.connect() as c:
         row = c.execute(
-            "SELECT id,password FROM users WHERE email=?", (email,)
+            "SELECT u.id,u.password,v.owner AS verified FROM users u LEFT JOIN auth_verified_emails v ON v.owner=u.id WHERE u.email=?", (email,)
         ).fetchone()
-    stored = row["password"] if row and row["password"] else "00" * 16 + ":" + "00" * 64
-    valid = hmac.compare_digest(
-        password_hash(body.password, stored.split(":")[0]), stored
-    )
-    if not row or not row["password"] or not valid:
-        raise HTTPException(401, "Invalid credentials.")
+    valid = verify_password(body.password, row["password"] if row else None)
+    if not row or not valid or (settings.email_configured and not row["verified"]):
+        raise HTTPException(401, "Invalid credentials or email not verified.")
+    if not row["password"].startswith("scrypt-v2:"):
+        upgraded = password_hash(body.password)
+        with db.connect(write=True) as c:
+            c.execute("UPDATE users SET password=? WHERE id=? AND password=?", (upgraded, row["id"], row["password"]))
     return create_session(request, row["id"], JSONResponse({"ok": True}))
 
 
