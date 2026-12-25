@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { AudioWaveform, Play, Sparkles } from "lucide-react";
+import { api } from "@/lib/api";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -20,10 +21,10 @@ const PRESETS = [
     variant: "आपकी किस्त ₹1,05,000 है।",
   },
   {
-    label: "Synthetic OTP Pattern",
+    label: "Synthetic amount pattern",
     language: "hi-IN",
-    baseline: "आपका वन टाइम पासवर्ड 4 0 9 2 8 1 है।",
-    variant: "आपका वन टाइम पासवर्ड 409281 है।",
+    baseline: "कुल शुल्क दो सौ पचास रुपये है।",
+    variant: "कुल शुल्क ₹250 है।",
   },
   {
     label: "Code-Mixed Hinglish",
@@ -35,19 +36,17 @@ const PRESETS = [
 
 export default function VoiceStudioPage() {
   const [language, setLanguage] = useState("hi-IN");
-  const [model, setModel] = useState("bulbul-v4-pro");
+  const [model, setModel] = useState("sarvam-latest");
   const [expression, setExpression] = useState("neutral");
   const [baselineText, setBaselineText] = useState(PRESETS[0].baseline);
   const [variantText, setVariantText] = useState(PRESETS[0].variant);
   const [pace, setPace] = useState(1.0);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const handleGeneratePreview = () => {
-    setStatusMessage(
-      `Prepared controlled pair for ${model} (${language}, ${expression}, pace ${pace.toFixed(
-        2
-      )}x). Connect FastAPI /api/v1/tts/generate with your Sarvam API key to synthesize live WAV audio.`
-    );
+  const handleGeneratePreview = async () => {
+    try {const result=await api<{id:string;checksum:string;summary:string}>("/tts/generate",{baseline:baselineText,variant:variantText,language,expression,pace,model});
+      setStatusMessage(result.summary+" Pair ID: "+result.id+" | "+result.checksum);
+    }catch(e){setStatusMessage(e instanceof Error?e.message:"Unable to queue pair.");}
   };
 
   return (
@@ -56,7 +55,7 @@ export default function VoiceStudioPage() {
         <SectionHeader
           eyebrow="Voice Studio"
           title="Controlled Speech Generation & Experiment Setup"
-          description="Configure baseline and variant inputs for Sarvam Bulbul v4 Pro, then send outputs directly to Voice Anatomy or Comparison Lab."
+          description="Configure baseline and variant inputs for Sarvam’s latest TTS model, then send outputs directly to Voice Anatomy or Comparison Lab."
           actions={
             <Link
               href="/labs/anatomy"
@@ -69,7 +68,7 @@ export default function VoiceStudioPage() {
         />
 
         <StatusNotice title="API Key Safety">
-          Sarvam Bulbul v4 Pro requests are proxied through the FastAPI backend.
+          Drafts are saved privately. Live synthesis is disabled until separately reviewed and explicitly enabled on the server.
           Credentials are never stored or called from the browser.
         </StatusNotice>
 
@@ -136,7 +135,7 @@ export default function VoiceStudioPage() {
               </div>
               <Button variant="primary" onClick={handleGeneratePreview}>
                 <Play className="h-3.5 w-3.5" />
-                Queue Generation Pair
+                Save Generation Pair Draft
               </Button>
             </div>
           </Card>
@@ -160,8 +159,8 @@ export default function VoiceStudioPage() {
                   onChange={(e) => setModel(e.target.value)}
                   className="w-full rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-xs text-[#292923]"
                 >
-                  <option value="bulbul-v4-pro">Sarvam Bulbul v4 Pro (Primary)</option>
-                  <option value="bulbul-v3">Sarvam Bulbul v3 (Reference)</option>
+                  <option value="sarvam-latest">Sarvam’s latest TTS model (Primary)</option>
+
                 </select>
               </div>
 

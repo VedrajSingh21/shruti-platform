@@ -12,14 +12,18 @@ import {
   SectionHeader,
   StatusNotice,
 } from "@/components/ui/primitives";
-import { PILOT_CASES } from "@/lib/mock-data";
-import type { BenchmarkCase } from "@/lib/types";
+import { api,useCatalog,useWorkspace } from "@/lib/api";
 
 type StressTab = "indian" | "breath" | "repeat" | "longform";
 
 export default function VoiceStressLabPage() {
   const [tab, setTab] = useState<StressTab>("indian");
-  const [cases, setCases] = useState<BenchmarkCase[]>(PILOT_CASES);
+  const {data:catalog}=useCatalog();
+  const {data:workspace}=useWorkspace();
+  const cases=catalog.cases;
+  const [transcripts,setTranscripts]=useState<Record<string,string>>({});
+  const [selected,setSelected]=useState<string[]>([]);
+
   const [runNotice, setRunNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,13 +38,11 @@ export default function VoiceStressLabPage() {
     return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
-  const toggleVerify = (id: string) => {
-    setCases((prev) =>
-      prev.map((c) =>
-        c.id === id ? { ...c, humanVerified: !c.humanVerified } : c
-      )
-    );
-  };
+  const runSuite=async()=>{try{const r=await api<{summary:string}>("/benchmarks/run",{benchmark_slug:"indian-speech-v1"});setRunNotice(r.summary);}catch(e){setRunNotice(e instanceof Error?e.message:"Unable to save.");}};
+  const screenText=async(id:string)=>{if(!window.confirm("Confirm this is fictional text, not personal data or a verified speech result."))return;
+    try{const r=await api<{screen:{status:string}}>("/benchmarks/screen",{case_id:id,transcript:transcripts[id]||"",fictional:true});setRunNotice("Written screen: "+r.screen.status+" (not speech evidence).");}
+    catch(e){setRunNotice(e instanceof Error?e.message:"Screen failed.");}};
+  const runSeries=async()=>{try{const r=await api<{summary:string}>("/stress",{sample_ids:selected});setRunNotice(r.summary);}catch(e){setRunNotice(e instanceof Error?e.message:"Series failed.");}};
 
   return (
     <AppShell>
@@ -48,25 +50,22 @@ export default function VoiceStressLabPage() {
         <SectionHeader
           eyebrow="Pillar 03 • Controlled Testing"
           title="Voice Stress Lab"
-          description="Systematically test Bulbul v4 Pro on Indian-format critical data, breath variability, long-form drift, and 5x repeat confirmation."
+          description="Systematically test Sarvam’s latest TTS model on Indian-format critical data, breath variability, long-form drift, and 5x repeat confirmation."
           actions={
             <Button
               variant="primary"
               size="sm"
-              onClick={() =>
-                setRunNotice(
-                  "Reliability suite queued in UI preview. Connect FastAPI /api/v1/benchmarks/run to execute controlled sentences against Bulbul v4 Pro & Saaras."
-                )
-              }
+              onClick={runSuite}
             >
               <Play className="h-3.5 w-3.5" />
-              Run Reliability Suite
+              Prepare Reliability Suite
             </Button>
           }
         />
 
         {runNotice && <StatusNotice title="Benchmark Queue">{runNotice}</StatusNotice>}
 
+        <Card className="p-4 space-y-2"><p className="text-xs text-[#5C594F]">Select two or more saved recordings for acoustic variability analysis.</p><div className="flex flex-wrap gap-3 text-xs">{workspace.samples.map(a=><label key={a.id}><input type="checkbox" checked={selected.includes(a.id)} onChange={e=>setSelected(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/> {a.title}</label>)}</div><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runSeries}>Analyze selected recordings</Button></Card>
         {/* Mode Tabs */}
         <div className="flex flex-wrap gap-2 border-b border-[#292923]/10 pb-3">
           {[
@@ -124,7 +123,7 @@ export default function VoiceStressLabPage() {
               />
               <MetricTile
                 label="Flagged / Failed"
-                value={`${cases.filter((c) => c.variantStatus !== "pass").length}`}
+                value={`${cases.filter((c) => c.variantStatus === "flagged" || c.variantStatus === "fail").length}`}
                 subtext="Awaiting listening check"
                 accent="gold"
               />
@@ -142,7 +141,7 @@ export default function VoiceStressLabPage() {
                   Controlled Baseline vs Variant Cases
                 </h2>
                 <span className="text-xs text-[#7D796D]">
-                  Click Verify after manual audio review
+                  Written checks only; listening requires real clips.
                 </span>
               </div>
               <div className="overflow-x-auto">
@@ -171,14 +170,14 @@ export default function VoiceStressLabPage() {
                           </p>
                         </td>
                         <td className="py-3 pr-3 text-[#5C594F]">
-                          {c.saarasTranscript}
+                          <input aria-label={"Fictional transcript "+c.id} placeholder="Enter fictional transcript" value={transcripts[c.id]||""} onChange={e=>setTranscripts(p=>({...p,[c.id]:e.target.value}))} className="w-full rounded border border-[#DED5C5] p-2"/>
                         </td>
                         <td className="py-3 pr-3">
                           <Badge
                             variant={
                               c.variantStatus === "pass"
                                 ? "pass"
-                                : c.variantStatus === "flagged"
+                                : c.variantStatus === "flagged" || c.variantStatus === "pending"
                                 ? "warn"
                                 : "fail"
                             }
@@ -190,10 +189,10 @@ export default function VoiceStressLabPage() {
                           <Button
                             variant={c.humanVerified ? "outline" : "secondary"}
                             size="sm"
-                            onClick={() => toggleVerify(c.id)}
+                            onClick={() => screenText(c.id)} disabled={!transcripts[c.id]?.trim()}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            {c.humanVerified ? "Verified" : "Mark Verified"}
+                            Screen text
                           </Button>
                         </td>
                       </tr>

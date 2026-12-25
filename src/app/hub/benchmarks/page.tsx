@@ -1,12 +1,17 @@
+"use client";
+
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Card, SectionHeader } from "@/components/ui/primitives";
-import { BENCHMARKS } from "@/lib/mock-data";
+import { useCatalog } from "@/lib/api";
 
 export default function BenchmarksPage() {
+  const {data,error}=useCatalog();
+  const BENCHMARKS=data.benchmarks;
   return (
     <AppShell>
       <div className="space-y-6">
+        {error&&<p role="status" className="text-xs text-[#986443]">{error}</p>}
         <SectionHeader
           eyebrow="Pillar 02 • Shruti Hub"
           title="Benchmark Repository"

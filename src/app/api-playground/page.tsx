@@ -10,22 +10,11 @@ import {
 } from "@/components/ui/primitives";
 
 const ENDPOINTS = [
-  {
-    method: "POST",
-    path: "/api/v1/anatomy/inspect",
-    desc: "Upload WAV/MP3 and extract waveform, pitch (F0), energy, pauses, and candidate breath regions.",
-    curl: `curl -X POST http://localhost:8000/api/v1/anatomy/inspect \\\n  -F "file=@sample.wav"`,
-    python: `import httpx\n\nwith open("sample.wav", "rb") as f:\n    res = httpx.post("http://localhost:8000/api/v1/anatomy/inspect", files={"file": f})\nprint(res.json())`,
-  },
-  {
-    method: "POST",
-    path: "/api/v1/benchmarks/run",
-    desc: "Queue a controlled benchmark (e.g. indian-speech-v1) against Sarvam Bulbul v4 Pro + Saaras.",
-    curl: `curl -X POST http://localhost:8000/api/v1/benchmarks/run \\\n  -H "Content-Type: application/json" \\\n  -d '{"benchmark_slug":"indian-speech-v1","model":"bulbul-v4-pro","language":"hi-IN"}'`,
-    python: `import httpx\n\nres = httpx.post(\n    "http://localhost:8000/api/v1/benchmarks/run",\n    json={"benchmark_slug": "indian-speech-v1", "model": "bulbul-v4-pro", "language": "hi-IN"},\n)\nprint(res.json())`,
-  },
+  {method:"GET",path:"/api/v1/health",desc:"Check the running local FastAPI server.",curl:"curl http://localhost:8000/api/v1/health",python:'import httpx\nprint(httpx.get("http://localhost:8000/api/v1/health").json())'},
+  {method:"GET",path:"/api/v1/catalog",desc:"Public benchmark and model catalog, without private data.",curl:"curl http://localhost:8000/api/v1/catalog",python:'import httpx\nprint(httpx.get("http://localhost:8000/api/v1/catalog").json())'},
+  {method:"POST",path:"/api/v1/anatomy/inspect",desc:"Authenticated PCM WAV upload with rights attestation. Use the signed-in Studio; session cookies and exact origin are required.",curl:"# Use your own authenticated session and the exact configured origin.\n# Never paste a session cookie into a public terminal log.",python:"# Use the authenticated Voice Anatomy upload form.\n# Server-side WAV analysis never calls Sarvam."},
+  {method:"POST",path:"/api/v1/benchmarks/run",desc:"Save a benchmark draft without provider calls.",curl:'# Signed-in API body: {"benchmark_slug":"indian-speech-v1"}',python:'# Browser-backed authenticated API; no provider requests.'},
 ];
-
 export default function ApiPlaygroundPage() {
   const [selected, setSelected] = useState(0);
   const [lang, setLang] = useState<"curl" | "python">("python");
@@ -41,8 +30,7 @@ export default function ApiPlaygroundPage() {
         />
 
         <StatusNotice title="Backend Endpoint Target">
-          Default local FastAPI target is <code>http://localhost:8000</code>, which
-          we will build next.
+          Default local FastAPI target is <code>http://localhost:8000</code>, served by the local backend. Private routes require an authenticated same-origin session.
         </StatusNotice>
 
         <div className="grid gap-5 lg:grid-cols-3">

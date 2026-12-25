@@ -9,14 +9,10 @@ import {
   Card,
   SectionHeader,
 } from "@/components/ui/primitives";
-import {
-  EXPERIMENTS,
-  PILOT_CASES,
-  SAMPLE_AI_ANALYSIS,
-  SAMPLE_HUMAN_ANALYSIS,
-} from "@/lib/mock-data";
+import { api } from "@/lib/api";
 
 export default function ReportsPage() {
+  const [notice,setNotice]=React.useState("");
   const downloadFile = (content: string, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -27,32 +23,12 @@ export default function ReportsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const exportMarkdown = () => {
-    const md = `# Shruti Research Report — Pilot Baseline\n\nGenerated: ${new Date().toISOString()}\n\n## Experiments\n${EXPERIMENTS.map(
-      (e) => `- **${e.title}** (${e.id}): ${e.summary}`
-    ).join("\n")}\n\n## Pilot Reliability Cases\n${PILOT_CASES.map(
-      (c) => `- **${c.id}** (${c.category}): \`${c.inputText}\` — Variant: ${c.variantStatus}`
-    ).join("\n")}\n`;
-    downloadFile(md, "shruti-pilot-report.md", "text/markdown");
+  const exportMarkdown = async () => {
+    try{const report=await api<{generatedAt:string;scope:string;experiments:{title:string;summary:string;checksum:string}[]}>("/reports");
+      downloadFile("# Shruti private report\n\n"+report.scope+"\n\n"+report.generatedAt+"\n\n"+report.experiments.map(e=>"- "+e.title+": "+e.summary+" ("+e.checksum+")").join("\n"),"shruti-report.md","text/markdown");
+    }catch(e){setNotice(e instanceof Error?e.message:"Export failed.");}
   };
-
-  const exportJson = () => {
-    downloadFile(
-      JSON.stringify(
-        {
-          generatedAt: new Date().toISOString(),
-          experiments: EXPERIMENTS,
-          pilotCases: PILOT_CASES,
-          humanReference: SAMPLE_HUMAN_ANALYSIS.metrics,
-          aiSample: SAMPLE_AI_ANALYSIS.metrics,
-        },
-        null,
-        2
-      ),
-      "shruti-pilot-report.json",
-      "application/json"
-    );
-  };
+  const exportJson=async()=>{try{downloadFile(JSON.stringify(await api("/reports"),null,2),"shruti-report.json","application/json");}catch(e){setNotice(e instanceof Error?e.message:"Export failed.");}};
 
   return (
     <AppShell>
@@ -75,6 +51,7 @@ export default function ReportsPage() {
           }
         />
 
+        {notice&&<p role="status" className="text-xs text-[#986443]">{notice}</p>}
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-5 space-y-2">
             <div className="flex items-center justify-between">
@@ -92,7 +69,7 @@ export default function ReportsPage() {
           <Card className="p-5 space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#292923]">
-                Human vs Bulbul v4 Pro Breath & Rhythm Report
+                Human vs synthetic Breath & Rhythm Report
               </h2>
               <Badge variant="myna">Comparison Lab</Badge>
             </div>
