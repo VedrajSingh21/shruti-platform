@@ -82,7 +82,7 @@ export default function ComparisonLabPage() {
           <select aria-label="First saved recording" value={left} onChange={e=>{setLeft(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording A</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
           <select aria-label="Second saved recording" value={right} onChange={e=>{setRight(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording B</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
           <LibraryPicker label="Library recording A" onSelect={async a=>{const report=await inspectLibrary(a.id);setHuman(report);setLeft(report.id);setSavedToast(false);refresh();}}/>
-          <LibraryPicker label="Library recording B" onSelect={async a=>{const report=await inspectLibrary(a.id);setAi(report);setRight(report.id);setSavedToast(false);refresh();}}/>
+          <LibraryPicker label="Library recording B" queryParam="assetB" onSelect={async a=>{const report=await inspectLibrary(a.id);setAi(report);setRight(report.id);setSavedToast(false);refresh();}}/>
           <span className="text-[#5C594F]">{ready?"Measured recordings":"Select two distinct actual recordings."}</span>
           {(notice||error)&&<p role="status" className="text-[#986443]">{notice||error}</p>}
         </Card>
