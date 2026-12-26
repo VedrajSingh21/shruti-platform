@@ -664,10 +664,13 @@ class Worker:
 
     def run(self):
         from ..studio.materialize import reconcile_one
+        from ..transcription.materialize import reconcile_one as reconcile_transcript
 
         while not self.stop.is_set():
             try:
-                if reconcile_one(self.db, self.settings):
+                if reconcile_one(self.db, self.settings) or reconcile_transcript(
+                    self.db, self.settings
+                ):
                     continue
                 if process_one(self.db, self.settings, self.provider_factory):
                     continue
