@@ -9,6 +9,7 @@ import { MynaLogo } from "./myna-logo";
 import { cn } from "@/lib/utils";
 
 const SEARCH_CATALOG = [
+  { group: "Newsroom", label: "Editorial workspace", sub: "Source, language editions, review and corrections", href: "/dashboard" },
   {
     group: "Datasets",
     label: "Indian Speech Reliability",
@@ -73,9 +74,10 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  { id: "newsroom", label: "Newsroom", href: "/dashboard", matchPrefixes: ["/dashboard", "/newsroom"] },
   {
     id: "hub",
-    label: "Hub",
+    label: "Research",
     href: "/hub/datasets",
     matchPrefixes: ["/hub/datasets", "/hub/profiles", "/hub/models", "/hub/experiments"],
   },
@@ -89,7 +91,7 @@ const NAV_ITEMS: NavItem[] = [
     id: "labs",
     label: "Labs",
     href: "/labs/anatomy",
-    matchPrefixes: ["/labs", "/studio", "/dashboard"],
+    matchPrefixes: ["/labs", "/studio"],
   },
   {
     id: "docs",
@@ -333,7 +335,7 @@ export function TopNavbar({
                       setSearchOpen(false);
                     }
                   }}
-                  placeholder="Search datasets, benchmarks, models, or voice profiles..."
+                  placeholder="Search newsroom, research, voice tools..."
                   className="w-full bg-transparent text-sm text-[#292923] placeholder:text-[#70675C] focus:outline-none"
                 />
                 <button

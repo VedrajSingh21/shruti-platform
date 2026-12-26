@@ -21,9 +21,9 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: "shruti. — Voice AI Engineering & Speech Research Platform",
+  title: "shruti. — Voice AI for Media & Journalism",
   description:
-    "Listen deeper. Build better. Developer-first Voice AI engineering platform for acoustic analysis, datasets, voice profiles, benchmarks, and controlled speech experiments.",
+    "Every language. Every voice. The same facts. An editorial voice workspace for Indian-language media and journalism.",
 };
 
 export default function RootLayout({
