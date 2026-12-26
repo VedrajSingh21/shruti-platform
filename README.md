@@ -1,7 +1,7 @@
 <div align="center">
-
+<div align="right">
 <img src="frontend/public/brand/myna-perched.png" alt="Shruti's myna mascot — brand illustration" width="220" />
-
+</div>
 # Shruti.
 
 **Listen deeper. Build better.**
