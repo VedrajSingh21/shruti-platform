@@ -1,6 +1,8 @@
 """Local FastAPI application; direct browser writes require exact origin."""
 
 import logging
+import tempfile
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -13,6 +15,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .agent.api import router as agent_router
 from .api import router
+from .audio_library.api import router as audio_library_router
+from .auth import current_user
 from .auth import router as auth_router
 from .config import Settings
 from .controls import router as controls_router
@@ -30,12 +34,14 @@ from .projects import router as projects_router
 from .research import router as research_router
 
 LOG = logging.getLogger("shruti.http")
+UPLOAD_SLOTS = threading.BoundedSemaphore(4)
 
 
 class RequestBoundary:
-    def __init__(self, app, origin):
+    def __init__(self, app, origin, audio_upload_mib=64):
         self.app = app
         self.origin = origin
+        self.audio_upload_mib = audio_upload_mib
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -44,6 +50,8 @@ class RequestBoundary:
         request_id = uuid.uuid4().hex
         scope.setdefault("state", {})["request_id"] = request_id
         start = time.monotonic()
+        spool = None
+        upload_slot = False
         if scope["method"] not in ("GET", "HEAD", "OPTIONS"):
             if (
                 headers.get(b"origin", b"").decode("latin1") != self.origin
@@ -67,15 +75,102 @@ class RequestBoundary:
                 if scope["path"] in ("/api/v1/anatomy/inspect", "/api/v1/assets")
                 else 65536
             )
+            library_upload = scope["path"] in (
+                "/api/v1/audio/upload",
+                "/api/v1/audio/recordings",
+            )
+            if library_upload:
+                if not current_user(Request(scope)):
+                    return await JSONResponse(
+                        {
+                            "detail": "Sign in to upload private audio.",
+                            "error": {
+                                "code": "authentication_required",
+                                "status": 401,
+                                "request_id": request_id,
+                            },
+                        },
+                        401,
+                        headers={
+                            "X-Request-ID": request_id,
+                            "Cache-Control": "no-store",
+                        },
+                    )(scope, receive, send)
+                cap = (
+                    min(
+                        256,
+                        self.audio_upload_mib
+                        * (10 if scope["path"].endswith("/upload") else 1),
+                    )
+                    * 1024
+                    * 1024
+                    + 1024 * 1024
+                )
+                length = headers.get(b"content-length", b"")
+                if length.isdigit() and len(length) < 20 and int(length) > cap:
+                    return await JSONResponse(
+                        {
+                            "detail": "Request exceeds audio batch size limit.",
+                            "error": {
+                                "code": "size_limit",
+                                "status": 413,
+                                "request_id": request_id,
+                            },
+                        },
+                        413,
+                        headers={
+                            "X-Request-ID": request_id,
+                            "Cache-Control": "no-store",
+                        },
+                    )(scope, receive, send)
+                upload_slot = UPLOAD_SLOTS.acquire(False)
+                if not upload_slot:
+                    return await JSONResponse(
+                        {
+                            "detail": "Audio upload server busy.",
+                            "error": {
+                                "code": "rate_limited",
+                                "status": 429,
+                                "request_id": request_id,
+                            },
+                        },
+                        429,
+                        headers={
+                            "X-Request-ID": request_id,
+                            "Cache-Control": "no-store",
+                        },
+                    )(scope, receive, send)
+                try:
+                    spool = tempfile.TemporaryFile()
+                except OSError:
+                    UPLOAD_SLOTS.release()
+                    return await JSONResponse(
+                        {"detail": "Temporary upload storage unavailable."}, 503
+                    )(scope, receive, send)
             chunks = []
             size = 0
             while True:
-                event = await receive()
+                try:
+                    event = await receive()
+                except BaseException:
+                    if spool:
+                        spool.close()
+                    if upload_slot:
+                        UPLOAD_SLOTS.release()
+                    raise
                 if event["type"] == "http.disconnect":
+                    if spool:
+                        spool.close()
+                    if upload_slot:
+                        UPLOAD_SLOTS.release()
                     return
                 body = event.get("body", b"")
                 size += len(body)
                 if size > cap:
+                    if spool:
+                        spool.close()
+                    if upload_slot:
+                        UPLOAD_SLOTS.release()
                     return await JSONResponse(
                         {
                             "detail": "Request exceeds size limit.",
@@ -91,15 +186,37 @@ class RequestBoundary:
                             "Cache-Control": "no-store",
                         },
                     )(scope, receive, send)
-                chunks.append(body)
+                if spool:
+                    try:
+                        spool.write(body)
+                    except OSError:
+                        spool.close()
+                        UPLOAD_SLOTS.release()
+                        return await JSONResponse(
+                            {"detail": "Temporary upload storage unavailable."}, 503
+                        )(scope, receive, send)
+                else:
+                    chunks.append(body)
                 if not event.get("more_body"):
                     break
             stored = b"".join(chunks)
+            if spool:
+                spool.seek(0)
+            remaining = size
             used = False
             original_receive = receive
 
             async def replay():
-                nonlocal used
+                nonlocal used, remaining
+                if spool and remaining:
+                    data = spool.read(min(65536, remaining))
+                    remaining -= len(data)
+                    used = True
+                    return {
+                        "type": "http.request",
+                        "body": data,
+                        "more_body": remaining > 0,
+                    }
                 if not used:
                     used = True
                     return {"type": "http.request", "body": stored, "more_body": False}
@@ -130,7 +247,13 @@ class RequestBoundary:
                 )
             await send(message)
 
-        return await self.app(scope, receive, safe_send)
+        try:
+            return await self.app(scope, receive, safe_send)
+        finally:
+            if spool:
+                spool.close()
+            if upload_slot:
+                UPLOAD_SLOTS.release()
 
 
 def create_app(settings=None):
@@ -153,14 +276,18 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="7",
+        version="8",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
     )
     app.state.settings = settings
-    app.add_middleware(RequestBoundary, origin=settings.origin)
+    app.add_middleware(
+        RequestBoundary,
+        origin=settings.origin,
+        audio_upload_mib=settings.audio_upload_mib,
+    )
     from urllib.parse import urlsplit
 
     app.add_middleware(
@@ -185,6 +312,7 @@ def create_app(settings=None):
     app.include_router(agent_router)
     app.include_router(newsroom_router)
     app.include_router(shared_router)
+    app.include_router(audio_library_router)
 
     @app.get("/api/v1/ready")
     def ready(request: Request):
