@@ -14,7 +14,7 @@ function AudioPlayer({file}:{file:File}) {
   return <audio ref={player} controls preload="metadata" className="w-full" aria-label="Uploaded narration"/>;
 }
 function State({status}:{status:string}) {
-  const kind=status==="Approved"?"good":status==="Outdated"||status==="Discrepancy"?"bad":status==="Needs review"||status==="Uncertain"?"warn":"neutral";
+  const kind=(status==="Approved"||status==="Source confirmed")?"good":status==="Outdated"||status==="Discrepancy"?"bad":status==="Needs review"||status==="Uncertain"?"warn":"neutral";
   return <span className={styles.state} data-kind={kind}>{status}</span>;
 }
 
@@ -90,7 +90,7 @@ function EditionEditor({source,edition,onUpdate}:{source:Source;edition:Edition;
     {error&&<p role="alert" className={styles.warning}>{error}</p>}
     <label className={styles.stack}>Transcript (optional screening context)<textarea rows={2} value={edition.transcript} disabled={!edition.recording||!saved} onChange={e=>{const transcript=e.target.value;onUpdate(old=>({...clearReview(old),transcript}));setHeard(false);}} placeholder="Paste a transcript; it is not a verified verdict."/></label>
     <div className={styles.rule}/>
-    <h3>Independent editorial review</h3>
+    <h3>Human editorial review</h3>
     <label className={styles.stack}>Reviewer name<input value={reviewer} onChange={e=>setReviewer(e.target.value)} placeholder="Name of the listener" maxLength={100}/></label>
     <label className={styles.stack}>Review notes<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Describe what was heard, including any uncertainty."/></label>
     <label className={styles.check}><input type="checkbox" checked={heard} disabled={!saved||!edition.recording||!source.confirmed} onChange={e=>setHeard(e.target.checked)}/> I listened to the actual recording and compared it with the approved source and script.</label>

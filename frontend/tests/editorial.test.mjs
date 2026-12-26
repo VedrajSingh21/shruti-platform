@@ -5,6 +5,8 @@ test("source revision invalidates only linked editions",()=>{
  const s=sampleStory(); const before=s.segments[1];
  const after=revise(s,"S1","Jaipur will introduce 175 electric buses.","2026-12-26T00:00:00Z");
  assert.equal(after.segments[0].revision,2);
+ assert.equal(after.segments[0].facts,"");
+ assert.equal(after.segments[0].confirmed,false);
  assert.equal(after.segments[1],before);
  assert.equal(after.editions.filter(e=>editionStatus(after.segments.find(x=>x.id===e.sourceId),e)==="Outdated").length,3);
  assert.equal(after.revisions.length,1);

@@ -34,7 +34,7 @@ export function revise(story:Story,id:string,text:string,at:string):Story {
   const previous=story.segments.find(s=>s.id===id);
   if(!previous || !text.trim() || previous.text===text.trim()) return story;
   const revision=previous.revision+1;
-  return {...story,segments:story.segments.map(s=>s.id===id?{...s,text:text.trim(),revision,confirmed:false}:s),
+  return {...story,segments:story.segments.map(s=>s.id===id?{...s,text:text.trim(),revision,facts:"",confirmed:false}:s),
     revisions:[...story.revisions,{sourceId:id,previous:previous.text,next:text.trim(),revision,at}]};
 }
 export function clearReview(e:Edition):Edition {
