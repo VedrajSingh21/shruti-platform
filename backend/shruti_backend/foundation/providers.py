@@ -85,7 +85,14 @@ class SarvamAdapter:
         if isinstance(op, TTS):
             model, voice = op.model, op.voice
             if model == "configured-preview":
-                model, voice = self.settings.preview_model, self.settings.preview_voice
+                model, voice = (
+                    self.settings.preview_model,
+                    (
+                        self.settings.preview_voice_two
+                        if op.voice == "configured-voice-2"
+                        else self.settings.preview_voice
+                    ),
+                )
             body, receipt = self.http._call(
                 "tts",
                 "/text-to-speech",
