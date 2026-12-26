@@ -2,6 +2,8 @@
 
 import React, {useState} from "react";
 import { Download } from "lucide-react";
+import { LibraryPicker } from "@/components/library-picker";
+import { inspectLibrary } from "@/lib/audio-library";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -43,6 +45,7 @@ export default function VoiceProfilesPage() {
         />
 
         <Card className="p-4 space-y-3">
+          <LibraryPicker label="Select library recording for profile" onSelect={async a=>{const r=await inspectLibrary(a.id);setIds(p=>p.includes(r.id)?p:[...p,r.id]);refresh();}}/>
           <input aria-label="Profile name" placeholder="New acoustic profile" value={name} onChange={e=>setName(e.target.value)} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-xs"/>
           <div className="flex flex-wrap gap-2 text-xs">{data.samples.map(a=><label key={a.id} className="flex items-center gap-1"><input type="checkbox" checked={ids.includes(a.id)} onChange={e=>setIds(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/>{a.title}</label>)}</div>
           <Button variant="primary" size="sm" onClick={create} disabled={!name.trim()||!ids.length}>Save measured profile</Button>

@@ -7,7 +7,6 @@ import {
   Mic,
   Pause,
   Play,
-  Square,
   Upload,
   XCircle,
   ZoomIn,
@@ -17,17 +16,14 @@ import type {
   AcousticAnalysisResult,
   VerificationStatus,
 } from "@/lib/types";
-import { api, useWorkspace, wavFromBuffer } from "@/lib/api";
+import { api, useWorkspace } from "@/lib/api";
+import Link from "next/link";
+import { LibraryPicker } from "./library-picker";
+import { EMPTY_ACOUSTIC, defaultAudioWorkspace, inspectLibrary, uploadAudio, type LibraryAsset } from "@/lib/audio-library";
 import { formatDb, formatDurationMs, formatHz } from "@/lib/utils";
 import { Badge, Button, Card, MetricTile } from "./ui/primitives";
 
-export function AcousticInspector({
-  initialAnalysis,
-  alternateAnalysis,
-}: {
-  initialAnalysis: AcousticAnalysisResult;
-  alternateAnalysis?: AcousticAnalysisResult;
-}) {
+export function AcousticInspector() {
   const {data:workspace,error:workspaceError,refresh}=useWorkspace();
   const [dataset,setDataset]=useState("");
   const [audioLanguage,setAudioLanguage]=useState("und"),[transcript,setTranscript]=useState("");
@@ -35,19 +31,15 @@ export function AcousticInspector({
   const [serverError,setServerError]=useState("");
   const [uploading,setUploading]=useState(false);
   const [analysis, setAnalysis] =
-    useState<AcousticAnalysisResult>(initialAnalysis);
+    useState<AcousticAnalysisResult>(EMPTY_ACOUSTIC);
   const [zoom, setZoom] = useState<1 | 2 | 4>(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadMs, setPlayheadMs] = useState(0);
-  const [isRecording, setIsRecording] = useState(false);
   const [audioBuffer, setAudioBuffer] = useState<AudioBuffer | null>(null);
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordingStream=useRef<MediaStream|null>(null);
-  const recordingTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const rafRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -55,9 +47,6 @@ export function AcousticInspector({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       try{sourceRef.current?.stop();}catch{}
-      if(recordingTimer.current)clearTimeout(recordingTimer.current);
-      if(mediaRecorderRef.current?.state==="recording"){mediaRecorderRef.current.onstop=null;mediaRecorderRef.current.stop();}
-      recordingStream.current?.getTracks().forEach(t=>t.stop());
     };
   }, []);
 
@@ -106,31 +95,22 @@ export function AcousticInspector({
       return;
     }
 
-    setServerError("This illustration has no recorded audio. Select or upload a real recording.");
+    setServerError("Select or upload a real recording.");
   };
 
-  async function saveDecoded(decoded: AudioBuffer, title: string, original?: File) {
-    if(!window.confirm("I have permission to store and analyze this recording privately in Shruti.")) return;
-    setUploading(true);setServerError("");
-    try {
-      const form=new FormData();form.append("file",original || await wavFromBuffer(decoded),title.replace(/\.[^.]+$/,"")+".wav");
-      form.append("rights_confirmed","true");
-      if(dataset)form.append("dataset_id",dataset);
-      form.append("source_type",sourceType);form.append("language",audioLanguage);form.append("transcript",transcript);
-      const result=await api<AcousticAnalysisResult>("/anatomy/inspect",form);
-      setAudioBuffer(decoded);setAnalysis(result);setPlayheadMs(0);setSelectedRegionId(null);refresh();
-    }catch(e){setServerError(e instanceof Error?e.message:"Audio analysis failed.");}
+  async function selectLibrary(asset:LibraryAsset){
+    setUploading(true);setServerError("");stopPlayback();
+    try{const result=await inspectLibrary(asset.id,audioLanguage,transcript,dataset||null);await loadSaved(result.id);refresh();}
+    catch(e){setServerError(e instanceof Error?e.message:"Audio analysis failed.");}
     finally{setUploading(false);}
   }
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload=async(e:React.ChangeEvent<HTMLInputElement>)=>{
     const file=e.target.files?.[0];e.target.value="";if(!file)return;
-    stopPlayback();
-    try {
-      if(file.size>16*1024*1024)throw Error("Select audio no larger than 16 MiB.");
-      const ctx=audioCtxRef.current??new AudioContext({sampleRate:16000});
-      audioCtxRef.current=ctx;
-      await saveDecoded(await ctx.decodeAudioData(await file.arrayBuffer()),file.name,/\.wav$/i.test(file.name)?file:undefined);
-    }catch(e){setServerError(e instanceof Error?e.message:"Cannot decode audio.");}
+    if(!window.confirm("I have permission to store and analyze the original recording privately."))return;
+    setUploading(true);setServerError("");
+    try{const wid=await defaultAudioWorkspace();const result=await uploadAudio([file],wid,sourceType);await selectLibrary(result.items[0]);}
+    catch(e){setServerError(e instanceof Error?e.message:"Upload failed.");}
+    finally{setUploading(false);}
   };
   const loadSaved=async(id:string)=>{
     if(!id)return;stopPlayback();setServerError("");
@@ -142,23 +122,6 @@ export function AcousticInspector({
       setAudioBuffer(await ctx.decodeAudioData(await blob.arrayBuffer()));setAnalysis(a);setAudioLanguage(a.language);setTranscript(a.transcript);setPlayheadMs(0);setSelectedRegionId(null);
     }catch(e){setServerError(e instanceof Error?e.message:"Recording unavailable.");}
   };
-  const toggleRecording=async()=>{
-    if(isRecording){mediaRecorderRef.current?.stop();return;}
-    try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1},video:false});
-      recordingStream.current=stream;const recorder=new MediaRecorder(stream);const chunks:BlobPart[]=[];
-      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-      recorder.onstop=async()=>{
-        if(recordingTimer.current)clearTimeout(recordingTimer.current);
-        stream.getTracks().forEach(t=>t.stop());setIsRecording(false);
-        try{const ctx=audioCtxRef.current??new AudioContext({sampleRate:16000});audioCtxRef.current=ctx;
-          await saveDecoded(await ctx.decodeAudioData(await new Blob(chunks,{type:recorder.mimeType}).arrayBuffer()),"Microphone recording");
-        }catch(e){setServerError(e instanceof Error?e.message:"Recording decode failed.");}
-      };
-      mediaRecorderRef.current=recorder;recorder.start();setIsRecording(true);
-      recordingTimer.current=setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},59000);
-    }catch{setServerError("Microphone access unavailable.");recordingStream.current?.getTracks().forEach(t=>t.stop());}
-  };
   const updateVerification=async(regionId:string,status:VerificationStatus)=>{
     if(!audioBuffer||!window.confirm("Confirm you independently listened to this actual interval."))return;
     try{setAnalysis(await api<AcousticAnalysisResult>("/anatomy/samples/"+analysis.id+"/review",{region_id:regionId,status,listened:true}));}
@@ -166,7 +129,7 @@ export function AcousticInspector({
   };
 
   const exportReport = (format: "json" | "csv") => {
-    if(!audioBuffer){setServerError("Illustrations cannot be exported as research evidence.");return;}
+    if(!audioBuffer){setServerError("Select a real recording before exporting evidence.");return;}
     let content = "";
     let mime = "application/json";
     let ext = "json";
@@ -234,7 +197,7 @@ export function AcousticInspector({
                 {analysis.title}
               </h2>
               <Badge variant={audioBuffer ? "pass" : "gold"}>
-                {audioBuffer ? "Measured private audio" : "Illustration only"}
+                {audioBuffer ? "Measured private audio" : "No audio selected"}
               </Badge>
             </div>
             <p className="font-mono-num text-xs text-[#5C594F]">
@@ -244,30 +207,10 @@ export function AcousticInspector({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {alternateAnalysis && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  stopPlayback();
-                  setAudioBuffer(null);
-                  setAnalysis(
-                    analysis.id === initialAnalysis.id
-                      ? alternateAnalysis
-                      : initialAnalysis
-                  );
-                  setPlayheadMs(0);
-                }}
-              >
-                Switch illustration to{" "}
-                {analysis.id === initialAnalysis.id ? "AI Sample" : "Human Sample"}
-              </Button>
-            )}
-
             <input
               ref={fileInputRef}
               type="file"
-              accept="audio/*"
+              accept="audio/*,video/mp4,video/quicktime,video/webm,.flac,.ogg,.m4a,.aac"
               className="hidden"
               onChange={handleFileUpload}
             />
@@ -278,26 +221,10 @@ export function AcousticInspector({
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-3.5 w-3.5" />
-              Upload WAV/MP3
+              Upload audio to library
             </Button>
 
-            <Button
-              variant={isRecording ? "secondary" : "outline"}
-              size="sm"
-              onClick={toggleRecording}
-            >
-              {isRecording ? (
-                <>
-                  <Square className="h-3.5 w-3.5" />
-                  Stop Mic
-                </>
-              ) : (
-                <>
-                  <Mic className="h-3.5 w-3.5" />
-                  Record Mic
-                </>
-              )}
-            </Button>
+            <Link href="/library" className="inline-flex items-center gap-1 rounded-lg border border-[#C8BCAB] px-3 py-2 text-xs"><Mic className="h-3.5 w-3.5"/> Record Mic in Library</Link>
 
             <Button
               variant="primary"
@@ -318,6 +245,7 @@ export function AcousticInspector({
             </Button>
           </div>
         </div>
+        <div className="mt-3"><LibraryPicker label="Select audio for Anatomy" onSelect={selectLibrary} disabled={uploading}/></div>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <select aria-label="Private dataset" value={dataset} onChange={e=>setDataset(e.target.value)} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Save without dataset</option>{workspace.datasets.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
           <select aria-label="Recording source" value={sourceType} onChange={e=>setSourceType(e.target.value as typeof sourceType)} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="uploaded">Unknown source</option><option value="human_reference">Human reference</option><option value="ai_generated">AI-generated</option></select>
@@ -327,6 +255,8 @@ export function AcousticInspector({
         {(serverError||workspaceError||uploading)&&<p role="status" className="mt-2 text-xs text-[#986443]">{serverError||workspaceError||"Analyzing privately…"}</p>}
         {analysis.signalModel&&<p className="mt-2 text-xs text-[#5C594F]">Shruti Signal v1: {analysis.signalModel.evaluated_windows} evaluated windows · {Object.entries(analysis.signalModel.counts).map(([k,v])=>k.replaceAll("_"," ")+": "+v).join(" · ")}. Synthetic calibration only; not breath detection.</p>}
       </Card>
+      {!audioBuffer?<Card className="p-5"><p className="text-sm text-[#625A50]">Select an actual library recording to inspect its measured acoustic features.</p></Card>:<>
+
 
       {/* Key Acoustic Metrics */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -644,6 +574,7 @@ export function AcousticInspector({
           </table>
         </div>
       </Card>
+      </>}
     </div>
   );
 }

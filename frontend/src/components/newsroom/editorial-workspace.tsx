@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, AudioWaveform, Check, ChevronRight, Download, FileText, History, Languages, Mic, Plus, ShieldCheck, Upload, AlertCircle } from "lucide-react";
+import { AttachedLibrary,LibraryPicker } from "@/components/library-picker";
+import { defaultAudioWorkspace,uploadAudio,inspectLibrary,type LibraryAsset } from "@/lib/audio-library";
 import { AppShell } from "@/components/app-shell";
 import { downloadJson } from "@/lib/research-workspace";
 import { api } from "@/lib/api";
@@ -91,13 +93,19 @@ function EditionEditor({story,segment,language,variant,state,run,refresh,busy}:{
     await api(base+"/variants",{source_version:story.source.version,segment_key:segment.key,language,expected_previous_version:variant?.version||0,text:draft,bindings:normalized,delivery:{voice_label:voice,pace,style:"news_narration"}});
     await refresh();
   }
+  async function attachLibrary(recording:LibraryAsset){
+    if(!variant||!approved||!rights)throw Error("Approve the script and confirm recording rights first.");
+    if(recording.declared_source==="human_reference"&&sourceKind==="synthetic_narration"||recording.declared_source==="ai_generated"&&sourceKind==="human_narration")throw Error("Recording source declaration does not match the selected narration origin.");
+    const sample=await inspectLibrary(recording.id,language);
+    await api(base+"/variants/"+variant.id+"/audio",{sample_id:sample.id,script_checksum:variant.checksum,source_kind:sourceKind,rights_confirmed:true,allow_story_members:true,generation_draft_id:sourceKind==="synthetic_narration"?generation||null:null});
+    await api("/audio/"+recording.id+"/attach",{kind:"story",target_id:story.id,confirm_share:true});
+    await refresh();
+  }
   async function upload(file:File){
     if(!variant||!approved||!rights)throw Error("Approve the script and confirm recording rights first.");
-    if(!/\.wav$/i.test(file.name)||file.size===0||file.size>16*1024*1024)throw Error("Choose a nonempty PCM WAV recording under 16 MiB (max 60 seconds).");
-    const form=new FormData();form.append("file",file);form.append("rights_confirmed","true");form.append("source_type",sourceKind==="human_narration"?"human_reference":"ai_generated");form.append("language",language);
-    const sample=await api<{id:string}>("/anatomy/inspect",form);
-    await api(base+"/variants/"+variant.id+"/audio",{sample_id:sample.id,script_checksum:variant.checksum,source_kind:sourceKind,rights_confirmed:true,allow_story_members:true,generation_draft_id:sourceKind==="synthetic_narration"?generation||null:null});
-    await refresh();
+    const wid=await defaultAudioWorkspace();
+    const result=await uploadAudio([file],wid,sourceKind==="human_narration"?"human_reference":"ai_generated");
+    await attachLibrary(result.items[0]);
   }
   async function screen(){
     if(!asset)return;
@@ -124,8 +132,8 @@ function EditionEditor({story,segment,language,variant,state,run,refresh,busy}:{
       {asset&&<><audio src={audioUrl(story.id,asset.id)} controls preload="none" className="w-full" aria-label="Stored narration" onPlay={()=>setHeard(false)}/><p className={styles.hash}>SHA-256 {asset.sha256}</p></>}
       {!readonly&&<><label>Recording origin<select value={sourceKind} onChange={e=>setSourceKind(e.target.value as Asset["source_kind"])} disabled={!approved||busy}><option value="synthetic_narration">Synthetic narration (AI)</option><option value="human_narration">Human narration</option></select></label>
       <label className={styles.check}><input type="checkbox" checked={rights} disabled={!approved||busy} onChange={e=>setRights(e.target.checked)}/> I have rights to store this recording and share it with authorized story members.</label>
-      <label className={styles.upload}><Upload size={16}/> {busy?"Working…":asset?"Replace recording":"Attach recording"}<input aria-label="Attach narration recording" type="file" accept=".wav,audio/wav" disabled={busy||!approved||!rights} onChange={e=>{const f=e.target.files?.[0];if(f)void run(()=>upload(f));e.currentTarget.value="";}}/></label></>}
-      {!approved&&<p className={styles.hint}>Confirm the source and approve the current script first. PCM WAV, up to 60 seconds.</p>}
+      <label className={styles.upload}><Upload size={16}/> {busy?"Working…":asset?"Replace recording":"Attach recording"}<input aria-label="Attach narration recording" type="file" accept="audio/*,video/mp4,video/quicktime,video/webm,.flac,.m4a,.aac,.ogg" disabled={busy||!approved||!rights} onChange={e=>{const f=e.target.files?.[0];if(f)void run(()=>upload(f));e.currentTarget.value="";}}/></label><LibraryPicker label="Select library narration" disabled={busy||!approved||!rights} onSelect={recording=>run(()=>attachLibrary(recording))}/></>}
+      {!approved&&<p className={styles.hint}>Confirm the source and approve the current script first. Choose or trim an audio library recording to 60 seconds.</p>}
     </div>
     {assetError&&<p role="alert" className={styles.warning}>{assetError}</p>}
     <label className={styles.stack}>Transcript (screening context)<textarea rows={2} maxLength={5000} value={transcript} disabled={!asset||!approved||busy} onChange={e=>{setTranscript(e.target.value);setHeard(false);}} placeholder="Paste an actual transcript; it is not a verified verdict."/></label>
@@ -181,6 +189,7 @@ export function EditorialWorkspace() {
     {importing&&<ImportPanel busy={busy} onImport={(title,text,source_language)=>void run(async()=>{const lines=text.split(/\n+/).map(s=>s.trim()).filter(Boolean);if(lines.length>20||lines.some(s=>s.length>2500))throw Error("Use up to 20 segments of 2,500 characters each.");await create({title,source_language,target_languages:LANGUAGES.map(l=>l.code),rights_confirmed:true,segments:lines.map((text,i)=>({key:"s"+(i+1),text,claims:[]}))});})} onClose={()=>setImporting(false)}/>}
     {!story?<section className={styles.empty}><div className={styles.emptyIcon}><FileText size={35}/></div><h2>Start with the source.</h2><p>Import a story or explore the fictional Jaipur bulletin. Prepare versions, review recordings and see how a correction affects each edition.</p><div className={styles.actions}><button disabled={busy} className={styles.primary} onClick={()=>void run(()=>create(exampleInput()))}>Open example <ArrowRight size={16}/></button><button disabled={busy} className={styles.secondary} onClick={()=>setImporting(true)}>Import your story</button><Link className={styles.secondary} href="/signin">Sign in</Link></div>{stories.length>0&&<div className={styles.stack}><h3>Saved stories</h3>{stories.map(s=><button key={s.id} disabled={busy} className={styles.secondary} onClick={()=>void run(async()=>open(await readStory(s.id)))}>{s.title} <ChevronRight size={15}/></button>)}</div>}</section>:<>
       <section className={styles.storyStrip}><div><p className={styles.eyebrow}>{fictional?"FICTIONAL DEMONSTRATION":"SAVED STORY"} · {story.role.toUpperCase()}</p><h2>{story.source.payload.title}</h2></div><div className={styles.metrics}><div><strong>{story.source.payload.segments.length}</strong><span>Source segments</span></div><div><strong>{approved}/{story.language_status.length}</strong><span>Audio approved</span></div><div><strong>{stale}</strong><span>Outdated editions</span></div></div></section>
+      <AttachedLibrary key={story.id+":"+story.variants.map(v=>v.latest_asset_id).join(":")} kind="story" target={story.id}/>
       <nav className={styles.tabs} aria-label="Editorial views">{([{id:"review",label:"Story & audio",icon:Languages},{id:"corrections",label:"Corrections",icon:History},{id:"report",label:"Evidence",icon:ShieldCheck}] as const).map(({id,label,icon:Icon})=><button disabled={busy} key={id} aria-pressed={tab===id} onClick={()=>id==="corrections"?void run(displayCorrections):setTab(id)}><Icon size={17}/>{label}{id==="corrections"&&stale>0&&<span className={styles.count}>{stale}</span>}</button>)}</nav>
       {tab==="review"&&segment&&<div className={styles.reviewGrid}>
         <aside className={styles.segmentList}><h2>Story segments</h2>{story.source.payload.segments.map(s=><button disabled={busy} key={s.key} aria-pressed={selected===s.key} onClick={()=>setSelected(s.key)}><span>{s.key.toUpperCase()} · REV {story.source.version}</span><strong>{s.text}</strong><small>{story.source.approved?"Claims confirmed":"Needs source review"}</small></button>)}<Link href="/labs/anatomy" className={styles.textAction}><AudioWaveform size={16}/> Acoustic inspector <ChevronRight size={15}/></Link></aside>
