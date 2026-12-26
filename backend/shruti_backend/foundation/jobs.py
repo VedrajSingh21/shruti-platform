@@ -59,6 +59,16 @@ def view(row):
     out["workspace_id"] = out.pop("workspace")
     out["state"] = out["status"]
     out["outcome_unknown"] = bool(out["outcome_unknown"])
+    out["replay_blocked"] = bool(
+        out["outcome_unknown"]
+        or out["status"] in ("queued", "running", "cancellation_requested")
+        or out["error_code"]
+        in (
+            "provider_output_storage_failed",
+            "sensitive_response_rejected",
+            "cancelled_after_provider_finished",
+        )
+    )
     out["receipt"] = json.loads(row["receipt"]) if row["receipt"] else None
     out["remote_reference_recorded"] = bool(row["provider_job"])
     return out
@@ -116,6 +126,35 @@ def private_values(settings):
     return [v for v in values if v]
 
 
+def bind_key(c, uid, wid, key, fingerprint, jid):
+    if (
+        c.execute(
+            "SELECT count(*) FROM shared_job_keys WHERE owner=?", (uid,)
+        ).fetchone()[0]
+        >= 2000
+    ):
+        raise HTTPException(409, "Provider request key limit reached.")
+    c.execute(
+        "INSERT INTO shared_job_keys VALUES(?,?,?,?,?,?)",
+        (wid, uid, key, jid, fingerprint, now()),
+    )
+
+
+def configuration_digest(settings, alias):
+    # Pin the credential/configuration at submission; the exact private values
+    # never appear in the API response or job receipt.
+    return digest(
+        dumps(
+            [
+                settings.provider_key,
+                alias,
+                settings.preview_model if alias == "configured-preview" else "",
+                settings.preview_voice if alias == "configured-preview" else "",
+            ]
+        )
+    )
+
+
 def enqueue(c, settings, user, body):
     uid, wid = user["id"], body.workspace_id
     workspace(c, uid, wid)
@@ -130,8 +169,10 @@ def enqueue(c, settings, user, body):
         )
     fingerprint = digest(encoded)
     prior = c.execute(
-        "SELECT * FROM shared_jobs WHERE workspace=? AND idempotency_key=?",
-        (wid, body.idempotency_key),
+        """SELECT j.* FROM shared_job_keys k JOIN shared_jobs j
+           ON j.id=k.job AND j.workspace=k.workspace AND j.owner=k.owner
+           WHERE k.workspace=? AND k.owner=? AND k.idempotency_key=?""",
+        (wid, uid, body.idempotency_key),
     ).fetchone()
     if prior:
         if prior["fingerprint"] != fingerprint:
@@ -139,6 +180,20 @@ def enqueue(c, settings, user, body):
                 409, "Idempotency key already used for different input."
             )
         return view(dict(prior))
+    # Independent browser tabs may choose different keys for the same pending
+    # request. Keep an alias permanently, so a late retry cannot start a second
+    # billable operation after the original completes. Uncertain dispatched
+    # inputs also remain blocked until an operator reconciles them.
+    duplicate = c.execute(
+        """SELECT * FROM shared_jobs WHERE workspace=? AND owner=? AND fingerprint=?
+           AND (status IN ('queued','running','cancellation_requested') OR outcome_unknown=1
+                OR error_code IN ('provider_output_storage_failed','sensitive_response_rejected','cancelled_after_provider_finished'))
+           ORDER BY CASE WHEN outcome_unknown=1 THEN 0 ELSE 1 END,created,id LIMIT 1""",
+        (wid, uid, fingerprint),
+    ).fetchone()
+    if duplicate:
+        bind_key(c, uid, wid, body.idempotency_key, fingerprint, duplicate["id"])
+        return view(dict(duplicate))
     validate_operation(settings, op)
     if not foundation_ready(settings, user):
         raise HTTPException(
@@ -186,11 +241,9 @@ def enqueue(c, settings, user, body):
     # Conservative lifetime reservation gate, including historical provider reservations.
     if reserved_calls(c) >= settings.foundation_call_cap:
         raise HTTPException(429, "Configured provider request budget exhausted.")
-    # Pin private model/voice configuration with a hash, not the identifiers.
-    if getattr(op, "model", None) == "configured-preview":
-        spec["configuration_digest"] = digest(
-            dumps([settings.preview_model, settings.preview_voice])
-        )
+    # The request is authorized for this exact server configuration. If the
+    # key or private model changes before dispatch, require a new reviewed job.
+    config_pin = configuration_digest(settings, op.model)
     ref = put(
         c,
         uid,
@@ -217,6 +270,8 @@ def enqueue(c, settings, user, body):
             ts,
         ),
     )
+    bind_key(c, uid, wid, body.idempotency_key, fingerprint, jid)
+    c.execute("INSERT INTO shared_job_configs VALUES(?,?,?)", (jid, config_pin, ts))
     c.execute(
         """INSERT INTO shared_usage(job,workspace,owner,operation,state,created,updated)
                  VALUES(?,?,?,?,'reserved',?,?)""",
@@ -276,10 +331,12 @@ def recover(c, clock):
         )
 
 
-def claim(db, clock=None):
+def claim(db, clock=None, *, dispatch_enabled=True):
     clock = int(time.time()) if clock is None else clock
     with db.connect(write=True) as c:
         recover(c, clock)
+        if not dispatch_enabled:
+            return None
         # Persisted throttling. A rate-limit response never auto-replays its job;
         # other queued jobs wait until the server's backoff window expires.
         if c.execute(
@@ -313,12 +370,22 @@ def check(c, job):
 
 def mark_dispatch(db, job):
     with db.connect(write=True) as c:
-        check(c, job)
+        row = check(c, job)
+        if row["dispatched"]:
+            raise ProviderError(
+                "shared", kind="already_dispatched", outcome_unknown=True
+            )
         ts = now()
-        c.execute(
-            "UPDATE shared_jobs SET dispatched=1,progress=25,updated=? WHERE id=?",
-            (ts, job["id"]),
-        )
+        if (
+            c.execute(
+                "UPDATE shared_jobs SET dispatched=1,progress=25,updated=? WHERE id=? AND dispatched=0",
+                (ts, job["id"]),
+            ).rowcount
+            != 1
+        ):
+            raise ProviderError(
+                "shared", kind="already_dispatched", outcome_unknown=True
+            )
         c.execute(
             "UPDATE shared_usage SET state='started',updated=? WHERE job=?",
             (ts, job["id"]),
@@ -405,30 +472,38 @@ def finish(db, job, *, result=None, error=None, cancelled=False, settings=None):
                 else ("failed" if row["dispatched"] else "cancelled")
             )
         elif result is not None:
+            # The adapter returned a validated result. Preserve its usage even
+            # if the private output cannot be stored. Never replay this input
+            # automatically, and never mark the job completed without bytes.
+            receipt = receipt_meta(result.receipt)
+            usage = "completed"
             raw = (
                 result.data
                 if isinstance(result.data, bytes)
                 else dumps(result.data).encode()
             )
-            # Never persist a response echoing server secrets (text or binary).
-            if settings and any(
-                v and v.encode() in raw for v in private_values(settings)
-            ):
-                raise ProviderError(
-                    "shared", kind="sensitive_response_rejected", outcome_unknown=True
-                )
-            output = put(
-                c,
-                row["owner"],
-                row["workspace"],
-                result.kind,
-                result.mime,
-                raw,
-                origin="provider_output",
-                source_ref=job["id"],
-            )["id"]
-            receipt = receipt_meta(result.receipt)
-            status, usage = "completed", "completed"
+            if settings and any(v.encode() in raw for v in private_values(settings)):
+                code = "sensitive_response_rejected"
+            else:
+                c.execute("SAVEPOINT save_provider_output")
+                try:
+                    output = put(
+                        c,
+                        row["owner"],
+                        row["workspace"],
+                        result.kind,
+                        result.mime,
+                        raw,
+                        origin="provider_output",
+                        source_ref=job["id"],
+                    )["id"]
+                except HTTPException:
+                    c.execute("ROLLBACK TO save_provider_output")
+                    c.execute("RELEASE save_provider_output")
+                    code = "provider_output_storage_failed"
+                else:
+                    c.execute("RELEASE save_provider_output")
+                    status = "completed"
         else:
             code = "internal_error"
             unknown = bool(row["dispatched"])
@@ -473,7 +548,17 @@ def finish(db, job, *, result=None, error=None, cancelled=False, settings=None):
 
 
 def process_one(db, settings, provider_factory=SarvamAdapter):
-    job = claim(db)
+    job = claim(
+        db,
+        dispatch_enabled=bool(
+            settings.foundation_enabled
+            and settings.foundation_free_credits
+            and settings.foundation_call_cap > 0
+            and settings.provider_key
+            and settings.live_enabled
+            and settings.live_owner
+        ),
+    )
     if not job:
         return False
     provider = None
@@ -490,13 +575,22 @@ def process_one(db, settings, provider_factory=SarvamAdapter):
             _, blob = read(c, job["owner"], job["input_ref"], job["workspace"])
             stored = json.loads(blob)
             sha = stored.pop("input_asset_sha256", None)
-            expected = stored.pop("configuration_digest", None)
+            pin = c.execute(
+                "SELECT configuration_digest FROM shared_job_configs WHERE job=?",
+                (job["id"],),
+            ).fetchone()
+            expected = pin[0] if pin else None
+            # Existing queued v8 jobs lack a credential binding; fail before
+            # dispatch rather than spend under an unpinned account.
+            stored.pop("configuration_digest", None)
+            if digest(dumps(stored)) != job["fingerprint"]:
+                raise ProviderError("shared", kind="input_fingerprint_mismatch")
             op = OPERATION.validate_python(stored)
             validate_operation(settings, op)
-            if expected and expected != digest(
-                dumps([settings.preview_model, settings.preview_voice])
-            ):
-                raise ProviderError("shared", kind="private_configuration_changed")
+            if not expected or expected != configuration_digest(settings, op.model):
+                raise ProviderError("shared", kind="provider_configuration_changed")
+            if op.operation != job["operation"] or op.model != job["model_alias"]:
+                raise ProviderError("shared", kind="input_operation_mismatch")
             raw = None
             if isinstance(op, (ASR, Document)):
                 row, raw = read(c, job["owner"], op.asset_id, job["workspace"])

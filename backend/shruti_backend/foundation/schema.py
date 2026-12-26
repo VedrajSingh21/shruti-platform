@@ -1,6 +1,6 @@
 """Additive schema v7; existing local research and newsroom data is untouched."""
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 FOUNDATION_SCHEMA = """
 CREATE TABLE IF NOT EXISTS shared_workspaces(
  id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),
@@ -38,6 +38,19 @@ CREATE TABLE IF NOT EXISTS shared_jobs(
 );
 CREATE INDEX IF NOT EXISTS shared_job_claim ON shared_jobs(status,lease_until,created,id);
 CREATE INDEX IF NOT EXISTS shared_job_workspace ON shared_jobs(workspace,created,id);
+CREATE UNIQUE INDEX IF NOT EXISTS shared_job_scope ON shared_jobs(id,workspace,owner);
+CREATE INDEX IF NOT EXISTS shared_job_fingerprint ON shared_jobs(workspace,fingerprint,status);
+CREATE TABLE IF NOT EXISTS shared_job_keys(
+ workspace TEXT NOT NULL, owner TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+ job TEXT NOT NULL, fingerprint TEXT NOT NULL, created TEXT NOT NULL,
+ PRIMARY KEY(workspace,idempotency_key),
+ FOREIGN KEY(workspace,owner) REFERENCES shared_workspaces(id,owner),
+ FOREIGN KEY(job,workspace,owner) REFERENCES shared_jobs(id,workspace,owner)
+);
+CREATE TABLE IF NOT EXISTS shared_job_configs(
+ job TEXT PRIMARY KEY REFERENCES shared_jobs(id), configuration_digest TEXT NOT NULL,
+ created TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS shared_usage(
  job TEXT PRIMARY KEY REFERENCES shared_jobs(id), workspace TEXT NOT NULL, owner TEXT NOT NULL,
  operation TEXT NOT NULL, units_reserved INTEGER NOT NULL DEFAULT 1,

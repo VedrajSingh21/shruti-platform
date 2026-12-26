@@ -16,6 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .agent.api import router as agent_router
 from .api import router
 from .audio_library.api import router as audio_library_router
+from .audio_library.media import available as media_available
 from .auth import current_user
 from .auth import router as auth_router
 from .config import Settings
@@ -276,7 +277,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="8",
+        version="9",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -329,6 +330,10 @@ def create_app(settings=None):
                 "database": "ready",
                 "local_worker": "ready",
                 "shared_worker": "ready",
+                "media_decoder": "ready"
+                if media_available(settings)
+                else "unavailable",
+                "schema_version": 9,
             }
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)

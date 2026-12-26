@@ -160,6 +160,9 @@ class Database:
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
             }:
                 c.execute("ALTER TABLE listening_trials ADD COLUMN served_at TEXT")
+            # Preserve every idempotency key from older releases.
+            c.execute("""INSERT OR IGNORE INTO shared_job_keys(workspace,owner,idempotency_key,job,fingerprint,created)
+                       SELECT workspace,owner,idempotency_key,id,fingerprint,created FROM shared_jobs""")
             c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
     @contextmanager
