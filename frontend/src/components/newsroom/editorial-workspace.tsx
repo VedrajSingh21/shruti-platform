@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, AudioWaveform, Check, ChevronRight, Download, FileText, History, Languages, Mic, Plus, ShieldCheck, Upload, AlertCircle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -9,9 +9,9 @@ import { LANGUAGES, type Language, type Story, type Source, type Edition, type V
 import styles from "./editorial.module.css";
 
 function AudioPlayer({file}:{file:File}) {
-  const [url,setUrl]=useState("");
-  useEffect(()=>{const next=URL.createObjectURL(file);setUrl(next);return()=>URL.revokeObjectURL(next);},[file]);
-  return url?<audio controls preload="metadata" src={url} className="w-full" aria-label="Uploaded narration"/>:null;
+  const player=useRef<HTMLAudioElement>(null);
+  useEffect(()=>{const audio=player.current;if(!audio)return;const url=URL.createObjectURL(file);audio.src=url;return()=>{audio.removeAttribute("src");audio.load();URL.revokeObjectURL(url);};},[file]);
+  return <audio ref={player} controls preload="metadata" className="w-full" aria-label="Uploaded narration"/>;
 }
 function State({status}:{status:string}) {
   const kind=status==="Approved"?"good":status==="Outdated"||status==="Discrepancy"?"bad":status==="Needs review"||status==="Uncertain"?"warn":"neutral";
@@ -44,7 +44,7 @@ function SourceEditor({source,onConfirm,onRevise}:{source:Source;onConfirm:(fact
     {editing?<div className={styles.stack}><label>Correct source text<textarea rows={4} value={text} maxLength={4000} onChange={e=>setText(e.target.value)}/></label><div className={styles.actions}><button className={styles.secondary} onClick={()=>setEditing(false)}>Cancel</button><button className={styles.primary} disabled={!text.trim()||text.trim()===source.text} onClick={()=>{onRevise(text);setEditing(false);}}>Apply source correction</button></div></div>:<><p className={styles.sourceText}>{source.text}</p><button className={styles.textAction} onClick={()=>{setText(source.text);setEditing(true);}}><History size={15}/> Edit source / correction</button></>}
     <div className={styles.rule}/>
     <label className={styles.stack}>Critical information<textarea rows={2} maxLength={2000} value={facts} onChange={e=>setFacts(e.target.value)} placeholder="Names, dates, amounts, qualifications…"/></label>
-    <button className={styles.secondary} disabled={!facts.trim()||(source.confirmed&&source.facts===facts)} onClick={()=>onConfirm(facts.trim())}><Check size={16}/> Confirm source claims</button>
+    <button className={styles.secondary} disabled={editing||!facts.trim()||(source.confirmed&&source.facts===facts)} onClick={()=>onConfirm(facts.trim())}><Check size={16}/> Confirm source claims</button>
     <p className={styles.hint}>Manual confirmation. This does not fact-check the underlying reporting.</p>
   </section>;
 }
@@ -105,6 +105,7 @@ export function EditorialWorkspace() {
   const [selected,setSelected]=useState("S1");
   const [language,setLanguage]=useState<Language>("hi-IN");
   const [tab,setTab]=useState<"review"|"corrections"|"report">("review");
+  useEffect(()=>{if(!story)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[story]);
   function start(next:Story){setStory(next);setSelected(next.segments[0].id);setLanguage(next.sourceLanguage==="hi-IN"?"en-IN":"hi-IN");setTab("review");setImporting(false);}
   function replace(next:Story){if(story&&!window.confirm("Replace this session? Export the current report first if you need it."))return;start(next);}
   const source=story?.segments.find(s=>s.id===selected);
@@ -123,7 +124,7 @@ export function EditorialWorkspace() {
         <aside className={styles.segmentList}><h2>Story segments</h2>{story.segments.map(s=><button key={s.id} aria-pressed={selected===s.id} onClick={()=>setSelected(s.id)}><span>{s.id} · REV {s.revision}</span><strong>{s.text}</strong>{s.confirmed?<small>Claims confirmed</small>:<small>Needs source review</small>}</button>)}<Link href="/labs/anatomy" className={styles.textAction}><AudioWaveform size={16}/> Acoustic inspector <ChevronRight size={15}/></Link></aside>
         <div className={styles.editorColumn}><SourceEditor key={source.id+":"+source.revision} source={source} onConfirm={facts=>setStory(old=>old?{...old,segments:old.segments.map(s=>s.id===source.id?{...s,confirmed:true,facts}:s),editions:old.editions.map(e=>e.sourceId===source.id&&source.facts!==facts?clearReview(e):e)}:old)} onRevise={text=>setStory(old=>old?revise(old,source.id,text,new Date().toISOString()):old)}/>
           <div className={styles.languageTabs} aria-label="Language editions">{LANGUAGES.map(l=><button key={l.code} aria-pressed={language===l.code} onClick={()=>setLanguage(l.code)}>{l.label}<span>{l.native}</span></button>)}</div>
-          <EditionEditor key={source.id+":"+language+":"+source.revision} source={source} edition={edition} onUpdate={update=>setStory(old=>old?{...old,editions:old.editions.map(e=>e.sourceId===source.id&&e.language===language?update(e):e)}:old)}/>
+          <EditionEditor key={source.id+":"+language+":"+source.revision} source={source} edition={edition} onUpdate={update=>setStory(old=>old?{...old,editions:old.editions.map(e=>e.sourceId===source.id&&e.language===language&&old.segments.find(s=>s.id===source.id)?.revision===source.revision?update(e):e)}:old)}/>
         </div>
         <aside className={styles.inspector}><div><p className={styles.eyebrow}>EDITION STATUS</p><h2>Source to speech</h2><p>{source.id} · revision {source.revision}</p></div>{LANGUAGES.map(l=>{const e=story.editions.find(e=>e.sourceId===source.id&&e.language===l.code)!;return <button key={l.code} onClick={()=>setLanguage(l.code)}><span>{l.label}</span><State status={editionStatus(source,e)}/></button>;})}<div className={styles.darkRule}/><p className={styles.eyebrow}>RESEARCH TOOLS</p><Link href="/studio">Controlled generation <ChevronRight size={16}/></Link><Link href="/labs/anatomy">Voice anatomy <ChevronRight size={16}/></Link><Link href="/labs/comparison">Compare recordings <ChevronRight size={16}/></Link><Link href="/labs/stress">Stress testing <ChevronRight size={16}/></Link></aside>
       </div>}
