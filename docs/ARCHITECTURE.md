@@ -14,6 +14,7 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 | `backend/shruti_backend/hub.py`, `comparison.py`, `stress.py`, `longform.py` | Dataset versions, comparison and descriptive research measurements |
 | `backend/shruti_backend/live.py`, `provider.py`, `research.py`, `controls.py`, `evidence.py` | Explicit provider execution, independent listening and research evidence |
 | `backend/shruti_backend/model_data/` | Original synthetic benchmark cases and trained Signal weights |
+| `backend/shruti_backend/debugger.py`, `evidence.py` | Private derived diagnostic case and evidence exports; WAV, review and repeat validation |
 | `backend/shruti_backend/db.py` | SQLite schema, migrations and account-owned state |
 | `backend/shruti_backend/projects.py`, `jobs.py`, `backend/backup.py` | Owner-scoped projects, durable local validation, verified SQLite online backup |
 | `backend/tests/`, `scripts/check_public_tree.py` | Unit/integration checks and public-source boundary |
@@ -25,7 +26,7 @@ Shruti is one private local workspace, not a hosted public upload service. The N
 - SQLite contains account-owned metadata, original WAV bytes, technical measurements, immutable dataset snapshots, experiment records and agent audits. Audio access is scoped. A snapshot freezes metadata/digest, not a separate audio archive.
 - The agent can read owned evidence and propose a draft; it cannot invoke a provider, publish data, run arbitrary commands or impersonate a reviewer. Its own inference is deterministic and local.
 - The execution gateway separately reserves provider calls before actual reviewed use. It saves receipts and partial failure; there is no automatic provider retry. API keys and private preview configuration live in the server process, never client code.
-- Independent human hearing and judgment remain separate from typed normalizer results, DSP estimates and provider transcripts.
+- Independent human hearing and judgment remain separate from typed normalizer results, DSP estimates and provider transcripts. The speech debugger distinguishes raw recorded outcomes from byte-verified eligible matched outcomes and preserves exact input deltas, settings fingerprints and repeat denominators.
 
 ## What is verified
 
