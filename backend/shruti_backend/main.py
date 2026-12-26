@@ -33,6 +33,7 @@ from .longform import router as longform_router
 from .newsroom.api import router as newsroom_router
 from .projects import router as projects_router
 from .research import router as research_router
+from .studio.api import router as studio_router
 
 LOG = logging.getLogger("shruti.http")
 UPLOAD_SLOTS = threading.BoundedSemaphore(4)
@@ -76,6 +77,8 @@ class RequestBoundary:
                 if scope["path"] in ("/api/v1/anatomy/inspect", "/api/v1/assets")
                 else 65536
             )
+            if scope["path"].startswith("/api/v1/studio/scripts"):
+                cap = 256 * 1024  # bounded UTF-8 scripts, including multilingual JSON
             library_upload = scope["path"] in (
                 "/api/v1/audio/upload",
                 "/api/v1/audio/recordings",
@@ -277,7 +280,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="9",
+        version="10",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -314,6 +317,7 @@ def create_app(settings=None):
     app.include_router(newsroom_router)
     app.include_router(shared_router)
     app.include_router(audio_library_router)
+    app.include_router(studio_router)
 
     @app.get("/api/v1/ready")
     def ready(request: Request):
@@ -333,7 +337,7 @@ def create_app(settings=None):
                 "media_decoder": "ready"
                 if media_available(settings)
                 else "unavailable",
-                "schema_version": 9,
+                "schema_version": 10,
             }
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)

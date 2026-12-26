@@ -4,14 +4,17 @@ import { useEffect,useState } from "react";
 import { type LibraryAsset,useLibrary,duration,audioURL } from "@/lib/audio-library";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/primitives";
-export function LibraryPicker({label="Choose from Audio Library",onSelect,disabled=false}:{label?:string;onSelect:(asset:LibraryAsset)=>void|Promise<void>;disabled?:boolean}){
+export function LibraryPicker({label="Choose from Audio Library",onSelect,disabled=false,queryParam="asset"}:{label?:string;onSelect:(asset:LibraryAsset)=>void|Promise<void>;disabled?:boolean;queryParam?:string}){
   const [query,setQuery]=useState("");
   const {items,error,total,refresh}=useLibrary(query);
   const [id,setId]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+  const [linked,setLinked]=useState<LibraryAsset|null>(null);
+  useEffect(()=>{const candidate=new URLSearchParams(window.location.search).get(queryParam);if(!candidate||! /^[a-f0-9]{32}$/.test(candidate))return;let active=true;api<LibraryAsset>("/audio/"+candidate).then(a=>{if(active){setLinked(a);setId(a.id);}}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[queryParam]);
+  const choices=linked&&!items.some(x=>x.id===linked.id)?[linked,...items]:items;
   return <div className="flex flex-wrap items-center gap-2 text-xs">
     <input aria-label={label+" search"} value={query} onChange={e=>{setQuery(e.target.value);setId("");}} placeholder="Search library" disabled={disabled||busy} className="max-w-32 rounded-lg border border-[#C8BCAB] bg-white px-2 py-2"/>
-    <select aria-label={label} value={id} onChange={e=>setId(e.target.value)} disabled={disabled||busy} className="min-w-0 max-w-full rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-[#292923]"><option value="">{label}</option>{items.map(a=><option key={a.id} value={a.id}>{a.display_name} · {duration(a.duration_ms)} · v{a.version}</option>)}</select>
-    <Button variant="outline" size="sm" disabled={disabled||busy||!id} onClick={async()=>{const a=items.find(x=>x.id===id);if(!a)return;setBusy(true);setNotice("");try{await onSelect(a);}catch(e){setNotice(e instanceof Error?e.message:"Unable to use recording.");}finally{setBusy(false);}}}>Use recording</Button>
+    <select aria-label={label} value={id} onChange={e=>setId(e.target.value)} disabled={disabled||busy} className="min-w-0 max-w-full rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-[#292923]"><option value="">{label}</option>{choices.map(a=><option key={a.id} value={a.id}>{a.display_name} · {duration(a.duration_ms)} · v{a.version}</option>)}</select>
+    <Button variant="outline" size="sm" disabled={disabled||busy||!id} onClick={async()=>{const a=choices.find(x=>x.id===id);if(!a)return;setBusy(true);setNotice("");try{await onSelect(a);}catch(e){setNotice(e instanceof Error?e.message:"Unable to use recording.");}finally{setBusy(false);}}}>Use recording</Button>
     <button type="button" className="underline text-[#75492F]" onClick={refresh} disabled={busy}>Refresh library</button><Link href="/library" className="underline text-[#75492F]">Open library</Link>
     {total>items.length&&<span>Showing {items.length} of {total}; search in Library.</span>}
     {(notice||error)&&<span role="status" className="text-[#986443]">{notice||error}</span>}

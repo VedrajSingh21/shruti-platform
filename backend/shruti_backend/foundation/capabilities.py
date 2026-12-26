@@ -156,17 +156,40 @@ BASE = {
 
 def registry(settings):
     models = deepcopy(BASE)
-    # Only a local server-configured, exact preview pair; public metadata never exposes identifiers.
-    if settings.preview_model and settings.preview_voice:
+    # Verified against the organizer-provided private guide on Dec 26.
+    # Only operator-configured voice/locale pairs, never raw private IDs.
+    if (
+        settings.preview_model
+        and settings.preview_voice
+        and settings.preview_voice_language in LANGUAGES
+    ):
+        voice_languages = {"configured-voice": settings.preview_voice_language}
+        if (
+            settings.preview_voice_two
+            and settings.preview_voice_two != settings.preview_voice
+            and settings.preview_voice_two_language in LANGUAGES
+        ):
+            voice_languages["configured-voice-2"] = settings.preview_voice_two_language
         models["speech_generation"]["models"]["configured-preview"] = {
-            "languages": ["hi-IN"],
-            "voices": ["configured-voice"],
+            "languages": sorted(set(voice_languages.values())),
+            "voices": list(voice_languages),
+            "voice_languages": voice_languages,
             "max_characters": 500,
-            "pace": [1.0, 1.0],
-            "pitch": [0.0, 0.0],
-            "loudness": [1.0, 1.0],
-            "sample_rates": [16000],
+            "pace": [0.5, 2.0],
+            "pitch": [-0.5, 0.5],
+            "loudness": [0.1, 2.5],
+            "sample_rates": [16000, 22050, 24000],
             "codec": "wav",
+            "text_emotion_tags": [
+                "happy",
+                "sad",
+                "angry",
+                "fear",
+                "confused",
+                "whisper",
+                "shout",
+            ],
+            "text_sound_tags": ["LAUGH", "CRY", "SIGH", "COUGH"],
             "private_configuration": True,
         }
     return models

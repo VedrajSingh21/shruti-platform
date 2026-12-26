@@ -45,6 +45,9 @@ class Settings:
     audio_storage_mib: int = 1024
     ffmpeg: str = "ffmpeg"
     ffprobe: str = "ffprobe"
+    preview_voice_two: str = field(default="", repr=False)
+    preview_voice_language: str = "hi-IN"
+    preview_voice_two_language: str = "hi-IN"
 
     @classmethod
     def load(cls):
@@ -94,6 +97,9 @@ class Settings:
             integer_env("SHRUTI_AUDIO_STORAGE_MIB", 1024, 16, 4096),
             os.getenv("SHRUTI_FFMPEG", "ffmpeg"),
             os.getenv("SHRUTI_FFPROBE", "ffprobe"),
+            os.getenv("SARVAM_TTS_VOICE_TWO", "").strip(),
+            os.getenv("SARVAM_TTS_VOICE_LANGUAGE", "hi-IN").strip(),
+            os.getenv("SARVAM_TTS_VOICE_TWO_LANGUAGE", "hi-IN").strip(),
         )
 
     @property

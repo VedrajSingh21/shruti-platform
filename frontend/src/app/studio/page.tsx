@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AudioWaveform, Play, Sparkles } from "lucide-react";
 import { api,useCatalog } from "@/lib/api";
-import { LibraryGeneration } from "@/components/library-provider-tools";
+import { VoiceStudio } from "@/components/voice-studio";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -57,8 +57,8 @@ export default function VoiceStudioPage() {
       <div className="space-y-6">
         <SectionHeader
           eyebrow="Voice Studio"
-          title="Controlled Speech Generation & Experiment Setup"
-          description="Configure baseline and variant inputs for Sarvam’s latest TTS model, then send outputs directly to Voice Anatomy or Comparison Lab."
+          title="Voice Studio · Speech Production"
+          description="Write and preserve narration scripts, generate real speech, and reuse recordings across Shruti. Controlled speech research remains available below."
           actions={
             <Link
               href="/labs/anatomy"
@@ -70,9 +70,9 @@ export default function VoiceStudioPage() {
           }
         />
 
-        <LibraryGeneration/>
+        <VoiceStudio/>
         <StatusNotice title="API Key Safety">
-          Drafts are saved privately. Live synthesis is disabled until separately reviewed and explicitly enabled on the server.
+          Production synthesis requires authorized server configuration and verified free credits. The controlled research drafts below remain separate and do not generate audio.
           Credentials are never stored or called from the browser.
         </StatusNotice>
 

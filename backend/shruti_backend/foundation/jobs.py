@@ -123,6 +123,8 @@ def private_values(settings):
         # names remain legitimate content rather than credentials.
         if len(settings.preview_voice) >= 8:
             values.append(settings.preview_voice)
+        if len(settings.preview_voice_two) >= 8:
+            values.append(settings.preview_voice_two)
     return [v for v in values if v]
 
 
@@ -150,12 +152,23 @@ def configuration_digest(settings, alias):
                 alias,
                 settings.preview_model if alias == "configured-preview" else "",
                 settings.preview_voice if alias == "configured-preview" else "",
+                *(
+                    [settings.preview_voice_two, settings.preview_voice_two_language]
+                    if alias == "configured-preview" and settings.preview_voice_two
+                    else []
+                ),
+                *(
+                    [settings.preview_voice_language]
+                    if alias == "configured-preview"
+                    and settings.preview_voice_language != "hi-IN"
+                    else []
+                ),
             ]
         )
     )
 
 
-def enqueue(c, settings, user, body):
+def enqueue(c, settings, user, body, *, active_limit=5):
     uid, wid = user["id"], body.workspace_id
     workspace(c, uid, wid)
     op = body.input
@@ -235,7 +248,7 @@ def enqueue(c, settings, user, body):
             "SELECT count(*) FROM shared_jobs WHERE owner=? AND status IN ('queued','running','cancellation_requested')",
             (uid,),
         ).fetchone()[0]
-        >= 5
+        >= active_limit
     ):
         raise HTTPException(429, "Too many active provider jobs.")
     # Conservative lifetime reservation gate, including historical provider reservations.
@@ -404,7 +417,7 @@ def mark_remote(db, job, remote):
 
 
 def receipt_meta(receipt):
-    # No arbitrary provider strings, error bodies, warnings or content in job/usage metadata.
+    # No arbitrary provider strings, error bodies, warning text or content in job/usage metadata.
     usage = {
         k: v
         for k, v in (receipt.usage or {}).items()
@@ -428,6 +441,7 @@ def receipt_meta(receipt):
         if isinstance(receipt.request_id, str) and receipt.request_id
         else None,
         "latency_ms": max(0, receipt.latency_ms),
+        "warning_count": min(len(receipt.warnings or []), 1000),
         "provider_usage": usage or None,
     }
 
@@ -638,8 +652,12 @@ class Worker:
         )
 
     def run(self):
+        from ..studio.materialize import reconcile_one
+
         while not self.stop.is_set():
             try:
+                if reconcile_one(self.db, self.settings):
+                    continue
                 if process_one(self.db, self.settings, self.provider_factory):
                     continue
             except Exception:  # noqa: BLE001 - do not leak private input or replay a provider call

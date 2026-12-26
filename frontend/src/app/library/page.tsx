@@ -40,6 +40,8 @@ export default function AudioLibraryPage(){
   const [workspace,setWorkspace]=useState(""),[workspaces,setWorkspaces]=useState<SharedWorkspace[]>([]),[collections,setCollections]=useState<Collection[]>([]),[collectionName,setCollectionName]=useState(""),[query,setQuery]=useState(""),[sourceFilter,setSourceFilter]=useState(""),[collectionFilter,setCollectionFilter]=useState(""),[tagFilter,setTagFilter]=useState(""),[rights,setRights]=useState(false),[source,setSource]=useState<LibraryAsset["declared_source"]>("uploaded"),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[selected,setSelected]=useState<LibraryAsset|null>(null),[caps,setCaps]=useState({decoder_ready:null as boolean|null,max_upload_bytes:64*1024*1024,max_duration_seconds:1200});
   const [page,setPage]=useState(0);
   const list=useLibrary(query,workspace,sourceFilter,collectionFilter,tagFilter,page);
+  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("asset");if(!id||! /^[a-f0-9]{32}$/.test(id))return;let active=true;api<LibraryAsset>("/audio/"+id).then(a=>{if(active)setSelected(a);}).catch(()=>{});return()=>{active=false;};},[]);
+
   const {data:legacy}=useWorkspace();
   const [legacyId,setLegacyId]=useState("");
   const [generated,setGenerated]=useState<{id:string;workspace:string;kind:string;origin:string}[]>([]),[generatedId,setGeneratedId]=useState("");

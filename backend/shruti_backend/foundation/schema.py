@@ -1,6 +1,6 @@
 """Additive schema v7; existing local research and newsroom data is untouched."""
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 FOUNDATION_SCHEMA = """
 CREATE TABLE IF NOT EXISTS shared_workspaces(
  id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),

@@ -44,7 +44,7 @@ def capabilities(request: Request, user=User):
         for model, cap in entry["models"].items():
             cap["validated_successes"] = observed.get((operation, model), 0)
     return {
-        "schema_version": 9,
+        "schema_version": 10,
         "provider": "sarvam",
         "operations": operations,
         "live_enabled_for_account": foundation_ready(settings, user),
