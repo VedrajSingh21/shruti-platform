@@ -4,6 +4,8 @@ import json
 import statistics
 import threading
 
+from fastapi import HTTPException
+
 from .acoustic_model import inspect_signal
 from .acoustics import _decode_pcm, _pcm_chunks, analyze_wav
 from .db import digest, dumps, ident, now
@@ -109,21 +111,31 @@ def measure(
         SLOT.release()
 
 
+def verified_recording(row):
+    """Validate the retained PCM and report digest before serving or using it."""
+    report = json.loads(row["report"])
+    raw = bytes(row["wav"])
+    if (
+        not report.get("rightsAttested")
+        or digest(raw) != row["digest"]
+        or report.get("checksumSha256") != row["digest"]
+    ):
+        raise HTTPException(
+            409, "Recording bytes or rights no longer match the stored evidence."
+        )
+    return report, raw
+
+
 def get_audio(db, owner, sid, raw=False):
     with db.connect() as c:
         row = c.execute(
-            "SELECT "
-            + ("wav" if raw else "report,measurement")
-            + " FROM audio WHERE id=? AND owner=?",
+            "SELECT wav,digest,report,measurement FROM audio WHERE id=? AND owner=?",
             (sid, owner),
         ).fetchone()
     if not row:
         raise LookupError("Recording not found.")
-    return (
-        bytes(row["wav"])
-        if raw
-        else (json.loads(row["report"]), json.loads(row["measurement"]))
-    )
+    report, pcm = verified_recording(row)
+    return pcm if raw else (report, json.loads(row["measurement"]))
 
 
 def store_audio(

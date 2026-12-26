@@ -12,7 +12,7 @@ from ..db import digest, dumps, now
 from ..foundation.assets import put as put_shared
 from ..foundation.assets import read as read_shared
 from ..newsroom.service import access
-from .store import ingest, owned, verify_blob, view
+from .store import ingest, owned, verify_version, view
 
 
 def analysis_copy(c, row, max_seconds):
@@ -20,13 +20,42 @@ def analysis_copy(c, row, max_seconds):
         raise HTTPException(
             422, f"Select or trim a recording to {max_seconds} seconds for this tool."
         )
-    meta = verify_blob(c, row["analysis"])
-    if meta["checksum"] != row["analysis_checksum"] or meta["size"] > 16 * 1024 * 1024:
-        raise HTTPException(
-            409, "Analysis bytes are unavailable or exceed tool limits."
-        )
+    verify_version(c, row)
+    if row["analysis_size"] > 16 * 1024 * 1024:
+        raise HTTPException(409, "Analysis bytes exceed tool limits.")
     with c.blobopen("library_media", "bytes", row["analysis"], readonly=True) as blob:
         return blob.read()
+
+
+def cached_sample(c, uid, row, dataset_id=None):
+    """Validate the exact mapped legacy sample before any reuse."""
+    existing = c.execute(
+        """SELECT a.report,a.dataset,a.digest,a.wav,b.copied
+        FROM library_legacy_bridge b JOIN audio a ON a.id=b.sample AND a.owner=b.owner
+        WHERE b.asset=? AND b.owner=?""",
+        (row["id"], uid),
+    ).fetchone()
+    if not existing:
+        return None
+    verify_version(c, row)
+    expected = row["analysis_checksum"] if existing["copied"] else row["checksum"]
+    report = json.loads(existing["report"])
+    if (
+        digest(bytes(existing["wav"])) != expected
+        or existing["digest"] != expected
+        or report.get("checksumSha256") != expected
+        or not report.get("rightsAttested")
+        or report.get("sourceType") != row["declared_source"]
+    ):
+        raise HTTPException(
+            409, "Mapped research recording no longer matches its library version."
+        )
+    if dataset_id and existing["dataset"] != dataset_id:
+        raise HTTPException(
+            409,
+            "Recording already analyzed; assign the existing sample to the dataset separately.",
+        )
+    return report
 
 
 def inspect(db, uid, aid, language, transcript, dataset_id=None):
@@ -39,17 +68,9 @@ def inspect(db, uid, aid, language, transcript, dataset_id=None):
             ).fetchone()
         ):
             raise HTTPException(404, "Dataset not found.")
-        existing = c.execute(
-            "SELECT a.report,a.dataset FROM library_legacy_bridge b JOIN audio a ON a.id=b.sample WHERE b.asset=? AND b.owner=?",
-            (aid, uid),
-        ).fetchone()
+        existing = cached_sample(c, uid, row, dataset_id)
         if existing:
-            if dataset_id and existing["dataset"] != dataset_id:
-                raise HTTPException(
-                    409,
-                    "Recording already analyzed; assign the existing sample to the dataset separately.",
-                )
-            return json.loads(existing["report"])
+            return existing
         raw = analysis_copy(c, row, 60)
     try:
         report, measurement = measure(
@@ -66,13 +87,18 @@ def inspect(db, uid, aid, language, transcript, dataset_id=None):
             "Recording cannot be inspected; check the analysis duration and PCM format.",
         ) from None
     with db.connect(write=True) as c:
-        owned(c, uid, aid)
-        existing = c.execute(
-            "SELECT a.report FROM library_legacy_bridge b JOIN audio a ON a.id=b.sample WHERE b.asset=? AND b.owner=?",
-            (aid, uid),
-        ).fetchone()
+        current = owned(c, uid, aid)
+        # Re-read after asynchronous measurement; do not create a bridge for
+        # a removed or altered version, or return an unverified concurrent bridge.
+        verify_version(c, current)
+        if (
+            current["analysis_checksum"] != row["analysis_checksum"]
+            or digest(raw) != current["analysis_checksum"]
+        ):
+            raise HTTPException(409, "Audio version changed during inspection.")
+        existing = cached_sample(c, uid, current, dataset_id)
         if existing:
-            return json.loads(existing[0])
+            return existing
         count, total = c.execute(
             "SELECT count(*),coalesce(sum(length(wav)),0) FROM audio WHERE owner=?",
             (uid,),
@@ -118,6 +144,7 @@ def inspect(db, uid, aid, language, transcript, dataset_id=None):
 
 def attach(c, uid, aid, kind, target, confirm_share=False):
     row = owned(c, uid, aid)
+    verify_version(c, row)
     if kind == "story":
         # Metadata reference only; no narration approval or automatic sharing.
         access(c, uid, target, {"owner", "editor"})
@@ -147,6 +174,7 @@ def shared_copy(db, uid, aid):
             (aid, uid),
         ).fetchone()
         if existing:
+            verify_version(c, row)
             saved, raw = read_shared(c, uid, existing[0], row["workspace"])
             if saved["checksum"] != row["analysis_checksum"]:
                 raise HTTPException(409, "Shared audio copy checksum mismatch.")

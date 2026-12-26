@@ -6,7 +6,7 @@ The library is initially empty. There are no generated example recordings, sampl
 
 Install FFmpeg and FFprobe from the [official FFmpeg download page](https://ffmpeg.org/download.html) and make both executables available on the backend computer's PATH. On Windows use a compatible Windows build, add its bin directory to PATH, then check `ffmpeg -version` and `ffprobe -version` from a new PowerShell window. The backend returns a truthful unavailable status when either executable is missing. No paid service is required to upload, record, review, trim, compare or download audio.
 
-The existing private SQLite database migrates additively to **schema v8**. Stop the application and make a fresh backup with `backend/backup.py` before first startup. The database contains original and analysis media bytes; protect it and backups with operating-system access controls. Shruti does not encrypt the SQLite database at rest.
+The existing private SQLite database migrates additively to **schema v9**. Stop the application and make a fresh backup with `backend/backup.py` before first startup. The database contains original and analysis media bytes; protect it and backups with operating-system access controls. Shruti does not encrypt the SQLite database at rest.
 
 | Environment setting | Default and bounds |
 | --- | --- |
@@ -36,8 +36,8 @@ Studio submits real speech generation through Task 01 only when server configura
 - [FFprobe](https://www.ffmpeg.org/ffprobe.html) identifies container, codec, duration hints, audio stream channels, rate and bitrate; file extension and browser MIME are not trusted.
 - [FFmpeg](https://ffmpeg.org/ffmpeg.html) decodes the selected stream only, strips metadata from the analysis derivative and writes 16 kHz mono PCM WAV. Video audio is extracted from compatible MP4/MOV/WebM containers; the original video file is preserved. Actual decoded frame counts determine duration; real minimum/maximum sample values form waveform bins.
 - Input is spooled to generated temporary files, with strict per-file/request size caps. FFmpeg uses a fixed command array, local-only protocols, allowlisted media containers, bounded probing/streams, decoder concurrency, output duration and timeout. No playlist/URL fetching or user-controlled command options. Treat FFmpeg like any media decoder: keep it updated; file validation is not a comprehensive malware scanner.
-- Incremental SQLite BLOB writes and reads in 256 KiB chunks preserve SHA-256 and original bytes, avoiding whole-file in-memory buffering for uploads, streamed playback and download. Original and analysis storage references are opaque SQLite IDs, not filesystem paths. Range requests support single, suffix and open-ended ranges with 206/416 and exact Content-Range; authorized HEAD and normal GET are supported. Integrity is checked before serving bytes.
-- Existing research/audio and shared provider asset tables remain intact. The library explicitly imports owned legacy data and validated shared provider output. Its bridge stores only one immutable sample copy per library asset; the legacy review and release constraints still apply.
+- Incremental SQLite BLOB writes and reads in 256 KiB chunks preserve SHA-256 and original bytes, avoiding whole-file in-memory buffering for uploads, streamed playback and download. Original and analysis storage references are opaque SQLite IDs, not filesystem paths. Range requests support single, suffix and open-ended ranges with 206/416, correct If-Range validation and exact Content-Range; authorized HEAD and normal GET are supported. Integrity is checked before serving bytes.
+- Existing research/audio and shared provider asset tables remain intact. The library explicitly imports owned legacy data and validated shared provider output. Its bridge stores only one immutable sample copy per library asset; cached research and provider reuse now verifies both original and analysis version metadata against their bytes, and the exact legacy sample/report digest before reuse. Corrupted inputs fail rather than producing a new narration, profile or comparison. Existing legacy review and release constraints still apply.
 
 ## Authenticated API
 
@@ -64,3 +64,7 @@ All paths are relative to `/api/v1/audio`. Existing signed-in session and same-o
 | POST | /import | workspace_id, source: legacy/provider, reference, rights_confirmed:true |
 
 Validation: FFmpeg/FFprobe integration tests encode and decode all nine specified audio/container formats, check exact original bytes, measured waveform, MIME detection independent of filenames, upload limits, private isolation, ranges, versions, restart, microphone-shaped WebM input, shared/legacy bridge and editorial retention. Browser smoke covers actual MediaRecorder with a disposable test device, preview/cancel/save, real stored files, reload, range download and cross-tool selection; test devices and test PCM are never inserted into a user's library.
+
+## Reliability hardening
+
+Task 01 and 02 share the automatically migrated v9 ledger. The library exposes a paginated provider job/usage history, including unknown-outcome warnings and import of actual completed outputs after reload. All-failure batch uploads retain per-file failure information; a browser never substitutes a fake audio result. Version integrity is checked on bridge reuse and new attachments.

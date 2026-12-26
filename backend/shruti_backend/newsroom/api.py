@@ -44,7 +44,7 @@ def db(request):
 @router.get("/capabilities")
 def capabilities():
     return {
-        "schema_version": 8,
+        "schema_version": 9,
         "mode": "private_editorial_workspace",
         "provider_calls": 0,
         "source_intelligence": "manual claims and limited numeric candidates; provider model not integrated yet",

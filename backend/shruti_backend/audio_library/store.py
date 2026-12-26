@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 from fastapi.responses import Response, StreamingResponse
+from starlette.background import BackgroundTask
 
 from ..db import dumps, ident, now
 from ..foundation.assets import workspace
@@ -144,6 +145,20 @@ def verify_blob(c, ident):
     return dict(row)
 
 
+def verify_version(c, row, *, original=True, analysis=True):
+    """Check immutable version metadata against the actual retained blobs."""
+    for enabled, ref, checksum, size in (
+        (original, "original", "checksum", "size"),
+        (analysis, "analysis", "analysis_checksum", "analysis_size"),
+    ):
+        if enabled:
+            meta = verify_blob(c, row[ref])
+            if meta["checksum"] != row[checksum] or meta["size"] != row[size]:
+                raise HTTPException(
+                    409, "Audio version metadata does not match stored bytes."
+                )
+
+
 def materialize(c, blob_id, path):
     verify_blob(c, blob_id)
     with (
@@ -190,8 +205,7 @@ def ingest(
                     (wid, uid, checksum, source_type, declared_source, source_ref),
                 ).fetchone()
                 if prior:
-                    verify_blob(c, prior["original"])
-                    verify_blob(c, prior["analysis"])
+                    verify_version(c, prior)
                     return view(c, dict(prior), True)
         info = decode(settings, original, analysis)
         analysis_size, analysis_sha = file_hash(analysis)
@@ -205,6 +219,7 @@ def ingest(
                     (wid, uid, checksum, source_type, declared_source, source_ref),
                 ).fetchone()
                 if prior:
+                    verify_version(c, prior)
                     return view(c, dict(prior), True)
             aid = ident()
             lineage, version = aid, 1
@@ -359,7 +374,15 @@ def parse_range(value, size):
 
 
 def streaming(
-    db, uid, aid, range_value, *, original=False, head=False, attachment=False
+    db,
+    uid,
+    aid,
+    range_value,
+    *,
+    original=False,
+    head=False,
+    attachment=False,
+    if_range=None,
 ):
     # A read transaction pins the bytes and metadata for this response; do not read a whole file into RAM.
     c = sqlite3.connect(db.path, timeout=10, check_same_thread=False)
@@ -371,8 +394,12 @@ def streaming(
         bid = row["original"] if original else row["analysis"]
         meta = verify_blob(c, bid)
         expected = row["checksum"] if original else row["analysis_checksum"]
-        if meta["checksum"] != expected:
-            raise HTTPException(409, "Audio metadata checksum mismatch.")
+        expected_size = row["size"] if original else row["analysis_size"]
+        if meta["checksum"] != expected or meta["size"] != expected_size:
+            raise HTTPException(409, "Audio metadata checksum or size mismatch.")
+        # Respect a strong If-Range validator, otherwise return the full file.
+        if if_range and if_range != '"' + expected + '"':
+            range_value = None
         start, end, status = parse_range(range_value, meta["size"])
         mime = row["mime"] if original else "audio/wav"
         ext = {
@@ -404,6 +431,15 @@ def streaming(
         blob = c.blobopen("library_media", "bytes", bid, readonly=True)
         blob.seek(start)
 
+        closed = False
+
+        def close_stream():
+            nonlocal closed
+            if not closed:
+                closed = True
+                blob.close()
+                c.close()
+
         def chunks():
             try:
                 remaining = end - start + 1
@@ -414,11 +450,14 @@ def streaming(
                     remaining -= len(data)
                     yield data
             finally:
-                blob.close()
-                c.close()
+                close_stream()
 
         return StreamingResponse(
-            chunks(), media_type=mime, status_code=status, headers=headers
+            chunks(),
+            media_type=mime,
+            status_code=status,
+            headers=headers,
+            background=BackgroundTask(close_stream),
         )
     except BaseException:
         if blob:
@@ -438,6 +477,7 @@ def create_trim(db, settings, uid, aid, start_ms, end_ms):
                 or end_ms - start_ms < 100
             ):
                 raise HTTPException(422, "Select a valid interval of at least 100 ms.")
+            verify_version(c, row)
             materialize(c, row["original"], src)
         trim(settings, src, dest, start_ms, end_ms)
         with open(dest, "rb") as f:

@@ -6,6 +6,7 @@ import { Badge,Button,Card,SectionHeader,StatusNotice } from "@/components/ui/pr
 import { LibraryMicrophone } from "@/components/library-microphone";
 import { api,useWorkspace } from "@/lib/api";
 import { audioURL,defaultAudioWorkspace,deleteLibrary,duration,readableSize,uploadAudio,useLibrary,type LibraryAsset,type SharedWorkspace,type Collection } from "@/lib/audio-library";
+import { ProviderJobHistory } from "@/components/provider-job-history";
 import { LibraryTranscription } from "@/components/library-provider-tools";
 const field="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2 text-sm text-[#292923]";
 
@@ -68,6 +69,7 @@ export default function AudioLibraryPage(){
       <div className="flex flex-wrap gap-2"><input aria-label="New collection name" className={field} value={collectionName} onChange={e=>setCollectionName(e.target.value)} placeholder="New collection"/><Button variant="outline" disabled={busy||!collectionName.trim()} onClick={()=>void run(async()=>{await api("/audio/collections",{workspace_id:workspace||await defaultAudioWorkspace(),name:collectionName});setCollectionName("");await refreshMeta();})}>Create collection</Button></div>
       {(notice||list.error||busy)&&<p role="status" className="text-sm text-[#986443]">{notice||list.error||(busy?"Processing actual recording…":"")}</p>}
     </Card>
+    <ProviderJobHistory onImported={a=>{setSelected(a);list.refresh();}}/>
     <div className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,2fr)]"><Card className="p-4 space-y-2"><p className="text-xs text-[#625A50]">{filtered.length} displayed · {list.total} matching saved assets</p>{filtered.length===0&&<p className="text-sm text-[#625A50]">No recordings saved for this view. Upload, record or import your own audio.</p>}{filtered.map(a=><button key={a.id} className={"w-full text-left rounded-lg p-3 border "+(selected?.id===a.id?"border-[#986443] bg-[#EFE8DC]":"border-[#D8CEC0] bg-[#FFFDFA]")} onClick={()=>setSelected(a)}><strong className="block break-words text-sm">{a.display_name}</strong><span className="text-xs text-[#625A50]">{duration(a.duration_ms)} · v{a.version} · {a.source_type.replaceAll("_"," ")}</span></button>)}<div className="flex gap-2"><Button variant="outline" size="sm" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><Button variant="outline" size="sm" disabled={(page+1)*100>=list.total} onClick={()=>setPage(p=>p+1)}>Next</Button></div></Card>{selected?<Detail key={selected.id+":"+selected.updated} asset={selected} collections={collections} onChanged={a=>{setSelected(a||null);list.refresh();}}/>:<Card className="p-5"><p className="text-sm text-[#625A50]">Select an actual stored recording to inspect, edit and reuse it.</p></Card>}</div>
   </div></AppShell>;
 }
