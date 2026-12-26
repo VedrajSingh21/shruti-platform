@@ -20,11 +20,19 @@ BASE = "https://api.sarvam.ai"
 
 class ProviderError(RuntimeError):
     def __init__(
-        self, stage: str, status: int | None = None, kind: str = "request_failed"
+        self,
+        stage: str,
+        status: int | None = None,
+        kind: str = "request_failed",
+        *,
+        retry_after: int | None = None,
+        outcome_unknown: bool = False,
     ):
         self.stage = stage
         self.status = status
         self.kind = kind
+        self.retry_after = retry_after
+        self.outcome_unknown = outcome_unknown
         super().__init__(
             f"{stage}: {kind} (HTTP {status})"
             if status is not None
@@ -38,6 +46,7 @@ class ProviderResult:
     latency_ms: int
     warnings: list[str]
     usage: dict[str, Any] | None
+    retry_after: int | None = None
 
 
 class Sarvam:
@@ -56,38 +65,82 @@ class Sarvam:
     def close(self):
         self.client.close()
 
-    def _call(self, stage: str, path: str, **kwargs):
+    def _call(
+        self,
+        stage: str,
+        path: str,
+        *,
+        method="POST",
+        expected=(200,),
+        response_limit=None,
+        **kwargs,
+    ):
         start = time.monotonic()
-        cap = 46 * 1024 * 1024 if stage == "tts" else 1024 * 1024
+        cap = response_limit or (46 * 1024 * 1024 if stage == "tts" else 1024 * 1024)
         try:
-            with self.client.stream("POST", path, **kwargs) as r:
-                if r.status_code != 200:
+            with self.client.stream(method, path, **kwargs) as r:
+                header = r.headers.get("Retry-After", "")
+                retry_after = (
+                    min(int(header), 3600)
+                    if header.isascii() and header.isdigit() and len(header) <= 8
+                    else None
+                )
+                if r.status_code not in expected:
                     kind = {
-                        400: "invalid_request", 402: "quota_exhausted",
-                        403: "access_denied", 422: "model_access_or_validation",
-                        429: "rate_limited", 503: "service_busy", 504: "timeout",
+                        400: "invalid_request",
+                        401: "authentication_failed",
+                        402: "quota_exhausted",
+                        403: "access_denied",
+                        404: "provider_resource_not_found",
+                        409: "provider_conflict",
+                        413: "provider_input_too_large",
+                        422: "model_access_or_validation",
+                        429: "rate_limited",
+                        503: "service_busy",
+                        504: "timeout",
                     }.get(r.status_code, "request_failed")
-                    raise ProviderError(stage, r.status_code, kind)
+                    raise ProviderError(
+                        stage,
+                        r.status_code,
+                        kind,
+                        retry_after=retry_after,
+                        outcome_unknown=r.status_code >= 500 or r.status_code in (408,),
+                    )
                 chunks = bytearray()
                 for chunk in r.iter_bytes(chunk_size=65536):
                     if len(chunks) + len(chunk) > cap:
-                        raise ProviderError(stage, kind="response_too_large")
+                        raise ProviderError(
+                            stage, kind="response_too_large", outcome_unknown=True
+                        )
+                    if time.monotonic() - start > 120:
+                        raise ProviderError(stage, kind="timeout", outcome_unknown=True)
                     chunks.extend(chunk)
+        except httpx.TimeoutException:
+            raise ProviderError(stage, kind="timeout", outcome_unknown=True) from None
         except httpx.HTTPError:
-            raise ProviderError(stage, kind="transport_error") from None
+            raise ProviderError(
+                stage, kind="transport_error", outcome_unknown=True
+            ) from None
         ms = int((time.monotonic() - start) * 1000)
         try:
             payload = json.loads(chunks)
         except (ValueError, UnicodeError):
-            raise ProviderError(stage, kind="invalid_json") from None
+            raise ProviderError(
+                stage, kind="invalid_json", outcome_unknown=True
+            ) from None
         if not isinstance(payload, dict):
-            raise ProviderError(stage, kind="invalid_response")
+            raise ProviderError(stage, kind="invalid_response", outcome_unknown=True)
+        if payload.get("error") and method == "POST":
+            raise ProviderError(
+                stage, kind="provider_response_error", outcome_unknown=True
+            )
         warnings = payload.get("warnings", [])
         return payload, ProviderResult(
             str(payload["request_id"]) if payload.get("request_id") else None,
             ms,
             [str(w)[:500] for w in warnings] if isinstance(warnings, list) else [],
             payload.get("usage") if isinstance(payload.get("usage"), dict) else None,
+            retry_after,
         )
 
     def synthesize(

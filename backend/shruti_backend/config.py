@@ -1,9 +1,16 @@
 """Runtime settings; credentials never leave the server."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
+
+
+def integer_env(name, default, low, high):
+    try:
+        return max(low, min(high, int(os.getenv(name, str(default)))))
+    except ValueError:
+        raise ValueError(f"{name} must be an integer") from None
 
 
 @dataclass(frozen=True)
@@ -11,21 +18,28 @@ class Settings:
     database: Path
     origin: str
     github_id: str
-    github_secret: str
+    github_secret: str = field(repr=False)
     local_auth: bool
     live_owner: str
     live_enabled: bool
     tts_cap: int
     asr_cap: int
     google_id: str = ""
-    google_secret: str = ""
+    google_secret: str = field(default="", repr=False)
     email_auth: bool = False
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
-    smtp_password: str = ""
+    smtp_password: str = field(default="", repr=False)
     smtp_from: str = ""
     smtp_ssl: bool = False
+
+    foundation_enabled: bool = False
+    foundation_free_credits: bool = False
+    foundation_call_cap: int = 0
+    provider_key: str = field(default="", repr=False)
+    preview_model: str = field(default="", repr=False)
+    preview_voice: str = field(default="", repr=False)
 
     @classmethod
     def load(cls):
@@ -53,17 +67,23 @@ class Settings:
             local and os.getenv("SHRUTI_LOCAL_AUTH", "0") == "1",
             os.getenv("SHRUTI_LIVE_OWNER", ""),
             local and os.getenv("SHRUTI_ENABLE_LIVE", "0") == "1",
-            max(0, min(20, int(os.getenv("SHRUTI_MAX_TTS_CALLS", "2")))),
-            max(0, min(20, int(os.getenv("SHRUTI_MAX_ASR_CALLS", "2")))),
+            integer_env("SHRUTI_MAX_TTS_CALLS", 2, 0, 20),
+            integer_env("SHRUTI_MAX_ASR_CALLS", 2, 0, 20),
             os.getenv("GOOGLE_CLIENT_ID", ""),
             os.getenv("GOOGLE_CLIENT_SECRET", ""),
             os.getenv("SHRUTI_EMAIL_AUTH", "0") == "1",
             os.getenv("SHRUTI_SMTP_HOST", ""),
-            int(os.getenv("SHRUTI_SMTP_PORT", "587")),
+            integer_env("SHRUTI_SMTP_PORT", 587, 1, 65535),
             os.getenv("SHRUTI_SMTP_USER", ""),
             os.getenv("SHRUTI_SMTP_PASSWORD", ""),
             os.getenv("SHRUTI_SMTP_FROM", ""),
             os.getenv("SHRUTI_SMTP_SSL", "0") == "1",
+            local and os.getenv("SHRUTI_FOUNDATION_ENABLE", "0") == "1",
+            os.getenv("SHRUTI_FOUNDATION_FREE_CREDITS_CONFIRMED", "0") == "1",
+            integer_env("SHRUTI_FOUNDATION_MAX_REQUESTS", 0, 0, 100),
+            os.getenv("SARVAM_API_KEY", "").strip(),
+            os.getenv("SARVAM_TTS_MODEL", "").strip(),
+            os.getenv("SARVAM_TTS_VOICE", "").strip(),
         )
 
     @property
@@ -76,11 +96,18 @@ class Settings:
 
     @property
     def smtp_configured(self):
-        return bool(self.smtp_host and self.smtp_from and self.smtp_user and self.smtp_password)
+        return bool(
+            self.smtp_host and self.smtp_from and self.smtp_user and self.smtp_password
+        )
 
     @property
     def development_auth(self):
-        return self.local_auth and not self.email_auth and not self.smtp_configured and urlsplit(self.origin).hostname in ("localhost", "127.0.0.1", "::1")
+        return (
+            self.local_auth
+            and not self.email_auth
+            and not self.smtp_configured
+            and urlsplit(self.origin).hostname in ("localhost", "127.0.0.1", "::1")
+        )
 
     @property
     def google_configured(self):
@@ -99,3 +126,24 @@ def live_owner_matches(settings: Settings, user: dict) -> bool:
     if user.get("email"):
         identities.add("local:" + str(user["email"]))
     return settings.live_owner in identities
+
+
+def foundation_ready(settings: Settings, user: dict) -> bool:
+    return bool(
+        settings.foundation_enabled
+        and settings.foundation_free_credits
+        and settings.foundation_call_cap > 0
+        and settings.provider_key
+        and live_owner_matches(settings, user)
+    )
+
+
+def legacy_credentials(settings: Settings):
+    # Existing reviewed research flows allow process-environment overrides at
+    # request time; all credentials are still server-side. Shared jobs use the
+    # immutable startup snapshot and pin the private configuration digest.
+    return (
+        os.getenv("SARVAM_API_KEY", settings.provider_key).strip(),
+        os.getenv("SARVAM_TTS_MODEL", settings.preview_model).strip(),
+        os.getenv("SARVAM_TTS_VOICE", settings.preview_voice).strip(),
+    )

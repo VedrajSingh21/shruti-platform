@@ -35,3 +35,7 @@ The automated suite covers local accounts, owner isolation, mocked OAuth/SMTP, r
 Schema v6 adds an isolated private newsroom ledger with immutable source, multilingual script and audio versions, exact reviews, correction impact and private releases. See [newsroom API](NEWSROOM_API.md). Schema v5 adds hosted authentication with email OTP. Schema v4 extends the existing agent audit with owner-only projects and explicit resource links, durable read-only validation jobs, private profile/experiment detail and evidence export. The local worker uses transactional claims, version-pinned input, bounded attempts and lease fencing; live calls do not enter this retry queue. The Projects & validation screen exposes linked resources and durable jobs; Research Agent and experiment evidence panels use account-scoped APIs.
 
 For precise request contracts and limits see [backend README](../backend/README.md); for model details see [Signal model card](../backend/SIGNAL_MODEL.md).
+
+## Shared infrastructure (schema v7)
+
+The separate shared workspace and asset ledger adds immutable BLOB storage, provider input/output references, a one-dispatch background worker and conservative usage reservations. It reuses authentication, SQLite transactions, the bounded Sarvam HTTP transport and existing readiness checks, and preserves the legacy API contracts. See [Task 01](SHARED_BACKEND.md).
