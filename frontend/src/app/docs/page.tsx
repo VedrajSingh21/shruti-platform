@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Card, SectionHeader } from "@/components/ui/primitives";
 
@@ -17,9 +18,21 @@ export default function DocsPage() {
       <div className="space-y-6">
         <SectionHeader
           eyebrow="Documentation & Methodology"
-          title="Architecture, Metrics & Research Protocol"
-          description="How Shruti structures acoustic measurements, reproducible experiments, and Sarvam AI integrations."
+          title="Newsroom workflow & research methodology"
+          description="Prepare source-linked voice editions, review recordings, track corrections, and run reproducible speech experiments."
         />
+
+        <Card className="p-5 space-y-3">
+          <h2 className="font-serif-editorial text-2xl font-semibold">Editorial quickstart</h2>
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-[#625A50]">
+            <li>Open the <Link className="underline text-[#75492F]" href="/dashboard">newsroom</Link> and load the fictional example or import an authorized story, one segment per line.</li>
+            <li>Confirm critical source information manually. Prepare each language script and save it against its source revision.</li>
+            <li>Attach an actual recording, optionally add a transcript, listen and record a human verdict. An ASR mismatch is not a confirmed failure.</li>
+            <li>Revise a source segment to mark all linked editions stale. Update each script and recording before reapproval.</li>
+            <li>Export the evidence JSON. Session drafts and audio are not persisted or published by this frontend prototype.</li>
+          </ol>
+          <p className="text-xs text-[#625A50]">Automatic translation, single-segment synthesis, and durable newsroom storage await backend integration. The existing controlled synthesis and research tools remain available separately.</p>
+        </Card>
 
         <div className="grid gap-5 lg:grid-cols-2">
           <Card className="p-5 space-y-3">
