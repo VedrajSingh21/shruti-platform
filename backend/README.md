@@ -159,7 +159,7 @@ private audio and metadata and is not encrypted by the application. Do not expos
 as a public multi-tenant SaaS deployment without implementing and verifying the
 production controls described below.
 
-1. Before installing an updated schema (currently v10), create a consistent online backup:
+1. Before installing an updated schema (currently v11), create a consistent online backup:
 
    ```sh
    python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v9.sqlite3
@@ -290,3 +290,7 @@ Existing v8 keys are backfilled into the persistent request alias ledger; new jo
 ## Schema v10 — Voice Studio
 
 See [the production Voice Studio guide](../docs/VOICE_STUDIO.md) for scripts, generation plans, per-segment receipts, library assembly, and the gated two-voice live procedure. Live access remains unverified.
+
+## Schema v11 — Transcription and subtitles
+
+See [Transcription guide](../docs/TRANSCRIPTION.md) for durable Saaras chunk/batch jobs, versioned transcripts and actual timestamp exports. Live Saaras access remains unverified.
