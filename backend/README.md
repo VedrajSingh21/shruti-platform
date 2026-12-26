@@ -159,10 +159,10 @@ private audio and metadata and is not encrypted by the application. Do not expos
 as a public multi-tenant SaaS deployment without implementing and verifying the
 production controls described below.
 
-1. Before installing an updated schema (currently v5), create a consistent online backup:
+1. Before installing an updated schema (currently v6), create a consistent online backup:
 
    ```sh
-   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v5.sqlite3
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v6.sqlite3
    ```
 
    The command requires an existing source and a new destination, checks integrity
@@ -270,3 +270,7 @@ The speech debugger derives a conservative private report from existing experime
 A matching stored WAV digest is checked against actual bytes. Draft checksum, independent script-review checksum, written invariant screens, provider reservation and TTS receipt, paired settings, and independently resolved listener observations are required for eligibility. Conflicting judgments of identical audio or invalid evidence cannot justify a repeat; existing and new repeat execution checks enforce eligibility before reserving additional calls. The five-repeat descriptive threshold excludes corrupted/incomparable/unresolved pairs, and the private reports keep raw judgments separate.
 
 The Research Agent's evidence ledger also exposes metadata-only diagnostic classifications; it directs the user to the byte-verified case export rather than claiming it diagnosed a TTS model's internal cause. Candidate alternate wording is not a guaranteed fix. See [product vision](../docs/PRODUCT_VISION.md) and [research protocol](../docs/RESEARCH.md).
+
+## Newsroom API (schema v6)
+
+See [the newsroom API and workflow](../docs/NEWSROOM_API.md) for exact source, editor approvals, versioned scripts, audio, review, corrections, invitations and private releases. The newsroom has no live provider calls; existing research controls remain separate.
