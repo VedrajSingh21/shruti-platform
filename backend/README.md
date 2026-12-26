@@ -257,3 +257,16 @@ self-service provider linking, authenticator-app enrollment, and passkeys are
 not implemented by this change.
 
 Run `python -m unittest discover -s tests -v` from `backend/`.
+
+## Speech debugger case API (schema v5; additive)
+
+The speech debugger derives a conservative private report from existing experiment, run, WAV, independent listening and confirmation records. No new database schema, provider requests or frontend files are required. The existing `/experiments/{id}` response and metadata export include an additive `debugger` field for controlled pairs.
+
+| Method/path (prefix /api/v1) | Purpose |
+| --- | --- |
+| GET /debugger/cases/{id} | Owner-only controlled-pair diagnosis, original input and text delta, role-level evidence and candidate workaround |
+| GET /debugger/cases/{id}/export | Owner-only JSON attachment with SHA-256 of canonical payload |
+
+A matching stored WAV digest is checked against actual bytes. Draft checksum, independent script-review checksum, written invariant screens, provider reservation and TTS receipt, paired settings, and independently resolved listener observations are required for eligibility. Conflicting judgments of identical audio or invalid evidence cannot justify a repeat; existing and new repeat execution checks enforce eligibility before reserving additional calls. The five-repeat descriptive threshold excludes corrupted/incomparable/unresolved pairs, and the private reports keep raw judgments separate.
+
+The Research Agent's evidence ledger also exposes metadata-only diagnostic classifications; it directs the user to the byte-verified case export rather than claiming it diagnosed a TTS model's internal cause. Candidate alternate wording is not a guaranteed fix. See [product vision](../docs/PRODUCT_VISION.md) and [research protocol](../docs/RESEARCH.md).

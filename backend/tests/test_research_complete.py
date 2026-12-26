@@ -386,6 +386,32 @@ class CompleteResearchTest(unittest.TestCase):
             self.assertEqual(summary["baseline_failures"], 0)
             self.assertEqual(summary["variant_failures"], 5)
             self.assertTrue(summary["threshold_reached"])
+            diagnosis = self.get(self.owner, "/debugger/cases/" + root["id"]).json()
+            self.assertEqual(diagnosis["confirmation"]["outcomes"]["B"], 5)
+            self.assertTrue(diagnosis["confirmation"]["threshold_reached"])
+            self.assertEqual(
+                diagnosis["candidate_workaround"]["verification"],
+                "repeated_descriptive_support",
+            )
+            last_repeat = diagnosis["confirmation"]["runs"][-1]["experiment_id"]
+            with self.app.state.db.connect(write=True) as c:
+                sid = c.execute(
+                    "SELECT sample_id FROM research_runs WHERE experiment=? LIMIT 1",
+                    (last_repeat,),
+                ).fetchone()[0]
+                c.execute("UPDATE audio SET wav=? WHERE id=?", (tone(950), sid))
+            invalidated = self.get(self.owner, "/debugger/cases/" + root["id"]).json()
+            self.assertEqual(invalidated["confirmation"]["outcomes"]["unresolved"], 1)
+            self.assertIsNone(invalidated["confirmation"]["threshold_reached"])
+            self.assertEqual(
+                invalidated["candidate_workaround"]["verification"],
+                "one_matched_pair_only",
+            )
+            report = self.get(self.owner, "/reports").json()["researchEvidence"][
+                "groups"
+            ][0]
+            self.assertIsNone(report["threshold_reached"])
+            self.assertEqual(report["confirmation_outcomes"]["unresolved"], 1)
             self.assertEqual(service.synthesize.call_count, 12)
             self.assertEqual(service.transcribe.call_count, 12)
             self.assertFalse(
@@ -538,4 +564,3 @@ class CompleteResearchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

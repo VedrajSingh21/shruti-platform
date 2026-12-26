@@ -6,18 +6,18 @@
 
 **Listen deeper. Build better.**
 
-A local-first voice AI developer and research workspace for inspecting audio, testing Indian-language speech systems, and turning observations into reproducible evidence.
+A local-first **speech debugger for Indian-language voice AI**: inspect audio, isolate controlled failures, verify repeatability, and export actionable evidence.
 
 [![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
 [![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
 
-[Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md)
+[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md)
 
 </div>
 
 ## Why Shruti?
 
-Speech that sounds natural is not necessarily speech that is correct. A single misread currency amount, date or identifier can change the meaning of a voice interaction. Shruti gives developers a place to inspect actual audio, isolate one change at a time, compare measured observations and record independent listening evidence.
+When generated speech fails, it can be difficult to determine whether the cause is the script, synthesis, transcription or the evaluation itself. A polished demo or overall quality score cannot establish why a particular currency amount, date, identifier or delivery pattern went wrong. Shruti gives developers a repeatable debugging loop: **generate → inspect → diagnose → refine → verify → report**. Breath and pause analysis are part of that workflow, not an unsupported claim about all TTS systems.
 
 Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are illustrative, not research recordings or provider results.
 
@@ -30,7 +30,7 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 | **Comparison Lab** | Compare distinct recordings and record subjective listening notes separately from measured acoustic deltas. |
 | **Voice Stress Lab** | Screen fictional written cases, examine repeat variability and collect ASR-only controls against independently attested spoken truth. |
 | **Hub** | Manage private datasets, immutable metadata snapshots, measured reference profiles, benchmark cases and experiment evidence. |
-| **Reports** | Export account-scoped actual records as JSON or Markdown. No raw audio or provider credentials in reports. |
+| **Experiments & Reports** | Inspect private byte-checked debugger cases, distinguish listener and automated observations, and export reproducible inputs, outcome counts and SHA-256 evidence. No raw audio or provider credentials in reports. |
 | **Research Agent** | Audit source bytes and records, run local measurement tools and prepare the next evidence-gathering step through the Research Agent screen, CLI or API. |
 
 ## Start locally
@@ -75,7 +75,7 @@ Next.js, React, TypeScript, Tailwind CSS, GSAP, Framer Motion; Python, FastAPI, 
 
 ## Research and responsible use
 
-The key workflow is **draft → independent script review → actual paired audio → blind listening → recorded verdict → confirmation → report**. Written screens and mocked transports are not voice evidence. Live provider execution is disabled by default, restricted to an explicitly configured local owner, and requires verified free credits and review. Never publish private preview identifiers, documentation links, audio, credentials or personal data.
+The key workflow is **draft → independent script review → actual paired audio → blind listening → recorded verdict → diagnostic case → confirmation → report**. The debugger distinguishes recorded judgments from byte-verified eligible matched outcomes and labels a passing alternative as a candidate workaround, not a proven universal fix. Written screens and mocked transports are not voice evidence. Live provider execution is disabled by default, restricted to an explicitly configured local owner, and requires verified free credits and review. Never publish private preview identifiers, documentation links, audio, credentials or personal data.
 
 - Local storage: ignored `private/shruti.sqlite3`, audio BLOBs and private metadata; SQLite is not encrypted at rest.
 - No automatic provider calls, paid agent inference, public data publishing or synthetic claims about real speech.

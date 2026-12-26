@@ -52,8 +52,8 @@ network, shell, file, provider, deletion or publishing tool.
 | `compare_recordings` | Check two distinct recording digests, compute actual signed deltas and condition differences. |
 | `measure_variability` | Verify 2–32 selected recordings and compute descriptive statistics and review observations. |
 | `screen_transcript` | Check fictional written text against a specific typed benchmark case. |
-| `review_evidence` | Review actual paired outcomes, confirmation denominators and ASR-only control records. |
-| `next_experiment` | Prioritize missing review, interrupted reservation, blind listening or confirmation from the current ledger. |
+| `review_evidence` | Review recorded paired outcomes, debugger disagreement labels, eligible confirmation denominators and ASR-only controls. |
+| `next_experiment` | Prioritize missing review, interrupted reservation, conflicting identical audio, blind listening or confirmation from the current ledger. |
 | `prepare_pair` | Explore actual typed draft variants, prefer a written-screen match, and return a checksum-bound proposal. |
 
 A goal may use multiple tools. The default budget is eight steps, maximum ten.
@@ -150,3 +150,5 @@ audio rejection, owner isolation, step budgets, exact draft approval,
 idempotency and persisted audit tamper detection. Provider reservations remain
 zero. This validates engineering behavior, not production speech or breath
 quality, LLM reasoning, or actual live Sarvam access.
+
+The `review_evidence` tool emits metadata-only debugger case labels, including possible checker/ASR disagreement, independent listener failure and unreconciled identical audio. Use `/api/v1/debugger/cases/{id}/export` to verify exact audio bytes and inspect an actionable controlled case. It does not infer a model's internal cause or authorize new synthesis.
