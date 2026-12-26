@@ -44,14 +44,14 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
-# If an existing private database predates schema v5, back it up before launching:
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v5.sqlite3
+# If an existing private database predates schema v6, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v6.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v5 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
+If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v6 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
 ## Configuration
 
@@ -77,3 +77,7 @@ Check `http://localhost:3000/api/v1/health` for basic API health or `http://loca
 ## Optional disposable browser smoke
 
 After building the frontend, stop existing servers. In a separate development environment install Playwright (`python -m pip install playwright` and `python -m playwright install chromium`), then run `python scripts/smoke_workspace.py` from the repository root. It starts isolated local servers against a temporary synthetic SQLite database, verifies project links, durable validation, the agent draft, evidence downloads and mobile layout, and shuts them down. It refuses existing port listeners and never sends provider requests.
+
+## Newsroom demo
+
+After local sign-in, open Newsroom and load the fictional example. Review all source claims before confirming the source, save and approve a language script, attach a permitted PCM WAV, screen an actual transcript, listen and record a decision. Use Corrections and Evidence for version impact and private release checks. No live API key is required; artificial calibration fixtures are not speech evidence.

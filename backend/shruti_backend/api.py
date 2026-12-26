@@ -214,7 +214,7 @@ def experiment(db, owner, kind, title, summary, payload, **extra):
 
 @router.get("/health")
 def health():
-    return {"status": "ok", "version": "5", "providerCalls": "disabled by default"}
+    return {"status": "ok", "version": "6", "providerCalls": "disabled by default"}
 
 
 @router.get("/catalog")
@@ -633,6 +633,8 @@ def delete_sample(sid: str, body: ConfirmDelete, request: Request, user=User):
             "SELECT 1 FROM research_runs WHERE owner=? AND sample_id=?", (uid, sid)
         ).fetchone():
             raise ValueError("Recording belongs to immutable provider evidence.")
+        if c.execute("SELECT 1 FROM news_assets WHERE sample=? AND producer=?", (sid, uid)).fetchone():
+            raise HTTPException(409, "Recording belongs to immutable editorial narration evidence.")
         # Preserve provenance of saved comparisons, profiles and provider records.
         for record in c.execute(
             "SELECT report FROM profiles WHERE owner=? UNION ALL SELECT report FROM experiments WHERE owner=? UNION ALL SELECT input FROM experiments WHERE owner=?",

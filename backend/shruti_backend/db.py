@@ -8,6 +8,8 @@ import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
+from .newsroom.schema import NEWSROOM_SCHEMA
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT NOT NULL,
     password TEXT, github_id TEXT UNIQUE);
@@ -143,14 +145,14 @@ class Database:
         with self.connect() as c:
             c.execute("PRAGMA journal_mode=WAL")
             version = c.execute("PRAGMA user_version").fetchone()[0]
-            if version > 5:
+            if version > 6:
                 raise RuntimeError("Database belongs to a newer Shruti version.")
-            c.executescript(SCHEMA)
+            c.executescript(SCHEMA + NEWSROOM_SCHEMA)
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
             }:
                 c.execute("ALTER TABLE listening_trials ADD COLUMN served_at TEXT")
-            c.execute("PRAGMA user_version=5")
+            c.execute("PRAGMA user_version=6")
 
     @contextmanager
     def connect(self, write=False):

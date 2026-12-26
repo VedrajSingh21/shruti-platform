@@ -68,7 +68,62 @@ def browser_flow(args):
         page.locator("input[type=checkbox]").check()
         page.get_by_role("button", name="Create account", exact=True).click()
         page.wait_for_url("**/dashboard")
-        expect(page.get_by_role("link", name="Research Agent")).to_be_visible()
+        expect(page.get_by_role("heading", name="Newsroom.")).to_be_visible()
+        page.get_by_role("button", name="Open example", exact=False).click()
+        expect(page.get_by_role("heading", name="Fictional · Jaipur municipal transport update")).to_be_visible()
+        page.get_by_text("I reviewed all 3 source segments", exact=False).click()
+        page.get_by_role("button", name="Confirm source claims", exact=True).click()
+        expect(page.get_by_text("Source confirmed", exact=True)).to_be_visible()
+        page.get_by_label("Claim rendering", exact=False).fill("150")
+        page.get_by_role("button", name="Save script for rev 1").click()
+        page.get_by_text("I confirm this exact translation/script", exact=False).click()
+        page.get_by_role("button", name="Approve script", exact=True).click()
+        expect(page.get_by_role("button", name="Prepare narration draft")).to_be_enabled()
+        page.get_by_role("button", name="Prepare narration draft").click()
+        expect(page.get_by_role("button", name="Generation draft saved", exact=False)).to_be_visible()
+        page.get_by_text("I have rights to store this recording", exact=False).click()
+        page.get_by_label("Attach narration recording").set_input_files({
+            "name": "artificial-calibration.wav", "mimeType": "audio/wav", "buffer": fixture_wav()
+        })
+        expect(page.get_by_text("Stored narration", exact=False)).to_be_visible(timeout=15000)
+        page.get_by_label("Transcript (screening context)").fill("जयपुर में 150 इलेक्ट्रिक बसें शुरू की जाएँगी।")
+        page.get_by_role("button", name="Screen transcript").click()
+        expect(page.get_by_text("Screen: literal screen pass", exact=False)).to_be_visible()
+        # Calibration WAV and synthetic attestation test the controls, not actual speech.
+        audio_url = page.get_by_label("Stored narration").get_attribute("src")
+        assert context.request.get(BASE + audio_url).ok
+        page.get_by_text("I listened to the actual recording", exact=False).click()
+        page.get_by_text("I confirm synthetic narration", exact=False).click()
+        page.get_by_role("button", name="Approve audio", exact=True).click()
+        expect(page.get_by_text("Recorded decision: approved", exact=False)).to_be_visible()
+        page.reload()
+        page.get_by_role("button", name="Fictional · Jaipur municipal transport update").click()
+        expect(page.get_by_text("Recorded decision: approved", exact=False)).to_be_visible()
+        page.get_by_role("button", name="Edit source / correction").click()
+        page.get_by_label("Correct source text").fill("Jaipur will introduce 175 electric buses.")
+        page.get_by_label("Critical information").fill("number | 175 | 175")
+        page.get_by_role("button", name="Apply source correction").click()
+        expect(page.get_by_text("Jaipur will introduce 175 electric buses.", exact=True).first).to_be_visible()
+        expect(page.get_by_text("Source changed.", exact=False)).to_be_visible()
+        page.get_by_text("I reviewed all 3 source segments", exact=False).click()
+        page.get_by_role("button", name="Confirm source claims", exact=True).click()
+        expect(page.get_by_text("Source confirmed", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Corrections", exact=False).click()
+        page.get_by_role("button", name="Inspect correction drafts").click()
+        expect(page.get_by_text("Hindi · draft proposal", exact=False)).to_be_visible()
+        page.get_by_role("button", name="Save exact correction draft", exact=False).click()
+        expect(page.get_by_label("Narration script")).to_have_value("जयपुर में 175 इलेक्ट्रिक बसें शुरू की जाएँगी।")
+        page.get_by_role("button", name="Evidence", exact=True).click()
+        page.get_by_role("button", name="Check private release readiness").click()
+        expect(page.get_by_role("button", name="Save private release")).to_have_count(0)
+        with page.expect_download() as info:
+            page.get_by_role("button", name="Export JSON").click()
+        evidence = json.loads(info.value.path().read_text(encoding="utf8"))
+        assert evidence["detail"]["source"]["version"] == 2 and evidence["corrections"]["items"]
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.get_by_role("button", name="Story & audio").click()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        page.set_viewport_size({"width": 1280, "height": 900})
         response = context.request.post(BASE + "/api/v1/datasets", headers=HEADERS, data={
             "name": "Synthetic calibration workspace", "language": "hi-IN", "license": "Original synthetic fixture",
         })
@@ -79,7 +134,7 @@ def browser_flow(args):
             "rights_confirmed": "true", "source_type": "uploaded", "language": "hi-IN", "dataset_id": dataset_id,
         })
         assert response.ok, response.text()
-        page.get_by_role("link", name="Projects & jobs").click()
+        page.goto(BASE + "/hub/projects")
         expect(page.get_by_role("heading", name="Projects & validation")).to_be_visible()
         page.get_by_label("Project name").fill("Pilot reliability")
         page.get_by_label("Description").fill("Fictional local calibration only")
@@ -101,7 +156,7 @@ def browser_flow(args):
             page.get_by_role("button", name="Export result").click()
         result = json.loads(info.value.path().read_text(encoding="utf8"))
         assert result["state"] == "succeeded" and result["result"]["valid_integrity"] and result["result"]["manifest_sha256"]
-        page.get_by_role("link", name="Research Agent").click()
+        page.goto(BASE + "/hub/agent")
         expect(page.get_by_role("button", name="Run research agent")).to_be_enabled(timeout=10000)
         page.get_by_label("Goal", exact=True).select_option("prepare_pair")
         expect(page.get_by_label("Fictional benchmark case")).to_have_value("P01")
@@ -146,7 +201,7 @@ def browser_flow(args):
         assert context.request.get(BASE + "/api/v1/workspace").status == 200
         assert not errors, errors
         browser.close()
-    print("PASS: project lifecycle, PCM validation, agent approval, zero provider calls, private evidence export, anonymous denial, and mobile workspace")
+    print("PASS: durable newsroom, exact source/script/audio controls, correction proposals, private evidence, project lifecycle, PCM validation, agent approval, zero provider calls, private evidence export, anonymous denial, and mobile workspace")
 
 
 def main():

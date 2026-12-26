@@ -1,3 +1,37 @@
+# Shruti · Voice AI × Journalism Technology
+
+**Listen deeper. Tell better stories.**
+
+**Customer:** Regional and digital news organizations.  
+**Product:** AI voice editorial production and verification infrastructure.  
+**Vision:** Enable newsrooms to scale multilingual audio production while retaining editorial control over journalism.  
+**Product promise (aspirational):** Every language. Every voice. The same facts.  
+**Hackathon pitch:** Generate with Sarvam. Verify and publish with Shruti.
+
+## Editorial workflow
+
+1. Ingest authorized reporting, split into stable segments and define critical claims as exact source excerpts (names, locations, dates, numbers, currency, organizations, quotes and qualifications).
+2. Confirm an immutable source revision; produce and explicitly approve a script for every language and segment.
+3. Prepare a local, checksum-bound narration request; attach a rights-attested human or synthetic WAV. Live provider integration is a subsequent phase.
+4. Screen actual transcriptions for literal discrepancies. Listen independently where possible, record decisions, confirm synthetic disclosure and preserve audit evidence. The software does not infer truth, claim naturalness, or substitute ASR for hearing.
+5. Correct sources, identify affected scripts and recordings; exact arithmetic substitutions can prepare reviewable local drafts, but uncertain rewrites require editors.
+6. Verify every current edition and export an immutable private release manifest and compatible WAV bundles. External publication and recall are not automated.
+
+## Hackathon demonstration
+
+Use a clearly fictional Jaipur bulletin: 150 electric buses, ₹75 crore, 4 March 2027. Review English, Hindi and Marathi. A correction to 175 buses should invalidate linked editions while retaining untouched budget/date assets after source reapproval. No provider results or human verdict are fabricated. Test fixtures use artificial audio and are not speech evidence.
+
+## Implementation and phases
+
+- Schema v6: account-scoped stories, editor/reviewer roles, source/script/recording versions, checksums, review and correction history, deterministic next-action and private release.
+- Existing newsroom UI retains its visual system and connects to the ledger; source, script and audio decisions survive reload.
+- Next: official Sarvam translation, TTS and ASR adapters within verified free credits and private beta rules; manual listening, real evidence and an externally publishable demo only after review.
+- Existing Voice Anatomy, Signal, Research Agent, controlled generation, Comparison, Stress Lab and Hub remain separate research resources. No generalized foundation LLM or universal accuracy claim.
+
+See [newsroom API](NEWSROOM_API.md) and [research protocol](RESEARCH.md).
+
+## Prior speech-debugger research context
+
 # Shruti — the speech debugger for voice AI
 
 **Listen deeper. Build better.**

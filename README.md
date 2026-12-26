@@ -4,20 +4,22 @@
 </div>
 # Shruti.
 
-**Listen deeper. Build better.**
+**Listen deeper. Tell better stories.**
 
-A local-first **speech debugger for Indian-language voice AI**: inspect audio, isolate controlled failures, verify repeatability, and export actionable evidence.
+A private, local-first **AI voice editorial production and verification workspace** for regional and digital newsrooms. Every language. Every voice. The same facts.
+
+**Generate with Sarvam. Verify and publish with Shruti.** (Private release workflow implemented; live newsroom generation is the next integration.)
 
 [![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
 [![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
 
-[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md)
+[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md)
 
 </div>
 
 ## Why Shruti?
 
-When generated speech fails, it can be difficult to determine whether the cause is the script, synthesis, transcription or the evaluation itself. A polished demo or overall quality score cannot establish why a particular currency amount, date, identifier or delivery pattern went wrong. Shruti gives developers a repeatable debugging loop: **generate → inspect → diagnose → refine → verify → report**. Breath and pause analysis are part of that workflow, not an unsupported claim about all TTS systems.
+News organizations need to scale multilingual audio without losing editorial control over names, numbers, dates, quotes or qualifications. Shruti links each narration to an immutable source segment, editor-approved claims, versioned language scripts and exact recording bytes. A source correction invalidates only affected editions (or all editions when editorial context changes), preserving unaffected evidence after source reapproval. Transcript screens flag possible discrepancies; actual listening and editorial sign-off determine release eligibility. This is source fidelity, not independent fact-checking. The original speech debugger remains a research laboratory for investigating synthesis and transcription issues.
 
 Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are illustrative, not research recordings or provider results.
 
@@ -25,6 +27,7 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 
 | Workspace | What you can do |
 | --- | --- |
+| **Newsroom** | Import authorized sources, define claims, manually prepare and approve language scripts, attach actual WAVs, screen transcripts, review and release privately. Correction intelligence prepares narrowly scoped numeric drafts. |
 | **Voice Studio** | Save exact text/settings drafts for controlled generation pairs; execute privately only after required authorization and review. |
 | **Voice Anatomy** | Inspect rights-attested PCM WAVs: waveform, pitch, energy, spectrogram, pause candidates and local Signal triage. Listen to saved regions. |
 | **Comparison Lab** | Compare distinct recordings and record subjective listening notes separately from measured acoustic deltas. |
@@ -92,7 +95,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 

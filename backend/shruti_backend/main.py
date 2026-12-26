@@ -20,6 +20,7 @@ from .research import router as research_router
 from .projects import router as projects_router
 from .jobs import router as jobs_router, Worker
 from .evidence import router as evidence_router
+from .newsroom.api import router as newsroom_router
 
 
 class RequestBoundary:
@@ -103,7 +104,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="5",
+        version="6",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -133,6 +134,7 @@ def create_app(settings=None):
     app.include_router(jobs_router)
     app.include_router(evidence_router)
     app.include_router(agent_router)
+    app.include_router(newsroom_router)
 
     @app.get("/api/v1/ready")
     def ready(request: Request):
