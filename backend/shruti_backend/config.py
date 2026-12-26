@@ -48,6 +48,8 @@ class Settings:
     preview_voice_two: str = field(default="", repr=False)
     preview_voice_language: str = "hi-IN"
     preview_voice_two_language: str = "hi-IN"
+    asr_batch_storage_host: str = field(default="", repr=False)
+    asr_batch_free_credits: bool = False
 
     @classmethod
     def load(cls):
@@ -100,6 +102,8 @@ class Settings:
             os.getenv("SARVAM_TTS_VOICE_TWO", "").strip(),
             os.getenv("SARVAM_TTS_VOICE_LANGUAGE", "hi-IN").strip(),
             os.getenv("SARVAM_TTS_VOICE_TWO_LANGUAGE", "hi-IN").strip(),
+            os.getenv("SHRUTI_ASR_BATCH_STORAGE_HOST", "").strip(),
+            os.getenv("SHRUTI_ASR_BATCH_FREE_CREDITS_CONFIRMED", "0") == "1",
         )
 
     @property

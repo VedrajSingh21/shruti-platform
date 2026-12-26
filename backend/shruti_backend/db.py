@@ -12,6 +12,7 @@ from .audio_library.schema import AUDIO_LIBRARY_SCHEMA
 from .foundation.schema import FOUNDATION_SCHEMA, SCHEMA_VERSION
 from .newsroom.schema import NEWSROOM_SCHEMA
 from .studio.schema import STUDIO_SCHEMA
+from .transcription.schema import TRANSCRIPTION_SCHEMA
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT NOT NULL,
@@ -157,6 +158,7 @@ class Database:
                 + FOUNDATION_SCHEMA
                 + AUDIO_LIBRARY_SCHEMA
                 + STUDIO_SCHEMA
+                + TRANSCRIPTION_SCHEMA
             )
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")
