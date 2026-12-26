@@ -159,10 +159,10 @@ private audio and metadata and is not encrypted by the application. Do not expos
 as a public multi-tenant SaaS deployment without implementing and verifying the
 production controls described below.
 
-1. Before installing an updated schema (currently v6), create a consistent online backup:
+1. Before installing an updated schema (currently v7), create a consistent online backup:
 
    ```sh
-   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v6.sqlite3
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v7.sqlite3
    ```
 
    The command requires an existing source and a new destination, checks integrity
@@ -274,3 +274,7 @@ The Research Agent's evidence ledger also exposes metadata-only diagnostic class
 ## Newsroom API (schema v6)
 
 See [the newsroom API and workflow](../docs/NEWSROOM_API.md) for exact source, editor approvals, versioned scripts, audio, review, corrections, invitations and private releases. The newsroom has no live provider calls; existing research controls remain separate.
+
+## Shared foundation (schema v7)
+
+See [shared backend infrastructure](../docs/SHARED_BACKEND.md): workspace/asset ownership, local BLOB driver, five validated provider request adapters, persistent jobs, usage, failure and cancellation semantics. No live provider requests have been verified in CI.

@@ -59,6 +59,10 @@ Visit **http://localhost:3000**. Create a local test account with a unique long 
 
 **Shruti Signal v1** is an original CPU-trained 3-class softmax model that prioritizes quiet, periodic and noise-like intervals for inspection. It has 18 learned parameters and was evaluated on 480 held-out artificial calibration windows: 478 correct, two abstentions. That is **synthetic calibration performance only**, not speech accuracy, naturalness, or breath detection. See the [model card](backend/SIGNAL_MODEL.md) and [agent guide](backend/AGENT.md) to reproduce and interpret results.
 
+## Shared backend foundation
+
+Task 01 adds workspace-scoped versioned private assets, validated Sarvam adapters, a persistent one-dispatch job and usage ledger, cancellation, safe error contracts and documented capability registry. All provider requests remain disabled by default. See the [shared backend API and setup](docs/SHARED_BACKEND.md).
+
 ## Architecture
 
 ```text
@@ -95,7 +99,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 
