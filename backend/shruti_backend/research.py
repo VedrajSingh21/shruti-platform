@@ -142,7 +142,6 @@ def summary(c, eid):
 
 @router.get("/readiness")
 def readiness(request: Request, user=User):
-    import os
 
     s = request.app.state.settings
     db = request.app.state.db
@@ -157,10 +156,8 @@ def readiness(request: Request, user=User):
                 (user["id"],),
             ).fetchone()
         )
-    configured = all(
-        os.getenv(k, "").strip()
-        for k in ("SARVAM_API_KEY", "SARVAM_TTS_MODEL", "SARVAM_TTS_VOICE")
-    )
+    from .config import legacy_credentials
+    configured = all(legacy_credentials(s))
     enabled = live_owner_matches(s, user)
     return {
         "database": "ready",

@@ -63,7 +63,15 @@ def main():
         next_cmd = ["cmd", "/d", "/c", *next_cmd]
     front = None
     try:
-        front = subprocess.Popen(next_cmd, cwd=FRONTEND_DIR, env=env)
+        # Provider, SMTP and OAuth credentials belong to the API process only.
+        frontend_env = {
+            k: v
+            for k, v in env.items()
+            if not k.upper().startswith(
+                ("SARVAM_", "SHRUTI_", "GITHUB_CLIENT_", "GOOGLE_CLIENT_")
+            )
+        }
+        front = subprocess.Popen(next_cmd, cwd=FRONTEND_DIR, env=frontend_env)
         print(
             "Shruti: http://localhost:3000 (private API at 127.0.0.1:8000)", flush=True
         )
