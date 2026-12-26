@@ -16,6 +16,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install FFmpeg (Linux if needed)
+        if: runner.os == 'Linux'
+        run: command -v ffmpeg && command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Install FFmpeg (Windows if needed)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            echo "$env:ChocolateyInstall\bin" >> $env:GITHUB_PATH
+            $env:Path += ";$env:ChocolateyInstall\bin"
+          }
+          ffmpeg -version
+          ffprobe -version
       - run: pip install -r backend/requirements.txt
       - run: python -m unittest discover -s tests -v
         working-directory: backend

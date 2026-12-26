@@ -44,14 +44,14 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
-# If an existing private database predates schema v7, back it up before launching:
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v7.sqlite3
+# If an existing private database predates schema v8, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v8.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v7 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
+If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v8 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
 ## Configuration
 
@@ -81,3 +81,5 @@ After building the frontend, stop existing servers. In a separate development en
 ## Newsroom demo
 
 After local sign-in, open Newsroom and load the fictional example. Review all source claims before confirming the source, save and approve a language script, attach a permitted PCM WAV, screen an actual transcript, listen and record a decision. Use Corrections and Evidence for version impact and private release checks. No live API key is required; artificial calibration fixtures are not speech evidence.
+
+For Audio Library, install FFmpeg and FFprobe and verify both on PATH before uploading. See [Audio Library setup](AUDIO_LIBRARY.md).

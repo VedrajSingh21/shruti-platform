@@ -629,7 +629,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=5")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 7)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_stories").fetchone()[0], 1
             )
