@@ -15,6 +15,7 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..auth import require_user
@@ -130,8 +131,23 @@ def upload_many(request, uid, wid, files, rights, declared, source_type):
         finally:
             f.file.close()
     if not items:
-        raise HTTPException(
-            422, "No file was accepted. Check media format, size and FFmpeg readiness."
+        statuses = {e["status"] for e in errors}
+        status = next(iter(statuses)) if len(statuses) == 1 else 422
+        detail = "No recording was accepted. " + "; ".join(
+            e["filename"] + ": " + e["detail"] for e in errors
+        )
+        return JSONResponse(
+            status_code=status,
+            content={
+                "detail": detail,
+                "items": [],
+                "errors": errors,
+                "error": {
+                    "code": "audio_batch_failed",
+                    "status": status,
+                    "request_id": getattr(request.state, "request_id", None),
+                },
+            },
         )
     return {"items": items, "errors": errors}
 
@@ -283,6 +299,7 @@ def stream(aid: Id, request: Request, user=User, original: bool = False):
         request.headers.get("range"),
         original=original,
         head=request.method == "HEAD",
+        if_range=request.headers.get("if-range"),
     )
 
 
@@ -296,6 +313,7 @@ def download(aid: Id, request: Request, user=User):
         original=True,
         head=request.method == "HEAD",
         attachment=True,
+        if_range=request.headers.get("if-range"),
     )
 
 
@@ -305,7 +323,7 @@ def peaks(aid: Id, request: Request, user=User):
 
     with get_db(request).connect() as c:
         row = store.owned(c, user["id"], aid)
-        store.verify_blob(c, row["analysis"])
+        store.verify_version(c, row, original=False)
         return {
             "asset_id": aid,
             "duration_ms": row["duration_ms"],

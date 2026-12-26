@@ -16,6 +16,7 @@ from .audio import (
     measure,
     reviewed_breaths,
     store_audio,
+    verified_recording,
 )
 from .auth import require_user
 from .catalog import BENCHMARKS, CASES, case_assertions, cases, models
@@ -214,7 +215,7 @@ def experiment(db, owner, kind, title, summary, payload, **extra):
 
 @router.get("/health")
 def health():
-    return {"status": "ok", "version": "8", "providerCalls": "disabled by default"}
+    return {"status": "ok", "version": "9", "providerCalls": "disabled by default"}
 
 
 @router.get("/catalog")
@@ -348,11 +349,11 @@ def review(sid: str, body: ReviewInput, request: Request, user=User):
     uid = user["id"]
     with db.connect(write=True) as c:
         row = c.execute(
-            "SELECT report FROM audio WHERE owner=? AND id=?", (uid, sid)
+            "SELECT report,digest,wav FROM audio WHERE owner=? AND id=?", (uid, sid)
         ).fetchone()
         if not row:
             raise LookupError("Recording not found.")
-        report = json.loads(row["report"])
+        report,_=verified_recording(row)
         region = next((r for r in report["regions"] if r["id"] == body.region_id), None)
         if not region:
             raise LookupError("Region not found.")
