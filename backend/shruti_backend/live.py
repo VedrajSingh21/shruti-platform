@@ -189,6 +189,14 @@ def execute(body: Execute, request: Request, background: BackgroundTasks, user=U
         ).fetchone()
         order = ("baseline", "variant")
         if linked:
+            from .debugger import paired_evidence
+
+            root = owned_pair(c, uid, linked["root"])
+            if paired_evidence(c, uid, root)["eligible_matched_outcome"] != "B":
+                raise HTTPException(
+                    409,
+                    "Original case is no longer eligible for confirmation; inspect the debugger case.",
+                )
             root_runs = run_rows(c, linked["root"])
             if len(root_runs) != 2 or any(
                 r["settings_digest"] != fingerprint for r in root_runs

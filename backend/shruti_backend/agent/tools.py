@@ -14,9 +14,10 @@ from ..audio import SLOT, get_audio, reviewed_breaths
 from ..catalog import CASES, case_assertions
 from ..comparison import compare_audio
 from ..db import digest, dumps
+from ..debugger import diagnose_pair, ledger_diagnostics, paired_evidence
 from ..hub import VALIDATION_SLOT, manifest
 from ..normalize import screen
-from ..research import readiness, summary
+from ..research import owned_pair, readiness, summary
 from ..stress import analyze_series
 
 TOOLS: dict[str, str] = {
@@ -247,13 +248,15 @@ class ToolContext:
 
     def evidence(self):
         with self.db.connect() as c:
+            c.execute("BEGIN")
             pair_rows = c.execute(
-                "SELECT id,report FROM experiments WHERE owner=? AND kind='pair' ORDER BY created DESC,id",
+                "SELECT id,report,input FROM experiments WHERE owner=? AND kind='pair' ORDER BY created DESC,id",
                 (self.owner,),
             ).fetchall()
             outcomes = {k: 0 for k in ("A", "B", "C", "D", "unresolved")}
             stage_counts = {}
             pending = []
+            root_eligible = {}
             for row in pair_rows:
                 s = summary(c, row["id"])
                 outcomes[s["matched_outcome"]] += 1
@@ -265,7 +268,35 @@ class ToolContext:
                 repeat_count = c.execute(
                     "SELECT count(*) FROM confirmation_links WHERE root=?", (row["id"],)
                 ).fetchone()[0]
-                if not linked and s["matched_outcome"] == "B" and repeat_count < 5:
+                incomplete_repeats = any(
+                    summary(c, x["experiment"])["matched_outcome"] == "unresolved"
+                    for x in c.execute(
+                        "SELECT experiment FROM confirmation_links WHERE root=?",
+                        (row["id"],),
+                    )
+                )
+                root_id = linked["root"] if linked else row["id"]
+                if linked or s["matched_outcome"] == "B":
+                    if root_id not in root_eligible:
+                        root_row = owned_pair(c, self.owner, root_id) if linked else row
+                        root_eligible[root_id] = (
+                            paired_evidence(c, self.owner, root_row)[
+                                "eligible_matched_outcome"
+                            ]
+                            == "B"
+                        )
+                if s["identical_clip_digests"] and s["matched_outcome"] in ("B", "C"):
+                    action = "resolve_conflicting_duplicate_audio"
+                elif root_eligible.get(root_id) is False and (
+                    linked or s["matched_outcome"] == "B"
+                ):
+                    action = "inspect_ineligible_debugger_case"
+                elif (
+                    not linked
+                    and s["matched_outcome"] == "B"
+                    and repeat_count < 5
+                    and not incomplete_repeats
+                ):
                     action = "prepare_confirmation_repeat"
                 elif s["clips_saved"] == 2 and s["matched_outcome"] == "unresolved":
                     judgments = [
@@ -332,32 +363,18 @@ class ToolContext:
                 "SELECT DISTINCT l.root FROM confirmation_links l JOIN experiments e ON e.id=l.root WHERE e.owner=?",
                 (self.owner,),
             ):
-                pairs = [
-                    summary(c, r["experiment"])
-                    for r in c.execute(
-                        "SELECT experiment FROM confirmation_links WHERE root=? ORDER BY idx",
-                        (row["root"],),
-                    )
-                ]
-                counts = {
-                    k: sum(s["matched_outcome"] == k for s in pairs) for k in outcomes
-                }
-                failures_base = counts["C"] + counts["D"]
-                failures_variant = counts["B"] + counts["D"]
+                result = diagnose_pair(c, self.owner, row["root"])["confirmation"]
                 confirmation.append(
                     {
                         "root": row["root"],
-                        "drafts": len(pairs),
-                        "outcomes": counts,
-                        "baseline_failures": failures_base,
-                        "variant_failures": failures_variant,
-                        "threshold_reached": (
-                            failures_base <= 1 and failures_variant >= 3
-                        )
-                        if len(pairs) == 5 and counts["unresolved"] == 0
-                        else None,
+                        "drafts": result["repeat_count"],
+                        "outcomes": result["outcomes"],
+                        "baseline_failures": result["baseline_failures"],
+                        "variant_failures": result["variant_failures"],
+                        "threshold_reached": result["threshold_reached"],
                     }
                 )
+            diagnostics = ledger_diagnostics(c, self.owner, pair_rows)
         return {
             "paired_records": len(pair_rows),
             "outcomes_all_pairs": outcomes,
@@ -365,7 +382,8 @@ class ToolContext:
             "pending": pending[:30],
             "confirmations": confirmation,
             "asr_controls": controls,
-            "scope": "Actual saved independent-account attestations only. Unresolved cases and draft records are not findings.",
+            "debugger": diagnostics,
+            "scope": "Raw recorded pair outcomes are separate from byte-verified eligible confirmation counts. Metadata-only diagnostic labels need case inspection. Unresolved cases and drafts are not findings.",
         }
 
     def variant(self, case_id, representation):

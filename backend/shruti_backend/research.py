@@ -165,7 +165,10 @@ def readiness(request: Request, user=User):
     return {
         "database": "ready",
         "schema_version": schema,
-        "oauth_configured": bool((s.github_id and s.github_secret or s.google_configured) and (s.smtp_configured or s.development_auth)),
+        "oauth_configured": bool(
+            (s.github_id and s.github_secret or s.google_configured)
+            and (s.smtp_configured or s.development_auth)
+        ),
         "live_enabled_for_account": enabled,
         "provider_configured": configured if enabled else False,
         "remaining_tts_reservations": max(0, s.tts_cap - tts) if enabled else 0,
@@ -179,52 +182,52 @@ def readiness(request: Request, user=User):
     }
 
 
+def debugger_listening(c, eid, eligible_outcome):
+    recorded = summary(c, eid)
+    return {
+        **recorded,
+        "recorded_matched_outcome": recorded["matched_outcome"],
+        "matched_outcome": eligible_outcome or "unresolved",
+    }
+
+
 @router.get("/pairs/{eid}")
 def pair_detail(eid: str, request: Request, user=User):
+    from .debugger import diagnose_pair
+
     db = request.app.state.db
     with db.connect() as c:
+        c.execute("BEGIN")
         row = owned_pair(c, user["id"], eid)
-        linked = c.execute(
-            "SELECT root,idx FROM confirmation_links WHERE experiment=?", (eid,)
-        ).fetchone()
-        root = linked["root"] if linked else eid
-        repeats = c.execute(
-            "SELECT experiment,idx FROM confirmation_links WHERE root=? ORDER BY idx",
-            (root,),
-        ).fetchall()
+        diagnostic = diagnose_pair(c, user["id"], eid)
+        repeated = diagnostic["confirmation"]
         reports = [
             {
-                "experiment_id": r["experiment"],
-                "index": r["idx"],
-                **summary(c, r["experiment"]),
+                "experiment_id": run["experiment_id"],
+                "index": run["index"],
+                **debugger_listening(c, run["experiment_id"], run["eligible_outcome"]),
             }
-            for r in repeats
+            for run in repeated["runs"]
         ]
-        counts = {
-            k: sum(r["matched_outcome"] == k for r in reports)
-            for k in ("A", "B", "C", "D", "unresolved")
-        }
-        all_resolved = len(reports) == 5 and counts["unresolved"] == 0
         confirmation = {
-            "root": root,
-            "repeat_count": len(reports),
-            "counts": counts,
-            "baseline_failures": counts["C"] + counts["D"],
-            "variant_failures": counts["B"] + counts["D"],
-            "threshold_reached": (
-                counts["C"] + counts["D"] <= 1 and counts["B"] + counts["D"] >= 3
-            )
-            if all_resolved
-            else None,
+            "root": repeated["root"],
+            "repeat_count": repeated["repeat_count"],
+            "counts": repeated["outcomes"],
+            "baseline_failures": repeated["baseline_failures"],
+            "variant_failures": repeated["variant_failures"],
+            "threshold_reached": repeated["threshold_reached"],
             "repeats": reports,
-            "scope": "Five fresh, human-resolved matched pairs required; descriptive threshold, not significance.",
+            "scope": repeated["scope"],
         }
         return {
             "record": json.loads(row["report"]),
             "draft": json.loads(row["input"]),
             "runs": status_for_runs(c, eid),
-            "listening": summary(c, eid),
+            "listening": debugger_listening(
+                c, eid, diagnostic["pair"]["eligible_matched_outcome"]
+            ),
             "confirmation": confirmation,
+            "debugger_next_step": diagnostic["recommended_next_step"],
         }
 
 
@@ -454,10 +457,27 @@ def repeat(eid: str, request: Request, user=User):
             raise HTTPException(
                 400, "Create confirmation repeats from the original screening pair."
             )
-        if summary(c, eid)["matched_outcome"] != "B":
+        original_summary = summary(c, eid)
+        if original_summary["identical_clip_digests"] and original_summary[
+            "matched_outcome"
+        ] in ("B", "C"):
+            raise HTTPException(
+                409,
+                "Identical audio with conflicting judgments must be reconciled before confirmation.",
+            )
+        if original_summary["matched_outcome"] != "B":
             raise HTTPException(
                 409,
                 "Confirmation follows human-resolved baseline pass and variant failure.",
+            )
+        # A recorded B alone may be inconsistent with the underlying bytes,
+        # draft review or written-invariant checks. No new repeat for such a case.
+        from .debugger import paired_evidence
+
+        if paired_evidence(c, uid, root)["eligible_matched_outcome"] != "B":
+            raise HTTPException(
+                409,
+                "Original pair is not eligible for byte-verified confirmation; inspect the debugger case.",
             )
         runs = run_rows(c, eid)
         if len(runs) != 2 or len({r["settings_digest"] for r in runs}) != 1:
@@ -501,8 +521,11 @@ def repeat(eid: str, request: Request, user=User):
 
 
 def evidence_summary(db, owner):
-    """Only current ledger records; no inferred or generated human outcomes."""
+    """Private report: separate recorded judgments from byte-verified eligible pairs."""
+    from .debugger import diagnose_pair
+
     with db.connect() as c:
+        c.execute("BEGIN")
         roots = c.execute(
             "SELECT e.id FROM experiments e WHERE e.owner=? AND e.kind='pair' AND e.id NOT IN (SELECT experiment FROM confirmation_links) ORDER BY e.created",
             (owner,),
@@ -510,44 +533,36 @@ def evidence_summary(db, owner):
         groups = []
         for row in roots:
             eid = row["id"]
-            base = summary(c, eid)
-            rows = c.execute(
-                "SELECT experiment,idx FROM confirmation_links WHERE root=? ORDER BY idx",
-                (eid,),
-            ).fetchall()
+            diagnostic = diagnose_pair(c, owner, eid)
+            repeated = diagnostic["confirmation"]
             repeats = [
                 {
-                    "experiment_id": r["experiment"],
-                    "index": r["idx"],
-                    **summary(c, r["experiment"]),
+                    "experiment_id": run["experiment_id"],
+                    "index": run["index"],
+                    **debugger_listening(
+                        c, run["experiment_id"], run["eligible_outcome"]
+                    ),
                 }
-                for r in rows
+                for run in repeated["runs"]
             ]
-            counts = {
-                k: sum(r["matched_outcome"] == k for r in repeats)
-                for k in ("A", "B", "C", "D", "unresolved")
-            }
-            resolved = len(repeats) == 5 and counts["unresolved"] == 0
             groups.append(
                 {
                     "screening_id": eid,
-                    "screening": base,
-                    "confirmation_count": len(repeats),
-                    "confirmation_outcomes": counts,
-                    "baseline_failures": counts["C"] + counts["D"],
-                    "variant_failures": counts["B"] + counts["D"],
-                    "threshold_reached": (
-                        counts["C"] + counts["D"] <= 1
-                        and counts["B"] + counts["D"] >= 3
-                    )
-                    if resolved
-                    else None,
+                    "screening": debugger_listening(
+                        c, eid, diagnostic["pair"]["eligible_matched_outcome"]
+                    ),
+                    "confirmation_count": repeated["repeat_count"],
+                    "confirmation_outcomes": repeated["outcomes"],
+                    "baseline_failures": repeated["baseline_failures"],
+                    "variant_failures": repeated["variant_failures"],
+                    "threshold_reached": repeated["threshold_reached"],
                     "repeats": repeats,
+                    "debugger_next_step": diagnostic["recommended_next_step"],
                 }
             )
     return {
         "groups": groups,
-        "scope": "Only separately attested independent listening; fresh confirmation pairs are separate from screening. No significance or population claim.",
+        "scope": "Only byte-verified, eligible and independently attested matched pairs. Recorded raw judgments remain separate. Fresh confirmation pairs are separate from screening; no significance or population claim.",
     }
 
 

@@ -330,8 +330,18 @@ class Agent:
     def evidence(self):
         result = self.tool("evidence_ledger", self.context.evidence)
         self.finding(
-            f"Found {result['paired_records']} actual draft or pair records; {result['outcomes_all_pairs']['unresolved']} remain unresolved."
+            f"Found {result['paired_records']} actual draft or pair records; {result['outcomes_all_pairs']['unresolved']} have unresolved recorded listener outcomes. Raw judgments require integrity verification."
         )
+        for case in result["debugger"]["notable_cases"][:5]:
+            self.finding(
+                f"Debugger case {case['experiment_id']}: {', '.join(case['classifications'])}. Metadata-only; inspect the private debugger export for byte-verified evidence.",
+                "attention",
+            )
+            self.action(
+                "Export the private controlled case; compare listener and automated evidence before drawing conclusions.",
+                "Experiment Repository",
+                case["experiment_id"],
+            )
         for row in result["confirmations"]:
             if row["threshold_reached"] is None:
                 self.finding(
@@ -360,6 +370,8 @@ class Agent:
         ready = self.tool("server_readiness", self.context.ready)
         ledger = self.tool("evidence_ledger", self.context.evidence)
         priorities = [
+            "resolve_conflicting_duplicate_audio",
+            "inspect_ineligible_debugger_case",
             "inspect_incomplete_ledger",
             "invite_independent_listener",
             "await_independent_listener",
@@ -379,6 +391,8 @@ class Agent:
             item = pending[0]
             kind = item["next"]
             desc = {
+                "resolve_conflicting_duplicate_audio": "Identical saved audio has conflicting listener judgments. Inspect the private debugger case; resolve before confirming or spending new credits.",
+                "inspect_ineligible_debugger_case": "The original case is ineligible for confirmation. Inspect its private debugger evidence before any new provider request.",
                 "inspect_incomplete_ledger": "Inspect incomplete or legacy reservations; do not retry automatically.",
                 "invite_independent_listener": "Invite a distinct consenting reviewer to both saved clips.",
                 "await_independent_listener": "Wait for both independent heard statements and judgments.",
