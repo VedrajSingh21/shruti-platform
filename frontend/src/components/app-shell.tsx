@@ -13,6 +13,7 @@ import {
   Layers,
   Menu,
   Mic,
+  Newspaper,
   Search,
   Share2,
   X,
@@ -29,6 +30,7 @@ interface DockItem {
 }
 
 const DOCK_ITEMS: DockItem[] = [
+  { label: "Newsroom", href: "/dashboard", icon: Newspaper, matchPrefixes: ["/dashboard", "/newsroom"] },
   {
     label: "Hub",
     href: "/hub/datasets",
@@ -63,7 +65,7 @@ const DOCK_ITEMS: DockItem[] = [
     label: "Experiments",
     href: "/hub/experiments",
     icon: Share2,
-    matchPrefixes: ["/hub/experiments", "/dashboard"],
+    matchPrefixes: ["/hub/experiments"],
   },
 ];
 
@@ -83,6 +85,9 @@ const DOCK_BOTTOM: DockItem[] = [
 ];
 
 function getHeaderContext(pathname: string) {
+  if (pathname.startsWith("/dashboard") || pathname.startsWith("/newsroom")) {
+    return { breadcrumb: "Newsroom", tabs: [{label:"Editorial desk",href:"/dashboard"},{label:"Voice studio",href:"/studio"},{label:"Research",href:"/hub/datasets"}] };
+  }
   if (pathname.startsWith("/hub")) {
     return {
       breadcrumb: "Hub",
@@ -128,7 +133,7 @@ export function AppShell({
   const ctx = getHeaderContext(pathname);
 
   const railContent = (
-    <div className="flex h-full flex-col justify-between bg-[#201F1B] py-4 text-[#F5F0E7]">
+    <div className="flex min-h-full flex-col justify-between bg-[#201F1B] py-4 text-[#F5F0E7]">
       <div className="flex flex-col items-center gap-6">
         {/* Single Shruti Bird Mark (Dark variant) */}
         <Link
@@ -146,7 +151,7 @@ export function AppShell({
             const Icon = item.icon;
             const active =
               item.href === "/hub/experiments"
-                ? pathname.startsWith("/hub/experiments") || pathname.startsWith("/dashboard")
+                ? pathname.startsWith("/hub/experiments")
                 : item.href === "/hub/datasets"
                 ? pathname.startsWith("/hub") && !pathname.startsWith("/hub/experiments")
                 : item.matchPrefixes.some((p) => pathname.startsWith(p));
@@ -204,7 +209,7 @@ export function AppShell({
     <div className="flex min-h-screen bg-[#F5F0E7] text-[#292923]">
       {/* Desktop Dark Navigation Dock (88px) */}
       <aside className="hidden w-[88px] shrink-0 lg:block">
-        <div className="sticky top-0 h-screen">{railContent}</div>
+        <div className="sticky top-0 h-screen overflow-y-auto">{railContent}</div>
       </aside>
 
       {/* Mobile Drawer */}
@@ -253,7 +258,7 @@ export function AppShell({
           </div>
 
           {/* Center Context Tabs */}
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Section tabs">
+          <nav className="hidden items-center gap-1 xl:flex" aria-label="Section tabs">
             {ctx.tabs.map((tab) => {
               const active = pathname === tab.href;
               return (
