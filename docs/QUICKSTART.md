@@ -44,8 +44,8 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
-# If an existing private database predates schema v9, back it up before launching:
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v9.sqlite3
+# If an existing private database predates schema v10, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v10.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account

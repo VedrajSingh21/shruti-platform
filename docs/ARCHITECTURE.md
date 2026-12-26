@@ -47,3 +47,7 @@ Private workspace media library adds incremental SQLite BLOB storage, actual FFp
 ## Schema v9: stronger cross-tool evidence boundaries
 
 Persisted submission aliases prevent duplicate charges for identical active/uncertain requests even across browser tabs. Internal credential pins protect queued work from configuration changes. Audio library bridges validate exact original/analysis bytes and cached research copies, and the library exposes the authenticated provider job history.
+
+## Schema v10: production Voice Studio
+
+Immutable script revisions and paragraph manifests reference existing shared jobs and private audio assets. A restart-safe local materializer imports validated clips and assembles compatible WAVs without provider replay. [Voice Studio](VOICE_STUDIO.md).
