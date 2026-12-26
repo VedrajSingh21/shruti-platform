@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Play, ShieldAlert } from "lucide-react";
+import { LibraryPicker } from "@/components/library-picker";
+import { inspectLibrary } from "@/lib/audio-library";
 import HumanControl from "@/components/human-control";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -20,7 +22,7 @@ type StressTab = "indian" | "breath" | "repeat" | "longform";
 export default function VoiceStressLabPage() {
   const [tab, setTab] = useState<StressTab>("indian");
   const {data:catalog}=useCatalog();
-  const {data:workspace}=useWorkspace();
+  const {data:workspace,refresh}=useWorkspace();
   const cases=catalog.cases;
   const [transcripts,setTranscripts]=useState<Record<string,string>>({});
   const [selected,setSelected]=useState<string[]>([]);
@@ -67,7 +69,7 @@ export default function VoiceStressLabPage() {
 
         {runNotice && <StatusNotice title="Benchmark Queue">{runNotice}</StatusNotice>}
 
-        <Card className="p-4 space-y-2"><p className="text-xs text-[#5C594F]">Select two or more saved recordings for acoustic variability analysis.</p><div className="flex flex-wrap gap-3 text-xs">{workspace.samples.map(a=><label key={a.id}><input type="checkbox" checked={selected.includes(a.id)} onChange={e=>setSelected(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/> {a.title}</label>)}</div><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runSeries}>Analyze selected recordings</Button><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runLongform}>Analyze ordered long-form chunks</Button></Card>
+        <Card className="p-4 space-y-2"><LibraryPicker label="Select library recording for Stress Lab" onSelect={async a=>{const r=await inspectLibrary(a.id);setSelected(p=>p.includes(r.id)?p:[...p,r.id]);refresh();}}/><p className="text-xs text-[#5C594F]">Select two or more saved recordings for acoustic variability analysis.</p><div className="flex flex-wrap gap-3 text-xs">{workspace.samples.map(a=><label key={a.id}><input type="checkbox" checked={selected.includes(a.id)} onChange={e=>setSelected(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/> {a.title}</label>)}</div><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runSeries}>Analyze selected recordings</Button><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runLongform}>Analyze ordered long-form chunks</Button></Card>
         <HumanControl samples={workspace.samples} cases={cases}/>
         {/* Mode Tabs */}
         <div className="flex flex-wrap gap-2 border-b border-[#292923]/10 pb-3">

@@ -11,10 +11,8 @@ import {
   SectionHeader,
   StatusNotice,
 } from "@/components/ui/primitives";
-import {
-  SAMPLE_AI_ANALYSIS,
-  SAMPLE_HUMAN_ANALYSIS,
-} from "@/lib/mock-data";
+import { EMPTY_ACOUSTIC,inspectLibrary } from "@/lib/audio-library";
+import { LibraryPicker } from "@/components/library-picker";
 
 export default function ComparisonLabPage() {
   const [blindMode, setBlindMode] = useState(false);
@@ -28,10 +26,10 @@ export default function ComparisonLabPage() {
   const [notes, setNotes] = useState("");
   const [savedToast, setSavedToast] = useState(false);
 
-  const {data,error}=useWorkspace();
+  const {data,error,refresh}=useWorkspace();
   const [left,setLeft]=useState(""),[right,setRight]=useState("");
-  const [loadedHuman,setHuman]=useState<AcousticAnalysisResult>(SAMPLE_HUMAN_ANALYSIS),[loadedAi,setAi]=useState<AcousticAnalysisResult>(SAMPLE_AI_ANALYSIS);
-  const human=loadedHuman.id===left?loadedHuman:SAMPLE_HUMAN_ANALYSIS,ai=loadedAi.id===right?loadedAi:SAMPLE_AI_ANALYSIS;
+  const [loadedHuman,setHuman]=useState<AcousticAnalysisResult>(EMPTY_ACOUSTIC),[loadedAi,setAi]=useState<AcousticAnalysisResult>(EMPTY_ACOUSTIC);
+  const human=loadedHuman.id===left?loadedHuman:EMPTY_ACOUSTIC,ai=loadedAi.id===right?loadedAi:EMPTY_ACOUSTIC;
   const [notice,setNotice]=useState("");
   useEffect(()=>{
     const c=new AbortController();
@@ -81,11 +79,14 @@ export default function ComparisonLabPage() {
         </StatusNotice>
 
         <Card className="p-4 flex flex-wrap items-center gap-3 text-xs">
-          <select aria-label="First saved recording" value={left} onChange={e=>{setLeft(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Illustration A</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
-          <select aria-label="Second saved recording" value={right} onChange={e=>{setRight(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Illustration B</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
-          <span className="text-[#5C594F]">{ready?"Measured recordings":"Illustrations are not measured speech results."}</span>
+          <select aria-label="First saved recording" value={left} onChange={e=>{setLeft(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording A</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+          <select aria-label="Second saved recording" value={right} onChange={e=>{setRight(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording B</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+          <LibraryPicker label="Library recording A" onSelect={async a=>{const report=await inspectLibrary(a.id);setHuman(report);setLeft(report.id);setSavedToast(false);refresh();}}/>
+          <LibraryPicker label="Library recording B" onSelect={async a=>{const report=await inspectLibrary(a.id);setAi(report);setRight(report.id);setSavedToast(false);refresh();}}/>
+          <span className="text-[#5C594F]">{ready?"Measured recordings":"Select two distinct actual recordings."}</span>
           {(notice||error)&&<p role="status" className="text-[#986443]">{notice||error}</p>}
         </Card>
+        {!ready?<Card className="p-5"><p className="text-sm text-[#625A50]">Select two actual recordings to compare their measured waveforms and acoustic metrics.</p></Card>:<>
         {/* Side-by-Side Waveforms */}
         <div className="grid gap-4 lg:grid-cols-2">
           {[
@@ -221,6 +222,7 @@ export default function ComparisonLabPage() {
             )}
           </Card>
         </div>
+        </>}
       </div>
     </AppShell>
   );

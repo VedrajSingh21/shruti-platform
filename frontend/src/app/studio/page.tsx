@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { AudioWaveform, Play, Sparkles } from "lucide-react";
 import { api,useCatalog } from "@/lib/api";
+import { LibraryGeneration } from "@/components/library-provider-tools";
 import { AppShell } from "@/components/app-shell";
 import {
   Badge,
@@ -69,6 +70,7 @@ export default function VoiceStudioPage() {
           }
         />
 
+        <LibraryGeneration/>
         <StatusNotice title="API Key Safety">
           Drafts are saved privately. Live synthesis is disabled until separately reviewed and explicitly enabled on the server.
           Credentials are never stored or called from the browser.

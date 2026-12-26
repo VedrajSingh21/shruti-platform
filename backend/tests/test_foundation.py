@@ -694,7 +694,7 @@ class FoundationTest(unittest.TestCase):
             conn.commit()
         migrated = Database(path)
         with migrated.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 7)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
             self.assertEqual(
                 c.execute("SELECT email FROM users WHERE id='original'").fetchone()[0],
                 "original@example.invalid",
@@ -708,7 +708,7 @@ class FoundationTest(unittest.TestCase):
             c.execute("PRAGMA user_version=6")
         migrated = Database(self.settings.database)
         with migrated.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 7)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM shared_workspaces").fetchone()[0], 2
             )

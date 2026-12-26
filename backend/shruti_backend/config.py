@@ -40,6 +40,11 @@ class Settings:
     provider_key: str = field(default="", repr=False)
     preview_model: str = field(default="", repr=False)
     preview_voice: str = field(default="", repr=False)
+    audio_upload_mib: int = 64
+    audio_max_seconds: int = 1200
+    audio_storage_mib: int = 1024
+    ffmpeg: str = "ffmpeg"
+    ffprobe: str = "ffprobe"
 
     @classmethod
     def load(cls):
@@ -84,6 +89,11 @@ class Settings:
             os.getenv("SARVAM_API_KEY", "").strip(),
             os.getenv("SARVAM_TTS_MODEL", "").strip(),
             os.getenv("SARVAM_TTS_VOICE", "").strip(),
+            integer_env("SHRUTI_AUDIO_UPLOAD_MIB", 64, 1, 256),
+            integer_env("SHRUTI_AUDIO_MAX_SECONDS", 1200, 1, 3600),
+            integer_env("SHRUTI_AUDIO_STORAGE_MIB", 1024, 16, 4096),
+            os.getenv("SHRUTI_FFMPEG", "ffmpeg"),
+            os.getenv("SHRUTI_FFPROBE", "ffprobe"),
         )
 
     @property

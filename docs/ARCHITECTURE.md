@@ -39,3 +39,7 @@ For precise request contracts and limits see [backend README](../backend/README.
 ## Shared infrastructure (schema v7)
 
 The separate shared workspace and asset ledger adds immutable BLOB storage, provider input/output references, a one-dispatch background worker and conservative usage reservations. It reuses authentication, SQLite transactions, the bounded Sarvam HTTP transport and existing readiness checks, and preserves the legacy API contracts. See [Task 01](SHARED_BACKEND.md).
+
+## Audio Library (schema v8)
+
+Private workspace media library adds incremental SQLite BLOB storage, actual FFprobe/FFmpeg decode, checksums, original/analysis references, versioning, authorized range playback and links to the existing shared and research ledgers. See [Audio Library](AUDIO_LIBRARY.md).

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AudioWaveform,
+  Headphones,
   BookOpen,
   FileBarChart,
   FlaskConical,
@@ -30,6 +31,7 @@ interface DockItem {
 }
 
 const DOCK_ITEMS: DockItem[] = [
+  { label: "Library", href: "/library", icon: Headphones, matchPrefixes: ["/library", "/transcription"] },
   { label: "Newsroom", href: "/dashboard", icon: Newspaper, matchPrefixes: ["/dashboard", "/newsroom"] },
   {
     label: "Hub",
@@ -85,6 +87,7 @@ const DOCK_BOTTOM: DockItem[] = [
 ];
 
 function getHeaderContext(pathname: string) {
+  if (pathname.startsWith("/library") || pathname.startsWith("/transcription")) return {breadcrumb:"Audio Library",tabs:[{label:"Library",href:"/library"},{label:"Transcription",href:"/transcription"},{label:"Studio",href:"/studio"}]};
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/newsroom")) {
     return { breadcrumb: "Newsroom", tabs: [{label:"Editorial desk",href:"/dashboard"},{label:"Voice studio",href:"/studio"},{label:"Research",href:"/hub/datasets"}] };
   }

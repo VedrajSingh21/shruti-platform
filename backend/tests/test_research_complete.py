@@ -507,7 +507,7 @@ class CompleteResearchTest(unittest.TestCase):
         c.close()
         db = Database(path)
         with db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 7)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
             self.assertEqual(
                 c.execute("SELECT name FROM datasets").fetchone()[0], "Existing dataset"
             )

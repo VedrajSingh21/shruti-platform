@@ -51,8 +51,9 @@ def browser_flow(args):
         options = {"headless": True}
         if args.chromium_executable:
             options["executable_path"] = args.chromium_executable
+        options["args"] = ["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]
         if args.no_sandbox:
-            options["args"] = ["--no-sandbox", "--disable-dev-shm-usage"]
+            options["args"] += ["--no-sandbox", "--disable-dev-shm-usage"]
         browser = playwright.chromium.launch(**options)
         context = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
         page = context.new_page()
@@ -68,6 +69,51 @@ def browser_flow(args):
         page.locator("input[type=checkbox]").check()
         page.get_by_role("button", name="Create account", exact=True).click()
         page.wait_for_url("**/dashboard")
+        # Actual browser MediaRecorder captures the synthetic browser test device only;
+        # no production fallback, seeded sample, or external provider is used.
+        page.goto(BASE + "/library")
+        expect(page.get_by_role("heading", name="Audio Library", exact=True)).to_be_visible()
+        expect(page.get_by_text("No recordings saved for this view.", exact=False)).to_be_visible()
+        page.get_by_text("I have permission and consent", exact=False).click()
+        page.get_by_label("Upload audio files").set_input_files({"name":"browser-fixture.wav","mimeType":"audio/wav","buffer":fixture_wav()})
+        expect(page.get_by_role("heading",name="browser-fixture",exact=True)).to_be_visible(timeout=20000)
+        expect(page.get_by_label("Measured waveform from decoded samples")).to_be_visible()
+        page.get_by_label("Display name").fill("Library browser fixture")
+        page.get_by_label("Tags (comma-separated)").fill("browser,fixture")
+        page.get_by_role("button",name="Save metadata").click()
+        expect(page.get_by_role("heading",name="Library browser fixture",exact=True)).to_be_visible()
+        original=page.get_by_role("link",name="Download original").get_attribute("href")
+        result=context.request.get(BASE+original,headers={"Range":"bytes=0-15"})
+        assert result.status==206 and result.body()==fixture_wav()[:16],result.status
+        page.reload()
+        page.get_by_role("button",name="Library browser fixture",exact=False).click()
+        expect(page.get_by_label("Library audio")).to_be_visible()
+        with page.expect_download() as info:
+            page.get_by_role("link",name="Download original").click()
+        assert info.value.path().read_bytes()==fixture_wav()
+        # MediaRecorder test device; permission granted only in the disposable browser context.
+        context.grant_permissions(["microphone"],origin=BASE)
+        page.get_by_text("I have permission and consent",exact=False).click()
+        page.get_by_role("button",name="Record microphone",exact=True).click()
+        expect(page.get_by_text("Recording actual microphone audio",exact=True)).to_be_visible(timeout=10000)
+        page.wait_for_timeout(1100)
+        page.get_by_role("button",name="Stop recording",exact=True).click()
+        expect(page.get_by_label("Microphone preview")).to_be_visible()
+        page.get_by_role("button",name="Cancel recording",exact=True).click()
+        expect(page.get_by_label("Microphone preview")).to_have_count(0)
+        page.get_by_role("button",name="Record microphone",exact=True).click()
+        expect(page.get_by_text("Recording actual microphone audio",exact=True)).to_be_visible()
+        page.wait_for_timeout(1100)
+        page.get_by_role("button",name="Stop recording",exact=True).click()
+        expect(page.get_by_role("button",name="Retry recording",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Save actual recording",exact=True).click()
+        expect(page.get_by_role("heading",name="microphone-",exact=False)).to_be_visible(timeout=20000)
+        expect(page.get_by_label("Library audio")).to_be_visible()
+        page.goto(BASE+"/labs/anatomy")
+        page.get_by_label("Select audio for Anatomy",exact=True).select_option(label="Library browser fixture · 0:01 · v1")
+        page.get_by_role("button",name="Use recording",exact=True).click()
+        expect(page.get_by_text("Measured private audio",exact=True)).to_be_visible(timeout=20000)
+        page.goto(BASE+"/dashboard")
         expect(page.get_by_role("heading", name="Newsroom.")).to_be_visible()
         page.get_by_role("button", name="Open example", exact=False).click()
         expect(page.get_by_role("heading", name="Fictional · Jaipur municipal transport update")).to_be_visible()
@@ -201,7 +247,7 @@ def browser_flow(args):
         assert context.request.get(BASE + "/api/v1/workspace").status == 200
         assert not errors, errors
         browser.close()
-    print("PASS: durable newsroom, exact source/script/audio controls, correction proposals, private evidence, project lifecycle, PCM validation, agent approval, zero provider calls, private evidence export, anonymous denial, and mobile workspace")
+    print("PASS: actual audio library upload, range download, microphone preview/cancel/save, reload and Anatomy selection; durable newsroom, exact source/script/audio controls, correction proposals, private evidence, project lifecycle, PCM validation, agent approval, zero provider calls, private evidence export, anonymous denial, and mobile workspace")
 
 
 def main():
