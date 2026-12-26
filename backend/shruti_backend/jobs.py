@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from .auth import require_user
 from .db import digest, dumps, ident, now
 from .hub import manifest
+from .foundation import jobs as shared
+from .foundation.contracts import Id
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 User = Depends(require_user)
@@ -72,9 +74,11 @@ def enqueue(body: ValidationInput, request: Request, user=User):
 
 
 @router.get("")
-def list_jobs(request: Request, limit: int = Query(25, ge=1, le=100), offset: int = Query(0, ge=0, le=10000), user=User):
+def list_jobs(request: Request, limit: int = Query(25, ge=1, le=100), offset: int = Query(0, ge=0, le=10000), user=User, workspace_id: Id | None = None, shared_jobs: bool = False):
     uid = user["id"]
     with request.app.state.db.connect() as c:
+        if workspace_id or shared_jobs:
+            return shared.list_jobs(c,uid,workspace_id,limit,offset)
         total = c.execute("SELECT count(*) FROM jobs WHERE owner=?", (uid,)).fetchone()[0]
         rows = c.execute("SELECT * FROM jobs WHERE owner=? ORDER BY created DESC,id LIMIT ? OFFSET ?", (uid, limit, offset)).fetchall()
     return {"items": [serialize(r) for r in rows], "total": total, "limit": limit, "offset": offset}
@@ -83,14 +87,17 @@ def list_jobs(request: Request, limit: int = Query(25, ge=1, le=100), offset: in
 @router.get("/{jid}")
 def detail(jid: str, request: Request, user=User):
     with request.app.state.db.connect() as c:
-        return serialize(get_owned(c, user["id"], jid), True)
+        row = c.execute("SELECT * FROM jobs WHERE owner=? AND id=?", (user["id"],jid)).fetchone()
+        return serialize(row,True) if row else shared.view(shared.owned(c,user["id"],jid))
 
 
 @router.post("/{jid}/cancel")
 def cancel(jid: str, body: Confirm, request: Request, user=User):
     uid = user["id"]
     with request.app.state.db.connect(write=True) as c:
-        row = get_owned(c, uid, jid)
+        row = c.execute("SELECT * FROM jobs WHERE owner=? AND id=?", (uid,jid)).fetchone()
+        if not row:
+            return shared.cancel(c,uid,jid)
         if row["state"] == "cancelled":
             return serialize(row, True)
         if row["state"] != "queued":

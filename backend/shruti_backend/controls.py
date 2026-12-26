@@ -1,7 +1,6 @@
 """ASR-only controls of independently attested correct and deliberately incorrect human recordings."""
 
 import json
-import os
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -87,7 +86,8 @@ def run(body: ControlInput, request: Request, background: BackgroundTasks, user=
     db = request.app.state.db
     s = request.app.state.settings
     uid = user["id"]
-    key = os.getenv("SARVAM_API_KEY", "")
+    from .config import legacy_credentials
+    key, _, _ = legacy_credentials(s)
     if not live_owner_matches(s, user) or not key:
         raise HTTPException(
             403, "ASR controls are disabled for this account or not configured."
@@ -164,6 +164,8 @@ def run(body: ControlInput, request: Request, background: BackgroundTasks, user=
         asr = c.execute(
             "SELECT coalesce(sum(asr),0) FROM provider_reservations"
         ).fetchone()[0]
+        from .foundation.jobs import legacy_budget
+        legacy_budget(c, s, 1)
         if asr + 1 > s.asr_cap:
             raise HTTPException(409, "Lifetime ASR call budget exhausted.")
         c.execute(

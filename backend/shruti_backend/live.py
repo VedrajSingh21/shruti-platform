@@ -1,7 +1,6 @@
 """Explicit, owner-only research jobs; reserve before execution, never retry automatically."""
 
 import json
-import os
 import threading
 from dataclasses import asdict
 from decimal import Decimal
@@ -154,9 +153,8 @@ def execute(body: Execute, request: Request, background: BackgroundTasks, user=U
     uid = user["id"]
     if not live_owner_matches(s, user):
         raise HTTPException(403, "Live generation is disabled for this account.")
-    key = os.getenv("SARVAM_API_KEY", "")
-    model = os.getenv("SARVAM_TTS_MODEL", "")
-    voice = os.getenv("SARVAM_TTS_VOICE", "")
+    from .config import legacy_credentials
+    key, model, voice = legacy_credentials(s)
     if not all(x.strip() for x in (key, model, voice)):
         raise HTTPException(503, "Private provider configuration is incomplete.")
     reviewer = body.independent_reviewer.strip()
@@ -224,6 +222,8 @@ def execute(body: Execute, request: Request, background: BackgroundTasks, user=U
         tts, asr = c.execute(
             "SELECT coalesce(sum(tts),0),coalesce(sum(asr),0) FROM provider_reservations"
         ).fetchone()
+        from .foundation.jobs import legacy_budget
+        legacy_budget(c, s, 4)
         if tts + 2 > s.tts_cap or asr + 2 > s.asr_cap:
             raise HTTPException(409, "Lifetime provider call budget exhausted.")
         c.execute(
