@@ -70,9 +70,16 @@ def valid_wav(raw, sample_rate=None):
 
 class SarvamAdapter:
     def __init__(
-        self, settings, transport=None, *, sleep=time.sleep, clock=time.monotonic
+        self,
+        settings,
+        transport=None,
+        *,
+        sleep=time.sleep,
+        clock=time.monotonic,
+        storage_transport=None,
     ):
         self.settings = settings
+        self.storage_transport = storage_transport
         self.http = Sarvam(settings.provider_key, transport)
         self.sleep = sleep
         self.clock = clock
@@ -125,24 +132,34 @@ class SarvamAdapter:
                 raise invalid("tts", "invalid_audio") from None
             return Result("generated_audio", "audio/wav", wav, receipt)
         if isinstance(op, ASR):
-            if raw is None or valid_wav(raw) > 30:
+            from ..transcription.batch import run_batch
+            from ..transcription.provider_result import normalize
+
+            if raw is None:
                 raise ProviderError("asr", kind="invalid_input_audio")
-            body, receipt = self.http._call(
-                "asr",
-                "/speech-to-text",
-                files={"file": ("clip.wav", raw, "audio/wav")},
-                data={"model": op.model, "mode": op.mode, "language_code": op.language},
-            )
-            transcript = nonempty(body.get("transcript"), "asr", 200_000)
-            return Result(
-                "transcript",
-                "application/json",
-                {
-                    "transcript": transcript,
+            duration = valid_wav(raw)
+            if duration > (600 if op.batch else 30):
+                raise ProviderError("asr", kind="invalid_input_audio")
+            if op.batch:
+                body, receipt = run_batch(
+                    self, op, raw, job_id, on_remote, check_cancel
+                )
+            else:
+                data = {
+                    "model": op.model,
                     "mode": op.mode,
-                    "requested_language": op.language,
-                },
-                receipt,
+                    "language_code": op.language,
+                }
+                if op.timestamp_granularity:
+                    data["timestamp_granularity"] = op.timestamp_granularity
+                body, receipt = self.http._call(
+                    "asr",
+                    "/speech-to-text",
+                    files={"file": ("clip.wav", raw, "audio/wav")},
+                    data=data,
+                )
+            return Result(
+                "transcript", "application/json", normalize(body, op, duration), receipt
             )
         if isinstance(op, Translation):
             body, receipt = self.http._call(

@@ -153,6 +153,11 @@ def configuration_digest(settings, alias):
                 settings.preview_model if alias == "configured-preview" else "",
                 settings.preview_voice if alias == "configured-preview" else "",
                 *(
+                    [settings.asr_batch_storage_host, settings.asr_batch_free_credits]
+                    if alias == "saaras:v4" and settings.asr_batch_storage_host
+                    else []
+                ),
+                *(
                     [settings.preview_voice_two, settings.preview_voice_two_language]
                     if alias == "configured-preview" and settings.preview_voice_two
                     else []
@@ -173,6 +178,11 @@ def enqueue(c, settings, user, body, *, active_limit=5):
     workspace(c, uid, wid)
     op = body.input
     spec = op.model_dump(mode="json")
+    if isinstance(op, ASR):
+        # Preserve v10 idempotency for the old, untimed synchronous contract.
+        for key in ("timestamp_granularity", "batch", "diarization", "num_speakers"):
+            if not spec.get(key):
+                spec.pop(key, None)
     encoded = dumps(spec)
     # Do not accept accidental pasted server credentials or private identifiers
     # as text input. Only the configured preview alias is a valid model name.
@@ -223,9 +233,10 @@ def enqueue(c, settings, user, body, *, active_limit=5):
             }:
                 raise HTTPException(422, "An audio asset is required.")
             try:
-                if valid_wav(raw) > 30:
+                if valid_wav(raw) > (600 if op.batch else 30):
                     raise HTTPException(
-                        422, "Recognition supports recordings up to 30 seconds."
+                        422,
+                        "Recognition recording exceeds the configured adapter limit.",
                     )
             except ProviderError:
                 raise HTTPException(422, "Invalid recording.") from None
