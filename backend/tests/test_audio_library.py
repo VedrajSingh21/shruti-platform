@@ -732,7 +732,7 @@ class AudioLibraryTest(unittest.TestCase):
             c.execute("PRAGMA user_version=7")
             c.commit()
         with Database(path).connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 9)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 10)
             self.assertEqual(
                 c.execute("SELECT email FROM users WHERE id='original'").fetchone()[0],
                 "v7@example.invalid",
