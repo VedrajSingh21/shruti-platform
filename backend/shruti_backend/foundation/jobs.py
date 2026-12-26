@@ -13,6 +13,7 @@ from ..config import foundation_ready
 from ..db import digest, dumps, ident, now
 from ..provider import ProviderError
 from .assets import put, read, workspace
+from .capabilities import BASE
 from .contracts import ASR, OPERATION, Document, validate_operation
 from .providers import Cancelled, SarvamAdapter, valid_wav
 
@@ -103,12 +104,31 @@ def legacy_budget(c, settings, additional):
         raise HTTPException(429, "Shared provider request budget exhausted.")
 
 
+def private_values(settings):
+    public_models = BASE["speech_generation"]["models"]
+    values = [settings.provider_key]
+    if settings.preview_model not in public_models:
+        values.append(settings.preview_model)
+        # Private persona identifiers may be sensitive; common public voice
+        # names remain legitimate content rather than credentials.
+        if len(settings.preview_voice) >= 8:
+            values.append(settings.preview_voice)
+    return [v for v in values if v]
+
+
 def enqueue(c, settings, user, body):
     uid, wid = user["id"], body.workspace_id
     workspace(c, uid, wid)
     op = body.input
     spec = op.model_dump(mode="json")
-    fingerprint = digest(dumps(spec))
+    encoded = dumps(spec)
+    # Do not accept accidental pasted server credentials or private identifiers
+    # as text input. Only the configured preview alias is a valid model name.
+    if any(value and value in encoded for value in private_values(settings)):
+        raise HTTPException(
+            422, "Provider input contains private server configuration."
+        )
+    fingerprint = digest(encoded)
     prior = c.execute(
         "SELECT * FROM shared_jobs WHERE workspace=? AND idempotency_key=?",
         (wid, body.idempotency_key),
@@ -143,6 +163,10 @@ def enqueue(c, settings, user, body):
                 raise HTTPException(422, "Invalid recording.") from None
         elif row["kind"] != "uploaded_document" or row["mime"] != "application/pdf":
             raise HTTPException(422, "A PDF document asset is required.")
+        if any(value.encode() in raw for value in private_values(settings)):
+            raise HTTPException(
+                422, "Provider asset contains private server configuration."
+            )
         spec["input_asset_sha256"] = row["checksum"]
     if (
         c.execute("SELECT count(*) FROM shared_jobs WHERE owner=?", (uid,)).fetchone()[
@@ -388,12 +412,7 @@ def finish(db, job, *, result=None, error=None, cancelled=False, settings=None):
             )
             # Never persist a response echoing server secrets (text or binary).
             if settings and any(
-                v and v.encode() in raw
-                for v in (
-                    settings.provider_key,
-                    settings.preview_model,
-                    settings.preview_voice,
-                )
+                v and v.encode() in raw for v in private_values(settings)
             ):
                 raise ProviderError(
                     "shared", kind="sensitive_response_rejected", outcome_unknown=True

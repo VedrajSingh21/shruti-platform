@@ -641,6 +641,42 @@ class FoundationTest(unittest.TestCase):
         )
         self.assertIsNone(self.getjob(job["id"]).json()["output_ref"])
 
+    def test_job_pins_original_asset_even_after_new_version(self):
+        original = tone(120)
+        old = self.upload(original, "audio/wav", "original_audio").json()
+        queued = self.submit(
+            {
+                "operation": "speech_recognition",
+                "asset_id": old["id"],
+                "language": "hi-IN",
+            },
+            "fixture-pinned",
+        ).json()
+        latest = self.upload(
+            tone(220), "audio/wav", "original_audio", previous=old["id"]
+        ).json()
+        self.assertEqual(latest["version"], 2)
+
+        def asr(req):
+            self.assertIn(original, req.content)
+            self.assertNotIn(tone(220), req.content)
+            return httpx.Response(200, json={"transcript": "Fixture historical result"})
+
+        self.execute(asr)
+        result = self.getjob(queued["id"]).json()
+        self.assertEqual(result["status"], "completed")
+        request_asset = self.get(
+            self.a, "/assets/" + result["input_ref"] + "/download"
+        ).json()
+        self.assertEqual(request_asset["asset_id"], old["id"])
+        self.assertEqual(request_asset["input_asset_sha256"], old["checksum"])
+        self.assertEqual(
+            self.submit(
+                self.translation(FIXTURE_KEY), "fixture-reject-secret"
+            ).status_code,
+            422,
+        )
+
     def test_actual_v6_database_migrates_additively(self):
         import sqlite3
         from contextlib import closing
