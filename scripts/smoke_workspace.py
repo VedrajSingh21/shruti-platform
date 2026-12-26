@@ -74,6 +74,10 @@ def browser_flow(args):
         page.goto(BASE + "/library")
         expect(page.get_by_role("heading", name="Audio Library", exact=True)).to_be_visible()
         expect(page.get_by_text("No recordings saved for this view.", exact=False)).to_be_visible()
+        page.locator("summary").filter(has_text="Provider job history & usage").click()
+        expect(page.get_by_text("There are no saved shared provider jobs.",exact=True)).to_be_visible()
+        expect(page.get_by_text("Live execution is paused.",exact=False)).to_be_visible()
+
         page.get_by_text("I have permission and consent", exact=False).click()
         page.get_by_label("Upload audio files").set_input_files({"name":"browser-fixture.wav","mimeType":"audio/wav","buffer":fixture_wav()})
         expect(page.get_by_role("heading",name="browser-fixture",exact=True)).to_be_visible(timeout=20000)

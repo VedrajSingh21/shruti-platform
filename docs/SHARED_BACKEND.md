@@ -1,6 +1,6 @@
 # Task 01 · Shared backend infrastructure
 
-Schema v7 provides a reusable, owner-scoped foundation. It does not replace the existing newsroom, account, project or speech research workflows. No frontend design files changed. The existing local dataset validation API retains its original `succeeded` state and response shape; new provider jobs use the six explicit states below.
+Schema v7 introduced and schema v9 hardens a reusable, owner-scoped foundation. It does not replace the existing newsroom, account, project or speech research workflows. No frontend design files changed. The existing local dataset validation API retains its original `succeeded` state and response shape; new provider jobs use the six explicit states below.
 
 ## Configuration and access
 
@@ -45,7 +45,7 @@ The shared provider protocol accepts only typed operations; the existing bounded
 - `cancellation_requested`: in-flight request cannot be assumed stopped; worker checks before proceeding and during polling.
 - `cancelled`: queued cancellation releases the local reservation; cancellation after dispatch retains usage/uncertainty.
 
-A unique workspace/idempotency key pins the exact request fingerprint. Repeating it returns the original job, including a failed or cancelled job; changing the payload gives 409. A deliberately new key is a new operation. Interrupted running leases become failed (or cancelled if cancellation requested) after expiry, retain evidence of possible dispatch and are never automatically re-run. Remote document IDs are retained internally for reconciliation, not exposed as links. A lease token prevents late completion. Queued work survives restart, subject to current configuration and budget. Up to 5 active jobs per account; 500 historical jobs. A shared worker and the legacy dataset worker have separate lifecycles.
+A unique workspace/idempotency key pins the exact request fingerprint. Repeating it returns the original job, including a failed or cancelled job; changing the payload gives 409. A different key for the same queued, running, cancellation-requested or uncertain request is permanently bound to the original job. A deliberately new key after a known successful outcome can represent a new operation. Requests with an unknown outcome or a completed provider response whose output could not be saved are blocked from identical redispatch pending reconciliation. Interrupted running leases become failed (or cancelled if cancellation requested) after expiry, retain evidence of possible dispatch and are never automatically re-run. Remote document IDs are retained internally for reconciliation, not exposed as links. A lease token prevents late completion. Queued work survives restart. When provider execution is disabled, it remains queued rather than being silently failed. Each new job is pinned to the exact credential and private model configuration via an internal digest, never written into the downloadable input asset; a changed key or modified input fails before dispatch. Existing v8 queued jobs without this pin must be cancelled and reauthorized rather than sent under an unknown credential. Up to 5 active jobs per account; 500 historical jobs. A shared worker and the legacy dataset worker have separate lifecycles.
 
 Usage is reservations and validated numeric provider receipts, not actual invoices, credits or cost estimates. Unknown/failed dispatched operations continue counting against the cap. Legacy reservation totals are also included in the conservative total gate. Legacy research remains gated by its existing independent-review workflow. The API does not send data anywhere by default.
 
@@ -99,7 +99,7 @@ An output is a **provider draft**, not a verified editorial translation, source 
 
 ## Migration and verification
 
-Stop the servers; pull main and create a new private database backup using `backend/backup.py` before startup. The additive transactional v7 migration preserves schema v6 and earlier records. It refuses databases from newer versions. Existing jobs, audio and newsroom endpoints remain compatible. Test both legacy and new APIs:
+Stop the servers; pull main and create a new private database backup using `backend/backup.py` before startup. The additive transactional v9 migration preserves schema v6 and earlier records. It refuses databases from newer versions. Existing jobs, audio and newsroom endpoints remain compatible. Test both legacy and new APIs:
 
 ```text
 cd backend
@@ -107,3 +107,7 @@ python -m unittest discover -s tests -v
 ```
 
 The new tests use `httpx.MockTransport` at the real HTTP adapter boundary (no calls to Sarvam), exercise all 5 request shapes, validated results, provider failures, idempotency, actual worker lifecycle, restart, storage integrity, access and migration. Windows/Ubuntu CI runs alongside existing research and frontend builds.
+
+## Reliability hardening (v9)
+
+The private provider job history in Audio Library shows actual states, attempts, errors, reservations and completed output references, with explicit cancellation and result import. A validated response that cannot be saved is recorded as failed with known completed provider usage, not as successful audio. The receipt and opaque idempotency aliases prevent accidental redispatch across tabs/restarts. No provider calls are made while the server gate is disabled.

@@ -524,7 +524,14 @@ class FoundationTest(unittest.TestCase):
         self.assertEqual(row["status"], "cancelled")
         self.assertTrue(row["outcome_unknown"])
         self.assertFalse(jobs.finish(self.db, j, error=None))
-        other = self.submit(self.translation(), "fixture-restart").json()
+        # A different key cannot resend an uncertain identical request.
+        self.assertEqual(
+            self.submit(self.translation(), "fixture-restart-same").json()["id"],
+            active["id"],
+        )
+        other = self.submit(
+            self.translation("Different fictional bulletin"), "fixture-restart"
+        ).json()
         j = jobs.claim(self.db, clock=100)
         jobs.mark_dispatch(self.db, j)
         jobs.claim(Database(self.settings.database), clock=100 + jobs.LEASE + 1)
@@ -532,6 +539,157 @@ class FoundationTest(unittest.TestCase):
         self.assertEqual(row["status"], "failed")
         self.assertTrue(row["outcome_unknown"])
         self.assertEqual(row["attempts"], 1)
+
+    def test_different_browser_keys_collapse_pending_and_unknown_requests(self):
+        operation = self.translation()
+        first = self.submit(operation, "fixture-tab-a").json()
+        duplicate = self.submit(operation, "fixture-tab-b").json()
+        self.assertEqual(duplicate["id"], first["id"])
+        self.assertEqual(
+            self.submit(self.translation("Another text"), "fixture-tab-b").status_code,
+            409,
+        )
+        self.execute(
+            lambda _: httpx.Response(
+                200,
+                json={
+                    "translated_text": "काल्पनिक खबर",
+                    "source_language_code": "en-IN",
+                },
+            )
+        )
+        self.assertEqual(
+            self.submit(operation, "fixture-tab-b").json()["id"], first["id"]
+        )
+        self.assertEqual(len(self.called), 1)
+        next_job = self.submit(operation, "fixture-intentional").json()
+        self.assertNotEqual(next_job["id"], first["id"])
+
+        def timeout(req):
+            raise httpx.ReadTimeout("fixture", request=req)
+
+        self.execute(timeout)
+        self.assertTrue(self.getjob(next_job["id"]).json()["replay_blocked"])
+        self.assertEqual(
+            self.submit(operation, "fixture-uncertain-tab").json()["id"], next_job["id"]
+        )
+        self.assertFalse(
+            self.execute(lambda _: self.fail("Uncertain input was replayed"))
+        )
+
+    def test_paused_configuration_retains_queue_and_changed_key_fails_before_dispatch(
+        self,
+    ):
+        original = self.submit(self.translation(), "fixture-paused").json()
+        paused = replace(self.settings, foundation_enabled=False)
+        self.assertFalse(
+            jobs.process_one(
+                self.db, paused, lambda _: self.fail("Disabled worker dispatched")
+            )
+        )
+        self.assertEqual(self.getjob(original["id"]).json()["status"], "queued")
+        changed = replace(self.settings, provider_key="other-fixture-key")
+        self.assertTrue(
+            jobs.process_one(
+                self.db, changed, lambda _: self.fail("Changed key dispatched")
+            )
+        )
+        result = self.getjob(original["id"]).json()
+        self.assertEqual(result["error_code"], "provider_configuration_changed")
+        self.assertFalse(result["outcome_unknown"])
+        self.assertEqual(result["status"], "failed")
+
+    def test_validated_result_storage_failure_keeps_usage_and_blocks_replay(self):
+        job = self.submit(self.translation(), "fixture-result-storage").json()
+        with patch("shruti_backend.foundation.assets.MAX_WORKSPACE_BYTES", 1):
+            self.execute(
+                lambda _: httpx.Response(
+                    200,
+                    json={
+                        "translated_text": "काल्पनिक खबर",
+                        "source_language_code": "en-IN",
+                        "request_id": "fixture-receipt",
+                        "usage": {"input_characters": 23},
+                    },
+                )
+            )
+        result = self.getjob(job["id"]).json()
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error_code"], "provider_output_storage_failed")
+        self.assertEqual(result["receipt"]["provider_usage"], {"input_characters": 23})
+        self.assertIsNone(result["output_ref"])
+        self.assertFalse(result["outcome_unknown"])
+        self.assertTrue(result["replay_blocked"])
+        self.assertEqual(
+            self.get(self.a, "/usage").json()["summary"][0]["state"], "completed"
+        )
+        self.assertEqual(
+            self.submit(self.translation(), "fixture-storage-retry").json()["id"],
+            job["id"],
+        )
+
+    def test_pinned_fingerprint_detects_mutated_provider_input(self):
+        job = self.submit(self.translation(), "fixture-tamper").json()
+        with self.db.connect(write=True) as c:
+            from shruti_backend.db import digest, dumps
+
+            row = c.execute(
+                "SELECT a.blob,b.bytes FROM shared_assets a JOIN shared_blobs b ON b.id=a.blob WHERE a.id=?",
+                (job["input_ref"],),
+            ).fetchone()
+            data = json.loads(row["bytes"])
+            self.assertNotIn("provider_config_digest", data)
+            self.assertNotIn("configuration_digest", data)
+            data["text"] = "Changed without authorization."
+            raw = dumps(data).encode()
+            c.execute("UPDATE shared_blobs SET bytes=? WHERE id=?", (raw, row["blob"]))
+            c.execute(
+                "UPDATE shared_assets SET checksum=?,size=? WHERE id=?",
+                (digest(raw), len(raw), job["input_ref"]),
+            )
+        self.assertTrue(
+            jobs.process_one(
+                self.db, self.settings, lambda _: self.fail("Changed input dispatched")
+            )
+        )
+        self.assertEqual(
+            self.getjob(job["id"]).json()["error_code"], "input_fingerprint_mismatch"
+        )
+
+    def test_v8_idempotency_keys_are_preserved_on_migration(self):
+        job = self.submit(self.translation(), "fixture-v8-key").json()
+        with self.db.connect(write=True) as c:
+            c.execute("DROP TABLE shared_job_keys")
+            c.execute("DROP TABLE shared_job_configs")
+            c.execute("PRAGMA user_version=8")
+        migrated = Database(self.settings.database)
+        with migrated.connect() as c:
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 9)
+            self.assertEqual(
+                c.execute(
+                    "SELECT job FROM shared_job_keys WHERE idempotency_key='fixture-v8-key'"
+                ).fetchone()[0],
+                job["id"],
+            )
+        self.assertEqual(
+            self.submit(self.translation(), "fixture-v8-key").json()["id"], job["id"]
+        )
+
+    def test_unpinned_old_queued_job_cannot_dispatch(self):
+        job = self.submit(self.translation(), "fixture-old-unpinned").json()
+        with self.db.connect(write=True) as c:
+            c.execute("DELETE FROM shared_job_configs WHERE job=?", (job["id"],))
+        self.assertTrue(
+            jobs.process_one(
+                self.db,
+                self.settings,
+                lambda _: self.fail("Old unpinned input dispatched"),
+            )
+        )
+        result = self.getjob(job["id"]).json()
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["error_code"], "provider_configuration_changed")
+        self.assertFalse(result["outcome_unknown"])
 
     def test_budget_and_disabled_gate(self):
         settings = replace(self.settings, foundation_free_credits=False)
@@ -694,7 +852,7 @@ class FoundationTest(unittest.TestCase):
             conn.commit()
         migrated = Database(path)
         with migrated.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 9)
             self.assertEqual(
                 c.execute("SELECT email FROM users WHERE id='original'").fetchone()[0],
                 "original@example.invalid",
@@ -708,7 +866,7 @@ class FoundationTest(unittest.TestCase):
             c.execute("PRAGMA user_version=6")
         migrated = Database(self.settings.database)
         with migrated.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 9)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM shared_workspaces").fetchone()[0], 2
             )

@@ -43,3 +43,7 @@ The separate shared workspace and asset ledger adds immutable BLOB storage, prov
 ## Audio Library (schema v8)
 
 Private workspace media library adds incremental SQLite BLOB storage, actual FFprobe/FFmpeg decode, checksums, original/analysis references, versioning, authorized range playback and links to the existing shared and research ledgers. See [Audio Library](AUDIO_LIBRARY.md).
+
+## Schema v9: stronger cross-tool evidence boundaries
+
+Persisted submission aliases prevent duplicate charges for identical active/uncertain requests even across browser tabs. Internal credential pins protect queued work from configuration changes. Audio library bridges validate exact original/analysis bytes and cached research copies, and the library exposes the authenticated provider job history.

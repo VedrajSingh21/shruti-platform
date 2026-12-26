@@ -649,6 +649,73 @@ class AudioLibraryTest(unittest.TestCase):
             )
             client.__exit__(None, None, None)
 
+    def test_cached_research_and_shared_bridges_verify_version_integrity(self):
+        a = self.asset(self.upload(self.formats["wav"], source="human_reference"))
+        path = "/audio/" + a["id"]
+        sample = self.post(self.a, path + "/inspect", {}).json()["id"]
+        shared = self.post(self.a, path + "/shared", {}).json()["asset_id"]
+        self.assertTrue(sample and shared)
+        with self.db.connect(write=True) as c:
+            c.execute(
+                "UPDATE audio SET wav=? WHERE id=?", (b"tampered recording", sample)
+            )
+        self.assertEqual(self.post(self.a, path + "/inspect", {}).status_code, 409)
+        self.assertEqual(
+            self.get(self.a, "/anatomy/samples/" + sample + "/wav").status_code, 409
+        )
+        with self.db.connect(write=True) as c:
+            c.execute(
+                "UPDATE library_audio SET analysis_size=analysis_size+1 WHERE id=?",
+                (a["id"],),
+            )
+        self.assertEqual(self.post(self.a, path + "/shared", {}).status_code, 409)
+        self.assertEqual(self.get(self.a, path + "/stream").status_code, 409)
+        self.assertEqual(self.get(self.a, path + "/waveform").status_code, 409)
+
+    def test_original_corruption_prevents_new_research_attachment_and_trim(self):
+        a = self.asset(self.upload(self.formats["wav"]))
+        path = "/audio/" + a["id"]
+        with self.db.connect(write=True) as c:
+            mid = c.execute(
+                "SELECT original FROM library_audio WHERE id=?", (a["id"],)
+            ).fetchone()[0]
+            with c.blobopen("library_media", "bytes", mid) as b:
+                b.write(b"XXXX")
+        self.assertEqual(self.post(self.a, path + "/inspect", {}).status_code, 409)
+        self.assertEqual(self.post(self.a, path + "/shared", {}).status_code, 409)
+        self.assertEqual(
+            self.post(
+                self.a, path + "/trim", {"start_ms": 0, "end_ms": 500, "confirm": True}
+            ).status_code,
+            409,
+        )
+
+    def test_if_range_validator_and_batch_failure_details(self):
+        a = self.asset(self.upload(self.formats["wav"]))
+        path = "/audio/" + a["id"] + "/download"
+        first = self.get(self.a, path)
+        etag = first.headers["etag"]
+        ranged = self.get(
+            self.a, path, headers={"Range": "bytes=0-15", "If-Range": etag}
+        )
+        self.assertEqual(ranged.status_code, 206)
+        stale = self.get(
+            self.a, path, headers={"Range": "bytes=0-15", "If-Range": '"old"'}
+        )
+        self.assertEqual(stale.status_code, 200)
+        self.assertEqual(stale.content, self.formats["wav"])
+        result = self.a.post(
+            "/api/v1/audio/upload",
+            headers=self.h,
+            data={"workspace_id": self.w, "rights_confirmed": "true"},
+            files=[
+                ("files", ("bad.wav", b"broken", "audio/wav")),
+                ("files", ("bad2.mp3", b"broken2", "audio/mpeg")),
+            ],
+        )
+        self.assertEqual(result.status_code, 422)
+        self.assertEqual(len(result.json()["errors"]), 2)
+
     def test_v7_migration(self):
         import sqlite3
 
@@ -665,7 +732,7 @@ class AudioLibraryTest(unittest.TestCase):
             c.execute("PRAGMA user_version=7")
             c.commit()
         with Database(path).connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 8)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 9)
             self.assertEqual(
                 c.execute("SELECT email FROM users WHERE id='original'").fetchone()[0],
                 "v7@example.invalid",
