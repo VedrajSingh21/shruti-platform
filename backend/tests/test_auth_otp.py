@@ -118,6 +118,132 @@ class OTPTest(unittest.TestCase):
         with self.app.state.db.connect() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM users").fetchone()[0], 2)
 
+    def test_password_reset_requires_bound_otp_and_revokes_sessions(self):
+        email = "dev@example.invalid"
+        old_password = "original-password"
+        new_password = "replacement-password"
+        self.assertEqual(self.register(old_password).status_code, 202)
+        self.assertEqual(self.post("otp/verify", code=self.code()).status_code, 200)
+        original_session = self.client.cookies.get("shruti_session")
+
+        # Capture another browser's outstanding login challenge and an old
+        # authenticated cookie. Both must stop working after successful reset.
+        other = TestClient(self.app, base_url=self.settings.origin)
+        self.addCleanup(other.close)
+        other.cookies.set("shruti_session", original_session)
+        self.assertEqual(other.get("/api/v1/workspace").status_code, 200)
+        self.assertEqual(other.post("/api/v1/auth/login", headers=self.headers,
+                                   json={"email": email, "password": old_password}).status_code, 202)
+        old_otp = self.code()
+
+        r = self.post("password-reset/start", email=email)
+        self.assertEqual(r.status_code, 202, r.text)
+        reset_otp = self.code()
+        self.assertEqual(self.mail.call_args.kwargs["purpose"], "password_reset")
+        self.assertNotIn(reset_otp, r.text)
+        self.assertIn("HttpOnly", r.headers["set-cookie"])
+        self.assertIn("Secure", r.headers["set-cookie"])
+        self.assertEqual(self.client.get("/api/v1/auth/session").json()["otpPending"], "password_reset")
+        self.assertEqual(self.post("otp/verify", code=reset_otp).status_code, 400)
+        self.assertEqual(other.post("/api/v1/auth/password-reset/complete", headers=self.headers,
+                                   json={"code": reset_otp, "password": new_password}).status_code, 400)
+        self.assertEqual(self.post("password-reset/complete", code=reset_otp, password="short").status_code, 422)
+        r = self.post("password-reset/complete", code=reset_otp, password=new_password)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["signInRequired"])
+        self.assert_locked()
+        self.assertEqual(other.get("/api/v1/workspace").status_code, 401)
+        self.assertEqual(other.post("/api/v1/auth/otp/verify", headers=self.headers,
+                                   json={"code": old_otp}).status_code, 400)
+        self.assertEqual(self.post("password-reset/complete", code=reset_otp,
+                                   password=new_password).status_code, 400)
+        self.assertEqual(self.post("login", email=email, password=old_password).status_code, 401)
+        self.assertEqual(self.post("login", email=email, password=new_password).status_code, 202)
+        self.assert_locked()
+        self.assertEqual(self.post("otp/verify", code=self.code()).status_code, 200)
+
+    def test_password_reset_unknown_and_expired_or_exhausted_challenges(self):
+        self.assertEqual(self.register().status_code, 202)
+        self.assertEqual(self.post("otp/verify", code=self.code()).status_code, 200)
+        self.assertEqual(self.post("logout").status_code, 200)
+        known = self.post("password-reset/start", email="dev@example.invalid")
+        self.assertEqual(known.status_code, 202)
+        actual_code = self.code()
+        count = self.mail.call_count
+        unknown = self.post("password-reset/start", email="unknown@example.invalid")
+        self.assertEqual(unknown.status_code, known.status_code)
+        self.assertEqual(unknown.json(), known.json())
+        self.assertEqual(self.mail.call_count, count)
+        self.assertIn("shruti_otp=", unknown.headers["set-cookie"])
+        self.assertEqual(self.post("password-reset/complete", code=actual_code,
+                                   password="another-password").status_code, 400)
+        self.assert_locked()
+        self.assertEqual(self.post("password-reset/start", email="dev@example.invalid").status_code, 202)
+        code = self.code()
+        wrong = "000000" if code != "000000" else "111111"
+        for _ in range(5):
+            self.assertEqual(self.post("password-reset/complete", code=wrong,
+                                       password="another-password").status_code, 400)
+        self.assertEqual(self.post("password-reset/complete", code=code,
+                                   password="another-password").status_code, 400)
+        self.assertEqual(self.post("password-reset/start", email="dev@example.invalid").status_code, 202)
+        with self.app.state.db.connect(write=True) as c:
+            c.execute("UPDATE auth_otp_challenges SET expires=? WHERE kind='password_reset'",
+                      (int(time.time()) - 1,))
+        self.assertEqual(self.post("password-reset/complete", code=self.code(),
+                                   password="another-password").status_code, 400)
+        self.assert_locked()
+
+    def test_password_reset_disabled_in_development_and_delivery_failure_is_conditional(self):
+        self.assertEqual(self.register().status_code, 202)
+        self.assertEqual(self.post("otp/verify", code=self.code()).status_code, 200)
+        self.assertEqual(self.post("logout").status_code, 200)
+        self.mail.side_effect = OSError("fixture failure")
+        r = self.post("password-reset/start", email="dev@example.invalid")
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(self.post("password-reset/complete", code=self.code(),
+                                   password="another-password").status_code, 400)
+        self.assert_locked()
+        self.app.state.settings = replace(self.settings, origin="http://localhost:3000", local_auth=True,
+                                          email_auth=False, smtp_host="", smtp_user="",
+                                          smtp_password="", smtp_from="")
+        self.assertEqual(self.post("password-reset/start", email="dev@example.invalid").status_code, 403)
+        self.assertEqual(self.post("password-reset/complete", code="000000",
+                                   password="another-password").status_code, 403)
+
+    def test_cancel_pending_reset_is_origin_bound_and_does_not_sign_out(self):
+        self.assertEqual(self.register().status_code, 202)
+        self.assertEqual(self.post("otp/verify", code=self.code()).status_code, 200)
+        self.assertEqual(self.post("password-reset/start", email="dev@example.invalid").status_code, 202)
+        code = self.code()
+        self.assertEqual(self.client.post("/api/v1/auth/otp/cancel", json={}).status_code, 403)
+        self.assertEqual(self.client.get("/api/v1/auth/session").json()["otpPending"], "password_reset")
+        self.assertEqual(self.post("otp/cancel").status_code, 200)
+        self.assertIsNone(self.client.get("/api/v1/auth/session").json()["otpPending"])
+        self.assertEqual(self.client.get("/api/v1/workspace").status_code, 200)
+        self.assertEqual(self.post("password-reset/complete", code=code,
+                                   password="replacement-password").status_code, 400)
+
+    def test_password_reset_resend_is_rate_limited(self):
+        for _ in range(8):
+            self.assertEqual(self.post("password-reset/start", email="unknown@example.invalid").status_code, 202)
+        self.assertEqual(self.post("password-reset/start", email="unknown@example.invalid").status_code, 429)
+        self.assertEqual(self.mail.call_count, 0)
+
+    def test_logout_invalidates_pending_oauth_browser_state(self):
+        for provider in ("google", "github"):
+            started = self.client.get("/api/v1/auth/" + provider, follow_redirects=False)
+            state = parse_qs(urlsplit(started.headers["location"]).query)["state"][0]
+            self.assertEqual(self.post("logout").status_code, 200)
+            with patch("shruti_backend.auth.httpx.Client") as network:
+                callback = self.client.get("/api/v1/auth/" + provider + "/callback",
+                                           params={"code": "fixture", "state": state},
+                                           follow_redirects=False)
+                self.assertEqual(callback.status_code, 303)
+                self.assertIn("failed", callback.headers["location"])
+                network.assert_not_called()
+            self.assert_locked()
+
     def test_old_session_rejected(self):
         from shruti_backend.db import digest
         with self.app.state.db.connect(write=True) as c:

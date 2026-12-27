@@ -81,12 +81,20 @@ class VerifyOTP(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
 
+class PasswordResetStart(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class PasswordResetComplete(VerifyOTP):
+    password: str = Field(min_length=6)
+
+
 def current_user(request):
     return request.app.state.db.session(request.cookies.get(COOKIE),
                                         require_otp=not request.app.state.settings.development_auth)
 
 
-def start_otp(request, email, kind, response, owner=None, name=None, hashed=None):
+def start_otp(request, email, kind, response, owner=None, name=None, hashed=None, *, deliver=True):
     settings = request.app.state.settings
     if not settings.smtp_configured:
         raise HTTPException(503, "Email delivery is not configured.")
@@ -100,7 +108,11 @@ def start_otp(request, email, kind, response, owner=None, name=None, hashed=None
         c.execute("INSERT INTO auth_otp_challenges VALUES(?,?,?,?,?,?,?,?,0)",
                   (digest(token), code_digest, kind, owner, email, name, hashed, int(time.time()) + OTP_TTL))
     try:
-        send_otp(settings, email, code)
+        if deliver:
+            if kind == "password_reset":
+                send_otp(settings, email, code, purpose="password_reset")
+            else:
+                send_otp(settings, email, code)
     except (OSError, smtplib.SMTPException, ValueError):
         with db.connect(write=True) as c:
             c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (digest(token),))
@@ -117,30 +129,37 @@ def require_user(request: Request):
     return user
 
 
-def create_session(request, user_id, response, *, otp_verified=False):
-    token = secrets.token_urlsafe(32)
-    settings = request.app.state.settings
-    with request.app.state.db.connect(write=True) as c:
-        c.execute(
-            "DELETE FROM sessions WHERE expires<=? OR digest=?",
-            (int(time.time()), digest(request.cookies.get(COOKIE, ""))),
-        )
-        c.execute(
-            "INSERT INTO sessions VALUES(?,?,?)",
-            (digest(token), user_id, int(time.time()) + TTL),
-        )
-        if otp_verified:
-            c.execute("INSERT INTO auth_otp_sessions VALUES(?)", (digest(token),))
+def persist_session(c, request, user_id, token, *, otp_verified=False):
+    c.execute(
+        "DELETE FROM sessions WHERE expires<=? OR digest=?",
+        (int(time.time()), digest(request.cookies.get(COOKIE, ""))),
+    )
+    c.execute(
+        "INSERT INTO sessions VALUES(?,?,?)",
+        (digest(token), user_id, int(time.time()) + TTL),
+    )
+    if otp_verified:
+        c.execute("INSERT INTO auth_otp_sessions VALUES(?)", (digest(token),))
+
+
+def session_cookie(request, token, response):
     response.set_cookie(
         COOKIE,
         token,
         httponly=True,
-        secure=settings.secure_cookie,
+        secure=request.app.state.settings.secure_cookie,
         samesite="lax",
         max_age=TTL,
         path="/",
     )
     return response
+
+
+def create_session(request, user_id, response, *, otp_verified=False):
+    token = secrets.token_urlsafe(32)
+    with request.app.state.db.connect(write=True) as c:
+        persist_session(c, request, user_id, token, otp_verified=otp_verified)
+    return session_cookie(request, token, response)
 
 
 def limit_login(request, email):
@@ -226,9 +245,10 @@ def verify_otp(body: VerifyOTP, request: Request):
     key = digest(token)
     supplied = hmac.new(token.encode(), body.code.encode(), hashlib.sha256).hexdigest()
     uid = None
+    session_token = secrets.token_urlsafe(32)
     with request.app.state.db.connect(write=True) as c:
         pending = c.execute("SELECT * FROM auth_otp_challenges WHERE digest=?", (key,)).fetchone()
-        if pending:
+        if pending and pending["kind"] in ("register", "login", "github", "google"):
             if pending["expires"] <= int(time.time()) or pending["attempts"] >= 5:
                 c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
             elif not hmac.compare_digest(supplied, pending["code_digest"]):
@@ -248,9 +268,14 @@ def verify_otp(body: VerifyOTP, request: Request):
                     uid = pending["owner"]
                     if pending["kind"] == "login" and uid:
                         c.execute("INSERT OR IGNORE INTO auth_verified_emails VALUES(?,?)", (uid, now()))
+        # Keep challenge consumption and session insertion atomic. A concurrent
+        # password reset cannot revoke sessions then have this older OTP create
+        # a new authenticated session after the reset commits.
+        if uid:
+            persist_session(c, request, uid, session_token, otp_verified=True)
     if not uid:
         raise HTTPException(400, "Invalid or expired code. Start again if attempts are exhausted.")
-    response = create_session(request, uid, JSONResponse({"ok": True}), otp_verified=True)
+    response = session_cookie(request, session_token, JSONResponse({"ok": True}))
     response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
     return response
 
@@ -279,6 +304,107 @@ def login(body: Credentials, request: Request):
     return create_session(request, row["id"], JSONResponse({"ok": True}))
 
 
+@router.post("/otp/cancel")
+def cancel_otp(request: Request):
+    """Cancel only this browser's pending OTP without revoking its session."""
+    token = request.cookies.get(OTP_COOKIE, "")
+    if token and len(token) <= 100:
+        with request.app.state.db.connect(write=True) as c:
+            c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (digest(token),))
+    response = JSONResponse({"ok": True})
+    response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
+    return response
+
+
+@router.post("/password-reset/start")
+def start_password_reset(body: PasswordResetStart, request: Request):
+    """Start verified email recovery without changing a password or signing in.
+
+    Local development accounts have no mailbox proof, so recovery by supplied
+    email is intentionally unavailable. OAuth identities recover at the provider.
+    """
+    settings = request.app.state.settings
+    if not settings.email_configured:
+        raise HTTPException(403, "Email password recovery is not configured.")
+    email = normalized_email(body.email)
+    limit_login(request, email)
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(400, "Provide a valid email address.")
+    db = request.app.state.db
+    with db.connect() as c:
+        row = c.execute(
+            "SELECT u.id FROM users u JOIN auth_verified_emails v ON v.owner=u.id "
+            "WHERE u.email=? AND u.password IS NOT NULL",
+            (email,),
+        ).fetchone()
+    # Unknown/unverified accounts receive a browser-bound dummy challenge, no
+    # email. Same status and response shape; a dummy challenge can never reset
+    # an account. SMTP delivery is not promised by this generic response.
+    response = JSONResponse({"ok": True, "otpRequired": True}, status_code=202)
+    try:
+        return start_otp(request, email, "password_reset", response,
+                         owner=row["id"] if row else None, deliver=bool(row))
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        return start_otp(request, email, "password_reset", response, deliver=False)
+
+
+@router.post("/password-reset/complete")
+def complete_password_reset(body: PasswordResetComplete, request: Request):
+    settings = request.app.state.settings
+    if not settings.email_configured:
+        raise HTTPException(403, "Email password recovery is not configured.")
+    token = request.cookies.get(OTP_COOKIE, "")
+    if not token or len(token) > 100:
+        raise HTTPException(400, "Invalid or expired reset code. Start again.")
+    db = request.app.state.db
+    key = digest(token)
+    supplied = hmac.new(token.encode(), body.code.encode(), hashlib.sha256).hexdigest()
+    # Consume bad attempts under the write transaction without any expensive
+    # hashing. Only a matching, bound, still-live recovery challenge makes a
+    # password hash necessary. Recheck it atomically after hashing.
+    with db.connect(write=True) as c:
+        pending = c.execute("SELECT * FROM auth_otp_challenges WHERE digest=?", (key,)).fetchone()
+        valid = False
+        if pending and pending["kind"] == "password_reset":
+            if pending["expires"] <= int(time.time()) or pending["attempts"] >= 5:
+                c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
+            elif not pending["owner"] or not hmac.compare_digest(supplied, pending["code_digest"]):
+                if pending["attempts"] >= 4:
+                    c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
+                else:
+                    c.execute("UPDATE auth_otp_challenges SET attempts=attempts+1 WHERE digest=?", (key,))
+            else:
+                valid = True
+    if not valid:
+        raise HTTPException(400, "Invalid or expired reset code. Start again if attempts are exhausted.")
+    hashed = password_hash(body.password)
+    with db.connect(write=True) as c:
+        pending = c.execute("SELECT * FROM auth_otp_challenges WHERE digest=?", (key,)).fetchone()
+        if (not pending or pending["kind"] != "password_reset" or not pending["owner"]
+                or pending["expires"] <= int(time.time()) or pending["attempts"] >= 5
+                or not hmac.compare_digest(supplied, pending["code_digest"])):
+            raise HTTPException(400, "Invalid or expired reset code. Start again.")
+        uid = pending["owner"]
+        result = c.execute(
+            "UPDATE users SET password=? WHERE id=? AND email=? AND password IS NOT NULL "
+            "AND EXISTS(SELECT 1 FROM auth_verified_emails WHERE owner=?)",
+            (hashed, uid, pending["email"], uid),
+        )
+        if result.rowcount != 1:
+            raise HTTPException(400, "Invalid or expired reset code. Start again.")
+        # Revoke all sessions and outstanding sign-in/reset challenges for the
+        # account, including another browser's challenge. Foreign-key cascade
+        # removes corresponding OTP session markers.
+        c.execute("DELETE FROM sessions WHERE owner=?", (uid,))
+        c.execute("DELETE FROM auth_otp_challenges WHERE owner=?", (uid,))
+    response = JSONResponse({"ok": True, "signInRequired": True})
+    response.delete_cookie(COOKIE, path="/")
+    response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
+    return response
+
+
 @router.post("/logout")
 def logout(request: Request):
     with request.app.state.db.connect(write=True) as c:
@@ -291,6 +417,11 @@ def logout(request: Request):
     with request.app.state.db.connect(write=True) as c:
         c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (digest(request.cookies.get(OTP_COOKIE, "")),))
     response.delete_cookie(OTP_COOKIE, path="/api/v1/auth")
+    # OAuth state cookies are scoped to callback paths and are not visible to
+    # logout itself. Clearing both prevents a pending browser callback from
+    # silently signing the user in again; unconsumed DB states expire.
+    response.delete_cookie(STATE_COOKIE, path="/api/v1/auth/github/callback")
+    response.delete_cookie(GOOGLE_STATE_COOKIE, path=GOOGLE_CALLBACK)
     return response
 
 
