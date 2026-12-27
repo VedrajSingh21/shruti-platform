@@ -1,10 +1,12 @@
 # Live Sarvam acceptance — operator-only, staged and budget conscious
 
-**Status:** No real provider call has been made by the engineering environment.
-The connected cloud computer is signed out of Indus. The participant has a
-private Windows environment, but it is not connected to the engineering session.
-Do not confuse configured credential presence, local reservations or successful
-mock transport tests with live entitlement, balance or audio.
+**Status, Dec 27:** Direct live calls through Shruti's server adapters remain
+unverified. An authorized operator account was confirmed in Indus and a bounded
+[external provider pilot](EXTERNAL_PROVIDER_PILOT.md) obtained genuine public
+text-to-speech and transcription results. The API key is still not configured on
+the cloud engineering checkout; the operator's Windows environment remains
+separate. Do not confuse external media import, configured credentials or
+mocked HTTP tests with direct live adapter acceptance.
 
 The current [official FAQ](https://www.sarvam.ai/year-end-hackathon/faq) puts the
 cutoff at midnight between Dec 29 and Dec 30 IST; check organizer instructions
@@ -111,7 +113,4 @@ uncertainty. Actual media and confidential configuration remain private.
 Only report live results that have genuinely been obtained. See the full
 [65-workflow register](FINAL_ACCEPTANCE_MATRIX.md).
 
-**Current blocker:** verified account entitlement, current free-credit balance/
-rates and secure local operator access are missing. The two genuine demo
-recordings and independent human verdicts remain pending. The previous offline
-recordings were engineering rehearsals, not provider evidence.
+**Current blocker:** secure server-side key and private preview configuration, verified applicable preview rates, and genuine independent review remain necessary. External public-model audio and ASR were obtained, and the translation attempt failed. The complete direct-adapter editorial demo remains pending. Earlier offline recordings were engineering rehearsals; the new pilot used actual external recordings.

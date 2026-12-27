@@ -8,18 +8,20 @@
 
 A private, local-first **AI voice editorial production and verification workspace** for regional and digital newsrooms. Every language. Every voice. The same facts.
 
-**Generate with Sarvam. Verify and publish with Shruti.** (Private release workflow implemented; live provider acceptance remains pending.)
+**Generate with Sarvam. Verify and publish with Shruti.** (Private release workflow implemented; direct live-provider acceptance remains pending.)
 
 [![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
 [![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
 
-[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md) · [Developer API](docs/DEVELOPER_API.md) · [Engineering readiness](docs/FINAL_ENGINEERING_REPORT.md)
+[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md) · [Developer API](docs/DEVELOPER_API.md) · [Engineering readiness](docs/FINAL_ENGINEERING_REPORT.md) · [External provider pilot](docs/EXTERNAL_PROVIDER_PILOT.md)
 
 </div>
 
 ## Why Shruti?
 
 News organizations need to scale multilingual audio without losing editorial control over names, numbers, dates, quotes or qualifications. Shruti links each narration to an immutable source segment, editor-approved claims, versioned language scripts and exact recording bytes. A source correction invalidates only affected editions (or all editions when editorial context changes), preserving unaffected evidence after source reapproval. Transcript screens flag possible discrepancies; actual listening and editorial sign-off determine release eligibility. This is source fidelity, not independent fact-checking. The original speech debugger remains a research laboratory for investigating synthesis and transcription issues.
+
+A bounded external provider pilot produced two genuine public-model recordings and transcriptions, then exercised Shruti’s actual media tools and contextual screening. See the [pilot boundary and remaining gates](docs/EXTERNAL_PROVIDER_PILOT.md).
 
 Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are illustrative, not research recordings or provider results.
 

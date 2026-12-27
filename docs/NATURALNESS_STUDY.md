@@ -2,6 +2,8 @@
 
 Status: **protocol only; no provider performance claims or listening verdicts recorded by this document.** This is the local naturalness evidence track that sits alongside the independent semantic accuracy track. Use the same genuine recordings in both tracks when appropriate. Never treat a signal metric as proof of artificiality, correctness, or physiology.
 
+**Evidence update:** the [external public-model pilot](EXTERNAL_PROVIDER_PILOT.md) provided two real synthesized samples for local signal analysis. Neither a human breath annotation nor an independent listening preference was collected. No defect, human-likeness or improvement conclusion follows.
+
 ## Question and predeclared end points
 
 Does a carefully chosen, explicitly listened-to pause/breath-like region edit improve perceived listening comfort or naturalness **without changing approved journalistic information**?
