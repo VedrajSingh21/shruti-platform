@@ -10,20 +10,22 @@ run the automated suite.
 
 ## Workflow-by-workflow acceptance matrix
 
+Updated with [later direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) through PR #22. Automated coverage remains separately described; actual release and private-preview acceptance are not inferred.
+
 | # | Requested workflow | Automated coverage | Actual-user/live acceptance |
 |---|---|---|---|
-| 1 | Upload, play and download audio | Audio Library actual formats, range streaming, byte-identical downloads; integrated media flow and isolated browser playback | Pending an operator's real permitted recording and playback |
-| 2 | Generate speech from original user text | Voice Studio validates script versions, request bodies, job materialization, WAV bytes and failure paths | Pending real authorized Sarvam TTS |
-| 3 | Two supported voices and actual comparison | Integrated test creates two distinct provider-fixture results from one script, compares measured durations and downloads both; Comparison Lab separately measures actual PCM | Pending real two-voice generation and comparison |
-| 4 | Transcribe uploaded recording | Transcription suite covers exact multipart inputs, provider response and timing contracts, export/revision, partial failures; integrated upload + transcript | Pending real Saaras on an authorized recording |
-| 5 | Import authorized document | Document suite passes TXT/MD/DOCX/PDF bytes, rejects unreadable and unsafe content; integrated document import and original SHA-256 | Passed scoped local import of 244 bytes of actual user-provided project positioning assembled in memory into TXT; original external news document remains untested |
-| 6 | Extract critical information and manually approve | Deterministic number extraction, claim review, source approval and stale checks; mocked 105B structured evidence validated; integrated source lifecycle | Operator must review actual story; live 105B extraction still pending |
-| 7 | Translate approved story | Edition pipeline tests source pins, translation, manual binding, approval, partial failures | Pending actual Sarvam Translate and fluent editorial review |
-| 8 | Generate regional narration | Integrated translation-to-narration worker/materialization produces real local fixture bytes retained in library and release | Pending real regional-language TTS |
-| 9 | Speech verification and reviewer decision | Contextual normalization, independent review, correction, stale source, exact pinned audio/transcript; integrated release gate and decision persistence | Pending actual generated speech, actual transcript and independent listening |
-| 10 | Non-destructive edit | Actual PCM editing, preview checksum, version history, original preservation; integrated trim | Pending operator's real recording and listening |
-| 11 | Custom stress test | Custom suite planning, 4-request paired screening and separate 20-request confirmation using mocked HTTP; immutable manifests, cancellation, evidence archive | Pending budget-safe opt-in real baseline/variant TTS and ASR |
-| 12 | Export approved audio, transcripts and reports | Actual FFmpeg conversion, original bytes, subtitle exports and verified ZIP checksums; integrated release package | Local artifact correctness tested; actual-user/provider production release pending |
+| 1 | Upload, play and download audio | Audio Library actual formats, range streaming, byte-identical downloads; integrated media flow and isolated browser playback | Actual public-model WAVs streamed and byte-identically downloaded; a private consented non-WAV reference was also imported. Independent playback verdict is separate. |
+| 2 | Generate speech from original user text | Voice Studio validates script versions, request bodies, job materialization, WAV bytes and failure paths | Actual direct public-model speech from an authored fictional script generated and downloaded. Private preview remains unverified. |
+| 3 | Two supported voices and actual comparison | Integrated test creates two distinct provider-fixture results from one script, compares measured durations and downloads both; Comparison Lab separately measures actual PCM | Two actual public-model voices generated distinct WAVs from identical script and were compared using measured local features; no perceptual superiority conclusion. |
+| 4 | Transcribe uploaded recording | Transcription suite covers exact multipart inputs, provider response and timing contracts, export/revision, partial failures; integrated upload + transcript | Actual direct Saaras on generated audio yielded genuine transcript and TXT/JSON/SRT/WebVTT exports. No human-interview transcription claimed. |
+| 5 | Import authorized document | Document suite passes TXT/MD/DOCX/PDF bytes, rejects unreadable and unsafe content; integrated document import and original SHA-256 | Exact user-authored project TXT and authored fictional scanned PDF direct OCR validated; an original real news document remains untested. |
+| 6 | Extract critical information and manually approve | Deterministic number extraction, claim review, source approval and stale checks; mocked 105B structured evidence validated; integrated source lifecycle | Actual 105B source-linked extraction accepted a supported numeric candidate and rejected two unsupported candidates. QA review only, not external fact-checking. |
+| 7 | Translate approved story | Edition pipeline tests source pins, translation, manual binding, approval, partial failures | Actual English-to-Hindi direct translations for both fictional source revisions completed and QA drafts approved; independent fluent editorial review pending. |
+| 8 | Generate regional narration | Integrated translation-to-narration worker/materialization produces real local fixture bytes retained in library and release | Actual public-model regional narration generated for both source revisions; contextual numerical screening completed. |
+| 9 | Speech verification and reviewer decision | Contextual normalization, independent review, correction, stale source, exact pinned audio/transcript; integrated release gate and decision persistence | Actual contextual screening matched the two Hindi numerical values 150 and 175; one rejected segment timing response remains retained. Independent human judgment/release still blocked. |
+| 10 | Non-destructive edit | Actual PCM editing, preview checksum, version history, original preservation; integrated trim | Actual gain-adjusted derivative saved with original checksum retained; no perceptual improvement or semantic safety conclusion inferred. |
+| 11 | Custom stress test | Custom suite planning, 4-request paired screening and separate 20-request confirmation using mocked HTTP; immutable manifests, cancellation, evidence archive | Controlled private-preview baseline/variant trial still blocked pending verified entitlement/rates and reviewed affordable requests. |
+| 12 | Export approved audio, transcripts and reports | Actual FFmpeg conversion, original bytes, subtitle exports and verified ZIP checksums; integrated release package | Actual provider audio/transcripts/subtitles and stored evidence PDF downloads verified. Genuine approved production ZIP still blocked by independent review. |
 | 13 | Restart and recover | Integrated test closes and reopens app against same DB and fresh sign-in, downloads original document, audio, release again; shared workers tested for interrupted jobs | Verified on disposable fixtures; repeat with operator's actual workspace |
 | 14 | Deny unauthorized access | Cross-account tests across audio, jobs, imports, stories, editions, verification, agent and exports; integrated second account receives 404 | Verified on disposable accounts; hosted isolation not independently tested |
 | 15 | Provider outage | Integrated HTTP read timeout persists failed unknown outcome without output or retry across restart; foundation tests cover 429, malformed success, interrupted dispatch | Verified simulated outage; no live provider fault injection necessary |
@@ -73,7 +75,7 @@ or human-reviewed results.
 
 ## Separate real acceptance runbook (operator-controlled)
 
-The following is an acceptance plan, not a record of completed live calls. The
+The following historical acceptance plan describes the pre-live procedure. Public direct acceptance was subsequently completed; see the current columns above and [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md), rather than replaying requests. The
 implementation session did not have a provider account with independently
 verified balance/model rates, current zero-billing confirmation, or an original
 news document/recording supplied as a file. A separate disposable offline check
