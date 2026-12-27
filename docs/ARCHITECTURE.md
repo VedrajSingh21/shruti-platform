@@ -85,3 +85,30 @@ private history is retained. Standalone PDF evidence exports, staged provider
 operation allowlists, email recovery and guided views add no external
 publication or billing. See [live acceptance](LIVE_ACCEPTANCE.md),
 [naturalness study](NATURALNESS_STUDY.md), and [security review](SECURITY_REVIEW.md).
+
+
+### End-to-end product map
+
+```mermaid
+flowchart TD
+  I[Import approved source / record / upload] --> N[Newsroom and Speech Atlas]
+  N --> E[Editorial intelligence and claim review]
+  E --> T[Approved multilingual script]
+  T --> S[Voice Studio / configured Sarvam TTS]
+  S --> L[Shared private Audio Library]
+  I --> L
+  L --> A[Transcription and contextual verification]
+  L --> B[Voice Anatomy / reference profiles / comparison]
+  B --> C[Localized non-destructive refinement]
+  C --> L
+  B --> D[Independent masked listening]
+  A --> R[Current evidence and distinct editorial reviewer]
+  D --> R
+  R --> P[Private approved production package]
+  N --> Q[Controlled Beta Lab and typed editorial agent]
+  Q --> L
+```
+
+This is an architecture and intended workflow, not a claim of live-provider
+acceptance or external CMS publishing. Every professional claim must reference
+actual data, versioned inputs and real review evidence.

@@ -32,6 +32,11 @@ class ProductionExportTest(unittest.TestCase):
         for key in ("transport","budget"):
             v=f.prepare_script(key,"en-IN")
             a,_=f.attach(v)
+            if key=="transport":
+                f.assert_ok(f.review(v,a,who="owner",note="Isolated owner fixture review"),201)
+                blocked=f.assert_ok(f.post("owner",f.base+"/production-release-plan",{"languages":["en-IN"]}))
+                self.assertFalse(blocked["ready"])
+                self.assertIn("needs_independent_review",[x["state"] for x in blocked["blockers"]])
             f.assert_ok(f.review(v,a,note="Artificial fixture only"),201)
         plan=f.assert_ok(f.post("owner",f.base+"/production-release-plan",{"languages":["en-IN"]}))
         self.assertTrue(plan["ready"],plan["blockers"])

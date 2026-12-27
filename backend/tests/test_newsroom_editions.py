@@ -293,7 +293,7 @@ class EditionTest(unittest.TestCase):
         ver = g["verifications"][0]
         self.assertEqual(ver["status"], "completed")
         self.assertIn("150", ver["transcript"])
-        self.independent_review(e["id"], g, ver)
+        reviewer = self.independent_review(e["id"], g, ver)
         self.assertEqual(
             self.calls, ["/translate", "/text-to-speech", "/speech-to-text"]
         )
@@ -322,6 +322,7 @@ class EditionTest(unittest.TestCase):
             201,
         )
         self.assertTrue(self.get("/editions/" + e["id"])["stale"])
+        self.assertEqual(reviewer.get("/api/v1/newsroom/editions/" + e["id"] + "/generations/" + g["id"] + "/review-audio").status_code, 409)
         self.post(
             "/editions/" + e["id"] + "/generate",
             {**body, "idempotency_key": "stale-generation"},
