@@ -50,4 +50,20 @@ jobs:
         working-directory: frontend
       - run: node --test tests/*.test.mjs
         working-directory: frontend
+      - run: python scripts/export_developer_schema.py --check
       - run: python scripts/check_public_tree.py
+      - name: Install isolated browser test runtime (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Offline browser workflow checks (Linux)
+        if: runner.os == 'Linux'
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          python scripts/smoke_routes.py
+          python scripts/smoke_workspace.py
+          python scripts/smoke_production.py
+          python scripts/smoke_playground.py
