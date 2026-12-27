@@ -25,7 +25,7 @@ const blank=(n:number):Claim=>({key:"claim"+n,kind:"number",value:"",binding:"",
 const consent={permits_provider_processing:true,confirms_free_credits_and_no_billing:true};
 const endpoint="/verification";
 
-export function SpeechVerificationWorkspace({assetId,storyId,variantId}:{assetId?:string;storyId?:string;variantId?:string}){
+export function SpeechVerificationWorkspace({assetId,storyId,variantId,runId}:{assetId?:string;storyId?:string;variantId?:string;runId?:string}){
   const [gens,setGens]=useState<Gen[]>([]),[generation,setGeneration]=useState(""),[asset,setAsset]=useState(assetId||"");
   const [stories,setStories]=useState<StoryListing[]>([]),[story,setStory]=useState(storyId||""),[variant,setVariant]=useState(variantId||""),[detail,setDetail]=useState<StoryDetail|null>(null);
   const [claims,setClaims]=useState<Claim[]>([blank(1)]),[dateOrder,setDateOrder]=useState(""),[share,setShare]=useState(false);
@@ -47,6 +47,7 @@ export function SpeechVerificationWorkspace({assetId,storyId,variantId}:{assetId
     api<{items:StoryListing[]}>("/newsroom/stories").then(r=>{if(active)setStories(r.items);}).catch(e=>setNotice(e.message));
     const timer=setTimeout(()=>{if(active){void caps().catch(e=>setNotice(e.message));void list().catch(e=>setNotice(e.message));}},0);return()=>{active=false;clearTimeout(timer);};
   },[assetId,caps,list]);
+  useEffect(()=>{if(!runId)return;let active=true;api<Verification>(endpoint+"/"+runId).then(r=>{if(active)setRun(r);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[runId]);
   useEffect(()=>{if(!story)return;let active=true;api<StoryDetail>("/newsroom/stories/"+story).then(r=>{if(active)setDetail(r);}).catch(e=>setNotice(e.message));return()=>{active=false;};},[story]);
   useEffect(()=>{if(!asset)return;let active=true;api<{items:TranscriptListing[]}>("/transcripts?limit=100").then(r=>{if(active)setTranscripts(r.items.filter(t=>t.asset_id===asset));}).catch(e=>setNotice(e.message));return()=>{active=false;};},[asset]);
   async function action(fn:()=>Promise<void>){setBusy(true);setNotice("");try{await fn();}catch(e){setNotice(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}}

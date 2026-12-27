@@ -7,7 +7,7 @@ import { SpeechVerificationWorkspace } from "@/components/speech-verification-wo
 function Tool() {
   const q=useSearchParams();
   const id=(name:string)=>{const value=q.get(name);return value&&/^[a-f0-9]{32}$/.test(value)?value:undefined;};
-  return <SpeechVerificationWorkspace assetId={id("asset")} storyId={id("story")} variantId={id("variant")}/>;
+  return <SpeechVerificationWorkspace assetId={id("asset")} storyId={id("story")} variantId={id("variant")} runId={id("run")}/>;
 }
 export default function VerificationPage(){
   return <AppShell><div className="space-y-5">

@@ -16,6 +16,7 @@ type Script = {id:string;workspace:string;current_version:number;revision:Draft&
 type Listing = {id:string;title:string;current_version:number};
 type JobPart = {ordinal:number;position:number;part:number; input:Segment&{model:string;sample_rate:number}; audio_asset:string|null;storage_error:string|null;job:{id:string;status:string;error_code:string|null;outcome_unknown:boolean;replay_blocked:boolean;receipt?:{warning_count?:number}|null}};
 type Generation = {id:string;script_id:string;revision_id:string;parent:string|null;status:string;assembled_asset:string|null;assembly_error:string|null;completed_parts:number;failed_parts:number;parts:JobPart[]};
+type ProfilePreset = {model:string;language:string;voice:string;pace:number;pitch:number;loudness:number;sample_rate:number};
 type Plan = {parts:{position:number;part:number;input:Segment}[];requests:number;characters:number;remaining_local_request_slots:number};
 const field="rounded-lg border border-[#C8BCAB] bg-white px-3 py-2 text-sm";
 const blank:Segment={text:"",language:"hi-IN",voice:"shubh",pace:1,pitch:0,loudness:1};
@@ -31,6 +32,7 @@ export function VoiceStudio(){
   const [existing,setExisting]=useState<LibraryAsset|null>(null);
   const [historyPage,setHistoryPage]=useState(0);
   const [comparison,setComparison]=useState<string[]>([]);
+  const [linkedPreset,setLinkedPreset]=useState<ProfilePreset|null>(null);
   const savingRef=useRef(false), lastSaved=useRef(""), scriptRef=useRef<Script|null>(null), keyRef=useRef({fingerprint:"",key:""});
   const spec=caps?.models[draft.model];
   const fingerprint=JSON.stringify({draft,selected,voiceBatch});
@@ -42,6 +44,9 @@ export function VoiceStudio(){
     const r=await api<{items:Generation[]}>("/studio/generations?limit=20&offset="+historyPage*20);setHistory(r.items);
   },[historyPage]);
   useEffect(()=>{void api<Caps>("/studio/models").then(setCaps).catch(e=>setNotice(e.message));const t=setTimeout(()=>{void reload().catch(e=>setNotice(e.message));void refreshHistory().catch(e=>setNotice(e.message));},0);return()=>clearTimeout(t);},[reload,refreshHistory]);
+  useEffect(()=>{const q=new URLSearchParams(window.location.search),profile=q.get("profile"),preset=q.get("preset");if(!profile||!preset||! /^[a-f0-9]{32}$/.test(profile)||! /^[a-f0-9]{32}$/.test(preset))return;let active=true;
+    api<ProfilePreset>("/profiles/"+profile+"/presets/"+preset).then(p=>{if(active)setLinkedPreset(p);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
+  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("script");if(!id||! /^[a-f0-9]{32}$/.test(id))return;let active=true;api<Script>("/studio/scripts/"+id).then(r=>{if(!active)return;scriptRef.current=r;setScript(r);const value=copyDraft(r.revision);lastSaved.current=JSON.stringify(value);setDraft(value);setSaved("Saved revision "+r.current_version);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
   const activeHistory=history.some(g=>g.status==="processing");
   useEffect(()=>{if(!activeHistory)return;const timer=setInterval(()=>void refreshHistory().catch(e=>setNotice(e.message)),2500);return()=>clearInterval(timer);},[refreshHistory,activeHistory]);
 
@@ -69,6 +74,16 @@ export function VoiceStudio(){
     return()=>clearTimeout(timer);
   },[valid,conflict,busy,saving,draft,save,saveFailed]);
 
+  function applyProfilePreset(){
+    if(!linkedPreset||!caps)return;
+    const p=linkedPreset,m=caps.models[p.model];
+    if(!m||!m.languages.includes(p.language)||!voicesFor(m,p.language).includes(p.voice)||!m.sample_rates.includes(p.sample_rate)||!(["pace","pitch","loudness"] as const).every(k=>Number.isFinite(p[k])&&p[k]>=m[k][0]&&p[k]<=m[k][1])){
+      setNotice("This saved preset is no longer supported by the configured model.");return;
+    }
+    if(script&&!window.confirm("Apply these settings as a new revision of the current script? Its previous version stays unchanged."))return;
+    setDraft(d=>({...d,model:p.model,sample_rate:p.sample_rate,segments:d.segments.map(seg=>({...seg,language:p.language,voice:p.voice,pace:p.pace,pitch:p.pitch,loudness:p.loudness}))}));
+    setVoiceBatch([]);setSelected([]);setPlan(null);setConsent(false);setNotice("Provider-supported production settings applied. This is not a voice clone; no provider request was made.");setLinkedPreset(null);
+  }
   function update(i:number,p:Partial<Segment>){setDraft(d=>({...d,segments:d.segments.map((s,j)=>j===i?{...s,...p}:s)}));setConsent(false);}
   function modelChange(model:string){
     const m=caps?.models[model];if(!m)return;
@@ -107,6 +122,7 @@ export function VoiceStudio(){
   }
   const commonVoices=spec?.voices.filter(v=>draft.segments.filter((_,i)=>!selected.length||selected.includes(i)).every(p=>voicesFor(spec,p.language).includes(v)))||[];
   return <div className="space-y-5">
+    {linkedPreset&&<Card className="p-4 space-y-2"><h2 className="font-semibold text-sm">Saved voice-profile preset</h2><p className="text-xs">Verified server-side saved settings: {linkedPreset.model} · {linkedPreset.language} · {linkedPreset.voice} · pace {linkedPreset.pace}. Apply to the draft only; not a cloned voice.</p><Button variant="outline" disabled={!caps||busy||saving} onClick={applyProfilePreset}>Apply saved production preset</Button></Card>}
     <Card className="p-5 space-y-4">
       <div className="flex flex-wrap justify-between gap-2 items-center"><div><h2 className="font-semibold text-sm">Production script workspace</h2><p className="text-xs text-[#625A50]">Your scripts, revisions and real recordings are kept privately. Every paragraph can have its own language and supported speaker.</p></div><Button variant="outline" disabled={busy||saving} onClick={()=>{if(JSON.stringify(draft)!==lastSaved.current&&draft.title&&!window.confirm("Discard unsaved changes?"))return;scriptRef.current=null;setScript(null);lastSaved.current="";setDraft({...empty,segments:[{...blank}]});setSaved("");setSelected([]);setVoiceBatch([]);setConsent(false);setConflict(false);}}>New script</Button></div>
       <div className="flex flex-wrap gap-2"><select aria-label="Saved scripts" className={field} value={script?.id||""} disabled={busy||saving} onChange={e=>{const id=e.target.value;if(id){if(JSON.stringify(draft)!==lastSaved.current&&draft.title&&!window.confirm("Discard unsaved changes?"))return;void run(async()=>open(await api<Script>("/studio/scripts/"+id)));}}}><option value="">Open saved script</option>{list.map(s=><option key={s.id} value={s.id}>{s.title} · v{s.current_version}</option>)}</select>
