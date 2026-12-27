@@ -9,35 +9,38 @@ import { MynaLogo } from "./myna-logo";
 import { cn } from "@/lib/utils";
 
 const SEARCH_CATALOG = [
+  { group: "Labs", label: "Beta Testing Lab", sub: "Build and run approved controlled speech suites", href: "/labs/beta" },
+  { group: "Newsroom", label: "Editorial Agent", sub: "Plan and execute scoped editorial operations", href: "/hub/editorial-agent" },
+  { group: "Newsroom", label: "Production Exports", sub: "Private audio, evidence and release packages", href: "/reports/production" },
   { group: "Newsroom", label: "Editorial workspace", sub: "Source, language editions, review and corrections", href: "/dashboard" },
   {
     group: "Datasets",
-    label: "Indian Speech Reliability",
-    sub: "Hindi & English • Currency, dates, OTPs, code-mixed",
+    label: "Speech Atlas",
+    sub: "Search owned recordings, datasets and private resources",
     href: "/hub/datasets",
   },
   {
     group: "Datasets",
     label: "Human Speech References",
-    sub: "Studio condenser human reference recordings",
+    sub: "Create authorized, measured voice profiles",
     href: "/hub/profiles",
   },
   {
     group: "Datasets",
     label: "Breath & Pause Annotations",
-    sub: "Annotated breath and pause events",
+    sub: "Inspect and annotate audio you select",
     href: "/labs/anatomy",
   },
   {
     group: "Benchmarks",
     label: "Indian Speech Reliability Suite",
-    sub: "Controlled Indian-language pronunciation checks",
+    sub: "Open the existing fictional benchmark protocol",
     href: "/labs/stress",
   },
   {
     group: "Benchmarks",
     label: "Breath Variability Benchmark",
-    sub: "Breath duration & intensity variance",
+    sub: "Open the breath measurement tools",
     href: "/labs/stress#breath",
   },
   {
@@ -79,7 +82,7 @@ const NAV_ITEMS: NavItem[] = [
     id: "hub",
     label: "Research",
     href: "/hub/datasets",
-    matchPrefixes: ["/hub/datasets", "/hub/profiles", "/hub/models", "/hub/experiments"],
+    matchPrefixes: ["/hub/datasets", "/hub/profiles", "/hub/models", "/hub/experiments", "/hub/editorial-agent"],
   },
   {
     id: "benchmarks",

@@ -59,7 +59,7 @@ const DOCK_ITEMS: DockItem[] = [
     label: "Test",
     href: "/labs/stress",
     icon: FlaskConical,
-    matchPrefixes: ["/labs/stress"],
+    matchPrefixes: ["/labs/stress", "/labs/beta"],
   },
   {
     label: "Compare",
@@ -94,7 +94,7 @@ function getHeaderContext(pathname: string) {
   if (pathname.startsWith("/verification") || pathname.startsWith("/refinement")) return {breadcrumb:"Speech tools",tabs:[{label:"Library",href:"/library"},{label:"Verification",href:"/verification"},{label:"Refinement",href:"/refinement"},{label:"Anatomy",href:"/labs/anatomy"},{label:"Compare",href:"/labs/comparison"}]};
   if (pathname.startsWith("/library") || pathname.startsWith("/transcription")) return {breadcrumb:"Audio Library",tabs:[{label:"Library",href:"/library"},{label:"Transcription",href:"/transcription"},{label:"Studio",href:"/studio"}]};
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/newsroom")) {
-    return { breadcrumb: "Newsroom", tabs: [{label:"Editorial desk",href:"/dashboard"},{label:"Voice studio",href:"/studio"},{label:"Research",href:"/hub/datasets"}] };
+    return { breadcrumb: "Newsroom", tabs: [{label:"Editorial desk",href:"/dashboard"},{label:"Voice studio",href:"/studio"},{label:"Research",href:"/hub/datasets"},{label:"Editorial agent",href:"/hub/editorial-agent"},{label:"Release packages",href:"/reports/production"}] };
   }
   if (pathname.startsWith("/hub")) {
     return {
@@ -104,6 +104,7 @@ function getHeaderContext(pathname: string) {
         { label: "Benchmarks", href: "/hub/benchmarks" },
         { label: "Models", href: "/hub/models" },
         { label: "Profiles", href: "/hub/profiles" },
+        { label: "Editorial agent", href: "/hub/editorial-agent" },
       ],
     };
   }
@@ -114,6 +115,7 @@ function getHeaderContext(pathname: string) {
         { label: "Workspace", href: "/dashboard" },
         { label: "Anatomy", href: "/labs/anatomy" },
         { label: "Stress Lab", href: "/labs/stress" },
+        { label: "Beta Lab", href: "/labs/beta" },
         { label: "Compare", href: "/labs/comparison" },
         { label: "Studio", href: "/studio" },
       ],
@@ -124,6 +126,7 @@ function getHeaderContext(pathname: string) {
     tabs: [
       { label: "Docs", href: "/docs" },
       { label: "Reports", href: "/reports" },
+      { label: "Production exports", href: "/reports/production" },
       { label: "API Playground", href: "/api-playground" },
     ],
   };

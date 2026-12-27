@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { Download } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -51,6 +52,7 @@ export default function ReportsPage() {
           }
         />
 
+        <Link href="/reports/production" className="text-sm underline text-[#75492F]">Open private production & editorial release packages</Link>
         {notice&&<p role="status" className="text-xs text-[#986443]">{notice}</p>}
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="p-5 space-y-2">

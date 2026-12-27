@@ -7,6 +7,8 @@ export default function SpeechAtlasPage(){
       <Link className="underline" href="/hub/profiles">Voice profiles</Link>
       <Link className="underline" href="/hub/benchmarks">Benchmarks</Link>
       <Link className="underline" href="/hub/experiments">Experiments</Link>
+      <Link className="underline" href="/labs/beta">Beta testing</Link>
+      <Link className="underline" href="/hub/editorial-agent">Editorial agent</Link>
       <Link className="underline" href="/hub/datasets/legacy">Existing research datasets</Link>
     </nav>
     <SpeechAtlasWorkspace/>

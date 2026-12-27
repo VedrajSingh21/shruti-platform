@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Play, ShieldAlert } from "lucide-react";
@@ -50,6 +51,7 @@ export default function VoiceStressLabPage() {
 
   return (
     <AppShell>
+      <div className="mb-4"><Link className="text-sm underline text-[#75492F]" href="/labs/beta">Open custom Beta Testing Lab</Link></div>
       <div className="space-y-6">
         <SectionHeader
           eyebrow="Pillar 03 • Controlled Testing"
