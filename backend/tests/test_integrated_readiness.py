@@ -206,13 +206,22 @@ class IntegratedReadinessTest(unittest.TestCase):
             self.assertFalse(plan["ready"])
             # Tests exercise the explicit consent route only. No real listening
             # verdict is produced by these synthetic transport fixtures.
-            self.post(a, path + "/listen-review", {
+            approval_body = {
                 "generation_id": g["id"], "verification_id": v["id"],
                 "audio_checksum": g["audio_checksum"], "transcript_checksum": v["transcript_checksum"],
                 "decision": "approved", "confirms_listened_to_exact_audio": True,
                 "confirms_claim_and_pronunciation_review": True,
                 "note": "Software fixture approval only; not human speech evidence"
-            })
+            }
+            self.post(a, path + "/listen-review", approval_body, 403)
+            invitation = self.post(a, base + "/invites", {"role":"reviewer","confirms_private_story_access":True}, 201)
+            with TestClient(create_app(self.settings), base_url=self.settings.origin) as reviewer:
+                self.register(reviewer, "independent-reviewer")
+                self.post(reviewer, "/newsroom/invites/claim", {"code":invitation["code"]})
+                self.post(reviewer, path + "/listen-review", approval_body, 409)
+                reviewed_audio = self.get(reviewer, path + "/generations/" + g["id"] + "/review-audio").content
+                self.assertEqual(reviewed_audio, audio)
+                self.post(reviewer, path + "/listen-review", approval_body)
             plan = self.post(a, base + "/production-release-plan", {"languages": ["hi-IN"]})
             self.assertTrue(plan["ready"], plan["blockers"])
             release = self.post(a, base + "/production-releases", {
@@ -255,6 +264,19 @@ class IntegratedReadinessTest(unittest.TestCase):
                           path, "/audio/" + g["assembled_asset"], "/releases/" + rid + "/download",
                           "/jobs/" + jid):
                     self.get(b, p, 404)
+
+    def test_stage_rejects_other_operation_without_reservation(self):
+        settings = replace(self.settings, foundation_operations=("speech_recognition",))
+        with TestClient(create_app(settings), base_url=settings.origin) as client:
+            self.register(client)
+            wid = self.post(client, "/workspaces", {"name": "Scoped fixture"}, 201)["id"]
+            self.post(client, "/jobs/submit", {
+                "workspace_id":wid, "idempotency_key":"scope-rejected",
+                "input":{"operation":"translation", "text":"Scope fixture.", "source_language":"en-IN", "target_language":"hi-IN"},
+                **self.consent,
+            }, 403)
+            with client.app.state.db.connect() as conn:
+                self.assertEqual(jobs.reserved_calls(conn), 0)
 
     def test_two_voice_materialization_library_comparison_edit_and_transcript(self):
         with TestClient(create_app(self.settings), base_url=self.settings.origin) as a:

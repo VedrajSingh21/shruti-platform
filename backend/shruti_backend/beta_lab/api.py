@@ -15,8 +15,8 @@ from ..db import dumps
 from ..foundation.contracts import Id
 from ..foundation.jobs import reserved_calls
 from ..foundation.capabilities import registry
-from . import service as s
-from .contracts import Approval, Correction, CSVImport, Pilot, Plan, Review, Suite
+from . import acoustic, service as s
+from .contracts import AcousticPair, Approval, Correction, CSVImport, Pilot, Plan, Review, Suite
 
 router=APIRouter(prefix="/api/v1/beta-lab",tags=["Beta testing lab"])
 User=Depends(require_user)
@@ -104,10 +104,32 @@ def correction(rid:Id,body:Correction,request:Request,user=User):
         return s.corrected_suite(c,request.app.state.settings,user,rid,body)
 
 
+@router.post("/runs/{rid}/acoustic", status_code=201)
+def measure_pair(rid:Id,body:AcousticPair,request:Request,user=User):
+    return acoustic.measure(request.app.state.db,request.app.state.settings,user["id"],rid,body)
+
+
+@router.get("/runs/{rid}/acoustic")
+def acoustic_pairs(rid:Id,request:Request,user=User):
+    with request.app.state.db.connect() as c:
+        return {"items":acoustic.list_for_run(c,user["id"],rid)}
+
+
+def report_with_listening(c,uid,rid):
+    from ..comparison_lab.blind import owner_history
+    report=s.view(c,uid,rid)
+    # Live human review history remains independent of the immutable acoustic
+    # snapshot. Include current authorized judgments in explicit report exports.
+    report["acoustic_listening"]=[{"acoustic_report_id":a["id"],"comparison_id":a["comparison_id"],
+            "blind_sessions":owner_history(c,uid,a["comparison_id"])}
+            for a in report["acoustic_reports"] if a["comparison_id"]]
+    return report
+
+
 @router.get("/runs/{rid}/report")
 def report(rid:Id,request:Request,user=User):
     with request.app.state.db.connect() as c:
-        return s.view(c,user["id"],rid)
+        return report_with_listening(c,user["id"],rid)
 
 
 @router.get("/runs/{rid}/export")
@@ -118,7 +140,7 @@ def export(rid:Id,request:Request,user=User):
     try:
         target=Path(folder.name)/"beta.zip"
         with request.app.state.db.connect() as c:
-            report=s.view(c,user["id"],rid)
+            report=report_with_listening(c,user["id"],rid)
             audio={}
             for t in report["trials"]:
                 for part in t["generation_parts"]:

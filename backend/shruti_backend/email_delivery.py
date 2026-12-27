@@ -4,13 +4,13 @@ import ssl
 from email.message import EmailMessage
 
 
-def send_otp(settings, email, code):
+def send_otp(settings, email, code, *, purpose="sign-in"):
     message = EmailMessage()
     message["From"] = settings.smtp_from
     message["To"] = email
-    message["Subject"] = "Your Shruti sign-in code"
+    message["Subject"] = "Your Shruti password reset code" if purpose == "password_reset" else "Your Shruti sign-in code"
     message.set_content(
-        "Your Shruti verification code is: " + code
+        ("Your Shruti password reset code is: " if purpose == "password_reset" else "Your Shruti verification code is: ") + code
         + "\n\nIt expires in 10 minutes. Enter it only in the browser where you started."
         + "\nIf you did not request this, ignore this email. Never share the code."
     )

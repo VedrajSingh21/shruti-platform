@@ -6,6 +6,16 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+LIVE_OPERATIONS = ("speech_generation", "speech_recognition", "translation", "llm_reasoning", "document_processing")
+
+
+def selected_operations(raw: str) -> tuple[str, ...]:
+    if not raw.strip():
+        return LIVE_OPERATIONS
+    values = tuple(dict.fromkeys(x.strip() for x in raw.split(",") if x.strip()))
+    if not values or any(x not in LIVE_OPERATIONS for x in values):
+        raise ValueError("SHRUTI_FOUNDATION_OPERATIONS must contain known operation names.")
+    return values
 
 
 def load_dotenv(env_path: Path | None = None) -> None:
@@ -77,6 +87,7 @@ class Settings:
     preview_voice_two_language: str = "hi-IN"
     asr_batch_storage_host: str = field(default="", repr=False)
     asr_batch_free_credits: bool = False
+    foundation_operations: tuple[str, ...] = LIVE_OPERATIONS
 
     @classmethod
     def load(cls, env_path: Path | None = None):
@@ -132,6 +143,7 @@ class Settings:
             os.getenv("SARVAM_TTS_VOICE_TWO_LANGUAGE", "hi-IN").strip(),
             os.getenv("SHRUTI_ASR_BATCH_STORAGE_HOST", "").strip(),
             os.getenv("SHRUTI_ASR_BATCH_FREE_CREDITS_CONFIRMED", "0") == "1",
+            selected_operations(os.getenv("SHRUTI_FOUNDATION_OPERATIONS", "")),
         )
 
     @property

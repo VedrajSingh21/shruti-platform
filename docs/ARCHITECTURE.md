@@ -73,3 +73,42 @@ Voice reference profiles aggregate local acoustic analyses from documented, auth
 Beta Lab persists private suite definitions, immutable request plans, trial job identifiers, exact source audio and original provider transcript evidence. The shared worker advances approved bounded trials after restarts, but never creates live requests if the account/configuration gate is off. Request slots are not Sarvam credit balances. Human listening attestation is separate from automated screening.
 
 The editorial agent persists scoped sessions and exact tool proposals; only separately approved operations can invoke their allowed service contracts. Optional provider reasoning returns validated proposals, never arbitrary commands or editorial approvals. Production artifacts snapshot actual bytes and checksums, revalidate current release prerequisites before storing a version, and retain past releases privately. No outside publication is automatic. See [Beta Lab](BETA_LAB.md), [Editorial agent](EDITORIAL_AGENT.md), and [Production exports](PRODUCTION_EXPORTS.md).
+
+
+## Schema v16 — independent listening and acoustic evidence
+
+Additive schema: current edition reviewer audio-delivery records, anonymous
+comparison listening sessions, and Beta pair acoustic reports. New release
+creation requires separate reviewer identity, current authorization and exact
+pinned evidence; opening audio is not proof of a listening judgment. Existing
+private history is retained. Standalone PDF evidence exports, staged provider
+operation allowlists, email recovery and guided views add no external
+publication or billing. See [live acceptance](LIVE_ACCEPTANCE.md),
+[naturalness study](NATURALNESS_STUDY.md), and [security review](SECURITY_REVIEW.md).
+
+
+### End-to-end product map
+
+```mermaid
+flowchart TD
+  I[Import approved source / record / upload] --> N[Newsroom and Speech Atlas]
+  N --> E[Editorial intelligence and claim review]
+  E --> T[Approved multilingual script]
+  T --> S[Voice Studio / configured Sarvam TTS]
+  S --> L[Shared private Audio Library]
+  I --> L
+  L --> A[Transcription and contextual verification]
+  L --> B[Voice Anatomy / reference profiles / comparison]
+  B --> C[Localized non-destructive refinement]
+  C --> L
+  B --> D[Independent masked listening]
+  A --> R[Current evidence and distinct editorial reviewer]
+  D --> R
+  R --> P[Private approved production package]
+  N --> Q[Controlled Beta Lab and typed editorial agent]
+  Q --> L
+```
+
+This is an architecture and intended workflow, not a claim of live-provider
+acceptance or external CMS publishing. Every professional claim must reference
+actual data, versioned inputs and real review evidence.

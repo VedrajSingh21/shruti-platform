@@ -16,14 +16,25 @@ export default function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [otpRequired, setOtpRequired] = useState(false);
+  const [resetStage, setResetStage] = useState<"request" | "verify" | null>(null);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean} | null>(null);
+  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean} | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault(); setLoading(true); setError(null);
+    e.preventDefault(); setLoading(true); setError(null); setNotice(null);
     try {
-      if (otpRequired) { await api("/auth/otp/verify", {code}); router.push("/dashboard"); }
+      if (resetStage === "request") {
+        await api("/auth/password-reset/start", {email});
+        setResetStage("verify"); setCode(""); setPassword(""); setConfirmPassword("");
+      } else if (resetStage === "verify") {
+        if (password !== confirmPassword) throw Error("The new passwords do not match.");
+        await api("/auth/password-reset/complete", {code,password});
+        setResetStage(null); setOtpRequired(false); setCode(""); setPassword(""); setConfirmPassword("");
+        setNotice("Password reset. Previous sessions were revoked. Sign in again.");
+      } else if (otpRequired) { await api("/auth/otp/verify", {code}); router.push("/dashboard"); }
       else {
         const result = await api<{otpRequired?:boolean}>("/auth/login",{email,password});
         if (result.otpRequired) { setOtpRequired(true); setPassword(""); }
@@ -33,14 +44,23 @@ export default function SignInPage() {
     catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}
     finally{setLoading(false);}
   };
+  const cancelChallenge = async () => {
+    setLoading(true); setError(null); setNotice(null);
+    try {
+      await api("/auth/otp/cancel", {});
+      setOtpRequired(false); setResetStage(null); setCode(""); setPassword(""); setConfirmPassword("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to cancel the code."); }
+    finally { setLoading(false); }
+  };
   const openProvider = (provider: "github" | "google") => window.location.assign(new URL("/api/v1/auth/" + provider, window.location.origin).href);
   React.useEffect(() => {
     const controller = new AbortController();
     const auth = new URLSearchParams(window.location.search).get("auth");
-    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
       .then(s => {
         setMethods(s);
-        if (s.otpPending && s.otpPending !== "register") setOtpRequired(true);
+        if (s.otpPending === "password_reset" && s.emailVerificationRequired) setResetStage("verify");
+        else if (s.otpPending && s.otpPending !== "register" && s.otpPending !== "password_reset") setOtpRequired(true);
         else if (auth) setError(auth.includes("unconfigured") ? "This sign-in provider is not configured." : "Sign-in was canceled or failed. Please try again.");
       })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
@@ -74,21 +94,43 @@ export default function SignInPage() {
             Developer Access
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[#292923]">
-            Sign in to Shruti
+            {resetStage ? "Reset your password" : "Sign in to Shruti"}
           </h1>
           <p className="text-xs text-[#5C594F]">
             Access your voice datasets, acoustic profiles, and evaluation workspace.
           </p>
         </div>
 
-        {otpRequired ? (
+        {notice && <p role="status" className="mt-4 rounded-lg border border-[#D8CEC0] bg-white p-3 text-sm text-[#476148]">{notice}</p>}
+        {resetStage ? (
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            {resetStage === "request" ? <>
+              <p className="text-sm">Recovery is available for verified Shruti email accounts. Google and GitHub accounts recover directly through their providers.</p>
+              <label htmlFor="reset-email" className="block text-sm font-medium">Account email</label>
+              <input id="reset-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-2 text-sm focus:border-[#986443] focus:outline-none" />
+              <Button type="submit" className="w-full" disabled={loading || !methods?.emailVerificationRequired}>{loading ? "Requesting..." : "Request reset code"}</Button>
+            </> : <>
+              <p className="text-sm">If an eligible verified account exists and delivery succeeded, a six-digit password reset code was sent. It expires after 10 minutes. Return to this browser to enter it.</p>
+              <label htmlFor="reset-code" className="block text-sm font-medium">Password reset code</label>
+              <input id="reset-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-3 text-lg tracking-widest focus:border-[#986443] focus:outline-none" />
+              <label htmlFor="new-password" className="block text-sm font-medium">New password (at least 6 characters)</label>
+              <input id="new-password" type="password" autoComplete="new-password" required minLength={6} value={password} onChange={e=>setPassword(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-2 text-sm focus:border-[#986443] focus:outline-none" />
+              <label htmlFor="confirm-new-password" className="block text-sm font-medium">Confirm new password</label>
+              <input id="confirm-new-password" type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-2 text-sm focus:border-[#986443] focus:outline-none" />
+              <Button type="submit" className="w-full" disabled={loading || !methods?.emailVerificationRequired}>{loading ? "Resetting..." : "Reset password"}</Button>
+              <button type="button" disabled={loading} className="block text-sm underline text-[#75492F]" onClick={async()=>{setLoading(true);setError(null);try{await api("/auth/otp/cancel",{});setResetStage("request");setCode("");setPassword("");setConfirmPassword("");}catch(e){setError(e instanceof Error?e.message:"Unable to restart password reset.");}finally{setLoading(false);}}}>Request a new code</button>
+            </>}
+            {error && <p role="alert" className="text-sm text-[#A32E39]">{error}</p>}
+            <button type="button" disabled={loading} className="text-sm underline text-[#75492F]" onClick={cancelChallenge}>Back to sign in</button>
+          </form>
+        ) : otpRequired ? (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <p className="text-sm">Enter the six-digit code sent to your verified email. It expires in 10 minutes.</p>
             <label htmlFor="signin-otp" className="block text-sm font-medium">Verification code</label>
             <input id="signin-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value)} className="w-full rounded-lg border border-[#292923]/15 bg-white px-3 py-3 text-lg tracking-widest focus:border-[#986443] focus:outline-none" />
             {error && <p role="alert" className="text-sm text-[#A32E39]">{error}</p>}
             <Button type="submit" variant="primary" className="w-full" disabled={loading}>{loading ? "Verifying..." : "Verify and sign in"}</Button>
-            <button type="button" className="text-sm underline text-[#75492F]" onClick={() => {setOtpRequired(false);setCode("");setError(null);}}>Start again / request a new code</button>
+            <button type="button" className="text-sm underline text-[#75492F]" disabled={loading} onClick={cancelChallenge}>Start again / request a new code</button>
           </form>
         ) : <div className="mt-6 space-y-4">
           <Button
@@ -174,8 +216,10 @@ export default function SignInPage() {
               </div>
             </div>
 
+            {methods?.emailVerificationRequired && <button type="button" className="text-sm text-[#75492F] underline" disabled={loading} onClick={()=>{setResetStage("request");setPassword("");setCode("");setError(null);setNotice(null);}}>Forgot password?</button>}
+
             {error && (
-              <p className="rounded-lg bg-[#FAE9E6] px-3 py-2 text-xs text-[#B84A39]">
+              <p role="alert" className="rounded-lg bg-[#FAE9E6] px-3 py-2 text-xs text-[#B84A39]">
                 {error}
               </p>
             )}

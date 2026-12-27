@@ -5,8 +5,12 @@ import json
 import unittest
 import wave
 import zipfile
+from unittest.mock import patch
 
-from shruti_backend.db import digest
+from pypdf import PdfReader
+
+from shruti_backend.db import digest, dumps
+from shruti_backend.production_exports import pdf_report
 import test_newsroom as legacy
 import test_newsroom_editions as generated
 
@@ -28,6 +32,11 @@ class ProductionExportTest(unittest.TestCase):
         for key in ("transport","budget"):
             v=f.prepare_script(key,"en-IN")
             a,_=f.attach(v)
+            if key=="transport":
+                f.assert_ok(f.review(v,a,who="owner",note="Isolated owner fixture review"),201)
+                blocked=f.assert_ok(f.post("owner",f.base+"/production-release-plan",{"languages":["en-IN"]}))
+                self.assertFalse(blocked["ready"])
+                self.assertIn("needs_independent_review",[x["state"] for x in blocked["blockers"]])
             f.assert_ok(f.review(v,a,note="Artificial fixture only"),201)
         plan=f.assert_ok(f.post("owner",f.base+"/production-release-plan",{"languages":["en-IN"]}))
         self.assertTrue(plan["ready"],plan["blockers"])
@@ -52,6 +61,14 @@ class ProductionExportTest(unittest.TestCase):
                 self.assertEqual(digest(z.read(item["path"])),item["sha256"])
             with wave.open(io.BytesIO(z.read("editions/01-en-IN/narration.wav")),"rb") as a:
                 self.assertGreater(a.getnframes(),0)
+        pdf=f.assert_ok(f.post("owner","/exports",{"kind":"release_report","resource_id":rid,"format":"pdf"}),201)
+        pdf_bytes=f.get("owner",pdf["download_url"].removeprefix("/api/v1"))
+        parsed=PdfReader(io.BytesIO(pdf_bytes.content),strict=True)
+        release_evidence=json.loads(parsed.attachments["evidence.json"][0])
+        self.assertEqual(release_evidence["manifest"],result["manifest"])
+        self.assertEqual(release_evidence["artifact"]["checksum"],result["artifact"]["checksum"])
+        self.assertIn("approved"," ".join(page.extract_text() for page in parsed.pages))
+        self.assertEqual(f.post("outsider","/exports",{"kind":"release_report","resource_id":rid,"format":"pdf"}).status_code,404)
         changed={ "title":"Revised fixture", "segments":legacy.source_segments(175), "rights_confirmed":True,"expected_version":1,"reason":"Software fixture correction" }
         updated=f.assert_ok(f.post("owner",f.base+"/sources",changed),201)
         self.assertTrue(f.assert_ok(f.get("owner","/releases/"+rid))["stale"])
@@ -115,7 +132,7 @@ class ProductionExportTest(unittest.TestCase):
         ver=g["verifications"][0]
         plan=f.post(f.base+"/production-release-plan",{"languages":["hi-IN"]})
         self.assertFalse(plan["ready"],plan)
-        f.post("/editions/"+eid+"/listen-review",{"generation_id":g["id"],"verification_id":ver["id"],"audio_checksum":g["audio_checksum"],"transcript_checksum":ver["transcript_checksum"],"decision":"approved","confirms_listened_to_exact_audio":True,"confirms_claim_and_pronunciation_review":True,"note":"Isolated artificial calibration fixture"})
+        f.independent_review(eid, g, ver)
         plan=f.post(f.base+"/production-release-plan",{"languages":["hi-IN"]})
         self.assertTrue(plan["ready"],plan["blockers"])
         release=f.post(f.base+"/production-releases",{"languages":["hi-IN"],"approval_checksum":plan["approval_checksum"],"confirm":True},201)
@@ -127,3 +144,45 @@ class ProductionExportTest(unittest.TestCase):
             self.assertIn("150",z.read(base+"transcript.txt").decode())
             self.assertTrue(json.loads(z.read(base+"verification.json"))["review"]["decision"]=="approved")
         self.assertEqual(f.calls,["/translate","/text-to-speech","/speech-to-text"])
+
+
+    def test_pdf_actual_evidence_integrity_and_owner_boundary(self):
+        f=self.newsroom()
+        story=f.create()
+        request={"kind":"story","resource_id":story["id"],"format":"pdf"}
+        self.assertEqual(f.post("owner","/exports",request).status_code,409)
+        f.approve_source(story["source"])
+        self.assertEqual(f.post("outsider","/exports",request).status_code,404)
+        item=f.assert_ok(f.post("owner","/exports",request),201)
+        download=item["download_url"].removeprefix("/api/v1")
+        raw=f.get("owner",download)
+        self.assertEqual(raw.status_code,200)
+        self.assertEqual(raw.headers["content-type"],"application/pdf")
+        self.assertTrue(raw.content.startswith(b"%PDF-"))
+        self.assertTrue(item["filename"].endswith(".pdf"))
+        self.assertEqual(digest(raw.content),item["checksum"])
+        reader=PdfReader(io.BytesIO(raw.content),strict=True)
+        text=" ".join(p.extract_text() for p in reader.pages)
+        self.assertIn("electric buses"," ".join(text.split()))
+        self.assertIn(story["id"],text)
+        evidence=reader.attachments["evidence.json"][0]
+        stored=json.loads(evidence)
+        self.assertEqual(stored["source"]["payload"],story["source"]["payload"])
+        self.assertEqual(stored["source"]["checksum"],story["source"]["checksum"])
+        self.assertEqual(item["manifest"]["content"]["source_document_sha256"],digest(dumps(stored)))
+        self.assertIn(digest(evidence),reader.attachments["evidence.sha256"][0].decode())
+        self.assertEqual(f.get("outsider",download).status_code,404)
+        with f.app.state.db.connect(write=True) as c:
+            c.execute("UPDATE production_export_files SET bytes=zeroblob(size) WHERE id=(SELECT file_id FROM production_exports WHERE id=?)",(item["id"],))
+        self.assertEqual(f.get("owner",download).status_code,409)
+
+    def test_pdf_bounds_preserve_exact_multilingual_input(self):
+        value={"transcript":"भारत बोलता है", "review": "actual (*PDF) Tj /JS (untrusted)", "uncertainty":None, "measurements":list(range(300))}
+        with patch.object(pdf_report,"MAX_PAGES",1):
+            data=pdf_report.render(value,"Private evidence only.")
+        reader=PdfReader(io.BytesIO(data),strict=True)
+        self.assertEqual(len(reader.pages),1)
+        self.assertIn("VISIBLE FIELD LIMIT REACHED",reader.pages[0].extract_text())
+        self.assertEqual(json.loads(reader.attachments["evidence.json"][0]),value)
+        self.assertNotIn("/OpenAction",reader.trailer["/Root"])
+        self.assertIn(digest(reader.attachments["evidence.json"][0]),reader.attachments["evidence.sha256"][0].decode())

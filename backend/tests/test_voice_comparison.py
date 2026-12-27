@@ -358,3 +358,83 @@ class VoiceComparisonTest(unittest.TestCase):
         cross = compare_transcripts(left, right, same_text_confirmed=True)
         self.assertFalse(cross["alignment"])
         self.assertFalse(cross["diff"])
+
+    def test_masked_independent_listener_exact_audio_and_locked_reveal(self):
+        import hashlib
+        import json
+
+        a,b=self.upload(pcm(180,.18)),self.upload(pcm(240,.05))
+        cid=self.ok(self.make_report(a,b),201)["id"]
+        route="/comparison/"+cid+"/blind-sessions"
+        body={"asset_ids":[a["id"],b["id"]],"playback":"analysis","confirms_rights_to_share":True}
+        self.assertEqual(self.post(route,body,self.b).status_code,404)
+        self.assertEqual(self.post(route,{**body,"confirms_rights_to_share":False}).status_code,422)
+        invite=self.ok(self.post(route,body),201)
+        iid=invite["id"];path="/comparison/blind/"+iid
+        self.assertNotIn("revealed_manifest", invite)
+        self.assertEqual(self.get(path,self.b).status_code,404)
+        claim={"code":invite["invitation_code"],"accepts_private_audio":True}
+        self.assertEqual(self.post("/comparison/blind/claim",claim).status_code,403)
+        claimed=self.ok(self.post("/comparison/blind/claim",claim,self.b))
+        self.assertFalse(claimed["submitted"])
+        self.assertEqual([clip["slot"] for clip in claimed["clips"]],["A","B"])
+        self.assertNotIn(a["id"],json.dumps(claimed))
+        self.assertNotIn(b["id"],json.dumps(claimed))
+        self.assertNotIn("revealed_manifest",claimed)
+        other=self.client("third")
+        self.assertEqual(self.post("/comparison/blind/claim",claim,other).status_code,404)
+        self.assertEqual(self.get(path+"/audio/A",other).status_code,404)
+        history=self.ok(self.get(route))["items"]
+        self.assertNotIn("revealed_manifest",history[0])
+        self.assertNotIn("invitation_code",history[0])
+        self.assertEqual(self.get("/comparison/"+cid,self.b).status_code,404)
+        rates={k:3 for k in ("clarity","pronunciation","naturalness","listening_comfort","editorial_suitability")}
+        submission={"ratings":{"A":rates,"B":rates},"preferred_clip":"equal","notes":"Isolated fixture observation, not a real speech study",
+                    "confirms_actual_listening":True,"attests_independence":True,"saw_source_mapping_early":False}
+        self.assertEqual(self.post(path+"/submit",submission,self.b).status_code,409)
+        raw={}
+        for slot in ("A","B"):
+            r=self.get(path+"/audio/"+slot,self.b,headers={"Range":"bytes=0-15"})
+            self.assertEqual(r.status_code,206)
+            self.assertNotIn("etag",r.headers)
+            self.assertIn("clip-"+slot+".wav",r.headers["Content-Disposition"])
+            r=self.get(path+"/audio/"+slot,self.b)
+            self.assertEqual(r.status_code,200)
+            self.assertTrue(r.content.startswith(b"RIFF"))
+            raw[slot]=hashlib.sha256(r.content).hexdigest()
+        reveal=self.ok(self.post(path+"/submit",submission,self.b))
+        self.assertTrue(reveal["submitted"])
+        self.assertEqual(reveal["eligibility"],"masked_order_attested")
+        manifest=reveal["revealed_manifest"]
+        self.assertEqual({x["asset_id"] for x in manifest["clips"].values()},{a["id"],b["id"]})
+        for slot in ("A","B"):
+            self.assertEqual(raw[slot],manifest["clips"][slot]["playback_sha"])
+        from shruti_backend.db import digest,dumps
+        self.assertEqual(digest(dumps(manifest)),invite["manifest_commitment"])
+        self.assertEqual(self.post(path+"/submit",submission,self.b).status_code,409)
+        owner=self.ok(self.get("/comparison/"+cid))
+        self.assertEqual(owner["blind_listening_sessions"][0]["review_checksum"],reveal["review_checksum"])
+        exported=self.ok(self.get("/comparison/"+cid+"/export"))
+        self.assertEqual(exported["payload"]["blind_listening_sessions"][0]["review_checksum"],reveal["review_checksum"])
+        self.assertTrue(self.ok(self.post(route+"/"+iid+"/revoke",{}))["retains_submitted_evidence"])
+        self.assertEqual(self.get(path+"/audio/B",self.b).status_code,404)
+        self.assertEqual(self.ok(self.get(route))["items"][0]["review_checksum"],reveal["review_checksum"])
+
+    def test_masked_gain_matched_audition_unblinded_disclosure(self):
+        a,b=self.upload(pcm(180,.18)),self.upload(pcm(240,.05))
+        cid=self.ok(self.make_report(a,b),201)["id"]
+        self.assertEqual(self.post("/comparison/"+cid+"/blind-sessions",{"asset_ids":[a["id"],b["id"]],"playback":"loudness_matched",
+                       "confirms_rights_to_share":True}).status_code,409)
+        report=self.ok(self.post("/comparison/"+cid+"/loudness-match",{"confirms_processed_audition":True}))
+        self.assertEqual(len(report["processed_auditions"]),2)
+        invite=self.ok(self.post("/comparison/"+cid+"/blind-sessions",{"asset_ids":[a["id"],b["id"]],"playback":"loudness_matched",
+                       "confirms_rights_to_share":True}),201)
+        study=self.ok(self.post("/comparison/blind/claim",{"code":invite["invitation_code"],"accepts_private_audio":True},self.b))
+        path="/comparison/blind/"+study["id"]
+        for slot in ("A","B"):
+            self.assertEqual(self.get(path+"/audio/"+slot,self.b).status_code,200)
+        rates={k:3 for k in ("clarity","pronunciation","naturalness","listening_comfort","editorial_suitability")}
+        result=self.ok(self.post(path+"/submit",{"ratings":{"A":rates,"B":rates},"preferred_clip":"A","notes":"Unblinded fixture",
+                    "confirms_actual_listening":True,"attests_independence":True,"saw_source_mapping_early":True},self.b))
+        self.assertEqual(result["eligibility"],"unblinded")
+        self.assertEqual(result["revealed_manifest"]["playback"],"loudness_matched")

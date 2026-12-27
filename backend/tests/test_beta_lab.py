@@ -126,6 +126,17 @@ class BetaLabTest(unittest.TestCase):
         self.assertEqual(len(self.calls),4)
         self.assertEqual(r["summary"]["totals"]["screening_worse"],1,r["summary"])
         self.assertEqual(r["summary"]["totals"]["human_worse"],0)
+        pair=r["summary"]["pairs"][0]["pair_key"]
+        acoustic_path=path+"/acoustic"
+        self.assertEqual(self.post(acoustic_path,{"pair_key":pair,"repeat":1},self.b).status_code,404)
+        acoustics=self.checked(self.post(acoustic_path,{"pair_key":pair,"repeat":1}),201)
+        self.assertEqual(acoustics["status"],"measured")
+        self.assertEqual({v["trial_id"] for v in acoustics["source_trials"].values()},{x["id"] for x in r["trials"]})
+        self.assertEqual(acoustics["source_trials"]["baseline"]["transcript_id"],r["trials"][0]["transcript_id"])
+        self.assertEqual(len(self.calls),4)
+        self.assertEqual(self.checked(self.post(acoustic_path,{"pair_key":pair,"repeat":1}),201)["id"],acoustics["id"])
+        self.assertEqual(self.checked(self.get(path))["acoustic_reports"][0]["comparison_id"],acoustics["comparison_id"])
+
         self.assertTrue(all(t["evidence"] and t["audio_asset"] for t in r["trials"]))
         for t in r["trials"]:
             bad={"evidence_sha":"0"*64,"verdict":"correct","note":"Fixture listening test","listened_to_actual_audio":True,"independently_listened":True}

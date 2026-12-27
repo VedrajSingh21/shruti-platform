@@ -222,6 +222,8 @@ def enqueue(c, settings, user, body, *, active_limit=5):
         raise HTTPException(
             503, "Live provider jobs disabled or free-credit configuration unavailable."
         )
+    if op.operation not in settings.foundation_operations:
+        raise HTTPException(403, "This operation is outside the authorized live acceptance session.")
     # Immutable exact content ref; no cross-workspace link or re-label.
     if isinstance(op, (ASR, Document)):
         row, raw = read(c, uid, op.asset_id, wid)
@@ -611,6 +613,8 @@ def process_one(db, settings, provider_factory=SarvamAdapter):
             if digest(dumps(stored)) != job["fingerprint"]:
                 raise ProviderError("shared", kind="input_fingerprint_mismatch")
             op = OPERATION.validate_python(stored)
+            if op.operation not in settings.foundation_operations:
+                raise ProviderError("shared", kind="live_operation_not_authorized")
             validate_operation(settings, op)
             if not expected or expected != configuration_digest(settings, op.model):
                 raise ProviderError("shared", kind="provider_configuration_changed")

@@ -136,3 +136,8 @@ class Correction(Strict):
     title: str = Field(min_length=1,max_length=120)
     note: str = Field(min_length=1,max_length=1000)
     confirms_same_meaning: Literal[True]
+
+
+class AcousticPair(Strict):
+    pair_key: str = Field(min_length=3,max_length=120)
+    repeat: int = Field(default=1,ge=1,le=5)

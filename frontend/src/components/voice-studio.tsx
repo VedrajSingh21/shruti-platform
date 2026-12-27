@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { audioURL, defaultAudioWorkspace, duration, type LibraryAsset } from "@/lib/audio-library";
 import { Button, Card } from "@/components/ui/primitives";
 import { LibraryPicker } from "./library-picker";
-import { readStories, type Summary } from "@/lib/newsroom-api";
+import { readStory, readStories, type Story, type Summary } from "@/lib/newsroom-api";
 
 type Spec = {languages:string[];voices:string[];voice_languages?:Record<string,string>;max_characters:number;sample_rates:number[];pace:number[];pitch:number[];loudness:number[];text_emotion_tags?:string[];text_sound_tags?:string[]};
 type Caps = {models:Record<string,Spec>; live_enabled_for_account:boolean; max_requests_per_batch:number};
@@ -33,6 +33,7 @@ export function VoiceStudio(){
   const [historyPage,setHistoryPage]=useState(0);
   const [comparison,setComparison]=useState<string[]>([]);
   const [linkedPreset,setLinkedPreset]=useState<ProfilePreset|null>(null);
+  const [linkedStory,setLinkedStory]=useState<{story:Story;variantId:string}|null>(null);
   const savingRef=useRef(false), lastSaved=useRef(""), scriptRef=useRef<Script|null>(null), keyRef=useRef({fingerprint:"",key:""});
   const spec=caps?.models[draft.model];
   const fingerprint=JSON.stringify({draft,selected,voiceBatch});
@@ -47,6 +48,7 @@ export function VoiceStudio(){
   useEffect(()=>{const q=new URLSearchParams(window.location.search),profile=q.get("profile"),preset=q.get("preset");if(!profile||!preset||! /^[a-f0-9]{32}$/.test(profile)||! /^[a-f0-9]{32}$/.test(preset))return;let active=true;
     api<ProfilePreset>("/profiles/"+profile+"/presets/"+preset).then(p=>{if(active)setLinkedPreset(p);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
   useEffect(()=>{const id=new URLSearchParams(window.location.search).get("script");if(!id||! /^[a-f0-9]{32}$/.test(id))return;let active=true;api<Script>("/studio/scripts/"+id).then(r=>{if(!active)return;scriptRef.current=r;setScript(r);const value=copyDraft(r.revision);lastSaved.current=JSON.stringify(value);setDraft(value);setSaved("Saved revision "+r.current_version);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
+  useEffect(()=>{const q=new URLSearchParams(window.location.search),storyId=q.get("story"),variantId=q.get("variant");if(!storyId||!variantId||! /^[a-f0-9]{32}$/.test(storyId)||! /^[a-f0-9]{32}$/.test(variantId))return;let active=true;readStory(storyId).then(s=>{if(active)setLinkedStory({story:s,variantId});}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
   const activeHistory=history.some(g=>g.status==="processing");
   useEffect(()=>{if(!activeHistory)return;const timer=setInterval(()=>void refreshHistory().catch(e=>setNotice(e.message)),2500);return()=>clearInterval(timer);},[refreshHistory,activeHistory]);
 
@@ -83,6 +85,18 @@ export function VoiceStudio(){
     if(script&&!window.confirm("Apply these settings as a new revision of the current script? Its previous version stays unchanged."))return;
     setDraft(d=>({...d,model:p.model,sample_rate:p.sample_rate,segments:d.segments.map(seg=>({...seg,language:p.language,voice:p.voice,pace:p.pace,pitch:p.pitch,loudness:p.loudness}))}));
     setVoiceBatch([]);setSelected([]);setPlan(null);setConsent(false);setNotice("Provider-supported production settings applied. This is not a voice clone; no provider request was made.");setLinkedPreset(null);
+  }
+  async function importApprovedStory(){
+    if(!linkedStory||!caps)return;
+    const source=await readStory(linkedStory.story.id),variant=source.variants.find(v=>v.id===linkedStory.variantId);
+    if(source.role==="reviewer"||source.archived||!source.source.approved||!variant?.script_approval||variant.stale)throw Error("Only an exact current approved narration may be copied to a private Studio draft.");
+    const model=Object.keys(caps.models).find(m=>m===draft.model&&caps.models[m].languages.includes(variant.language)&&voicesFor(caps.models[m],variant.language).length)||Object.keys(caps.models).find(m=>caps.models[m].languages.includes(variant.language)&&voicesFor(caps.models[m],variant.language).length);
+    if(!model)throw Error("No configured supported voice for this narration language.");
+    const m=caps.models[model];const clamp=(n:number,bounds:number[])=>Math.max(bounds[0],Math.min(bounds[1],n));
+    if(!window.confirm("Copy this exact approved source text into a separate private Studio draft? Existing newsroom approval stays on the original; no generation or editorial approval occurs."))return;
+    if(draft.title&&JSON.stringify(draft)!==lastSaved.current&&!window.confirm("Discard your current unsaved Studio changes?"))return;
+    const suffix=` · ${variant.segment_key} · source v${variant.source_version} · script v${variant.version}`;
+    scriptRef.current=null;setScript(null);lastSaved.current="";setDraft({title:source.source.payload.title.slice(0,Math.max(0,120-suffix.length))+suffix,model,sample_rate:m.sample_rates[0],segments:[{text:variant.payload.text,language:variant.language,voice:voicesFor(m,variant.language)[0],pace:clamp(1,m.pace),pitch:clamp(0,m.pitch),loudness:clamp(1,m.loudness)}],glossary:[]});setConsent(false);setVoiceBatch([]);setSelected([]);setPlan(null);setConflict(false);setSaved("");setNotice(`Copied approved newsroom script SHA-256 ${variant.checksum} as a new Studio draft. No newsroom linkage or approval is created; review and attach actual audio separately.`);setLinkedStory(null);
   }
   function update(i:number,p:Partial<Segment>){setDraft(d=>({...d,segments:d.segments.map((s,j)=>j===i?{...s,...p}:s)}));setConsent(false);}
   function modelChange(model:string){
@@ -122,6 +136,7 @@ export function VoiceStudio(){
   }
   const commonVoices=spec?.voices.filter(v=>draft.segments.filter((_,i)=>!selected.length||selected.includes(i)).every(p=>voicesFor(spec,p.language).includes(v)))||[];
   return <div className="space-y-5">
+    {linkedStory&&<Card className="p-4 space-y-2"><h2 className="font-semibold text-sm">Copy approved newsroom script</h2><p className="text-xs break-words">{linkedStory.story.source.payload.title} · source v{linkedStory.story.source.version}. Only the exact current approved script is copied; this independent Studio draft has no editorial approval.</p><Button variant="outline" disabled={!caps||busy||saving} onClick={()=>void run(importApprovedStory)}>Copy approved text as new draft</Button></Card>}
     {linkedPreset&&<Card className="p-4 space-y-2"><h2 className="font-semibold text-sm">Saved voice-profile preset</h2><p className="text-xs">Verified server-side saved settings: {linkedPreset.model} · {linkedPreset.language} · {linkedPreset.voice} · pace {linkedPreset.pace}. Apply to the draft only; not a cloned voice.</p><Button variant="outline" disabled={!caps||busy||saving} onClick={applyProfilePreset}>Apply saved production preset</Button></Card>}
     <Card className="p-5 space-y-4">
       <div className="flex flex-wrap justify-between gap-2 items-center"><div><h2 className="font-semibold text-sm">Production script workspace</h2><p className="text-xs text-[#625A50]">Your scripts, revisions and real recordings are kept privately. Every paragraph can have its own language and supported speaker.</p></div><Button variant="outline" disabled={busy||saving} onClick={()=>{if(JSON.stringify(draft)!==lastSaved.current&&draft.title&&!window.confirm("Discard unsaved changes?"))return;scriptRef.current=null;setScript(null);lastSaved.current="";setDraft({...empty,segments:[{...blank}]});setSaved("");setSelected([]);setVoiceBatch([]);setConsent(false);setConflict(false);}}>New script</Button></div>

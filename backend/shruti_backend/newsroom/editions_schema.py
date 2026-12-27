@@ -49,6 +49,11 @@ CREATE TABLE IF NOT EXISTS news_edition_listen_reviews(
  reviewer TEXT NOT NULL REFERENCES users(id), decision TEXT NOT NULL,
  note TEXT NOT NULL, created TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS news_edition_served(
+ generation TEXT NOT NULL REFERENCES news_edition_generations(generation),
+ listener TEXT NOT NULL REFERENCES users(id), audio_checksum TEXT NOT NULL,
+ served TEXT NOT NULL, PRIMARY KEY(generation,listener)
+);
 CREATE TABLE IF NOT EXISTS news_edition_risk_jobs(
  edition TEXT NOT NULL, version INTEGER NOT NULL, job TEXT PRIMARY KEY REFERENCES shared_jobs(id),
  request_key TEXT NOT NULL, segment_key TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(edition,request_key),

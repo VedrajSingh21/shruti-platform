@@ -591,16 +591,27 @@ def corrections(c, story):
     return result
 
 
+def independent_segment_review(c, story, track):
+    review = track.get("review") or {}
+    uid = review.get("reviewer")
+    if not uid or uid in (story["owner"], track.get("audio_producer")):
+        return False
+    return bool(c.execute(
+        "SELECT 1 FROM news_members WHERE story=? AND user_id=? AND role='reviewer'",
+        (story["id"], uid),
+    ).fetchone())
+
+
 def prepare_release(c, story):
     source, items = current_status(c, story, verify_bytes=True)
     blockers = [
         {
             "segment_key": r["segment_key"],
             "language": r["language"],
-            "state": r["state"],
+            "state": r["state"] if r["state"] != "approved" else "needs_independent_review",
         }
         for r in items
-        if r["state"] != "approved"
+        if r["state"] != "approved" or not independent_segment_review(c, story, r)
     ]
     if not source["approved"]:
         blockers.insert(0, {"state": "needs_source_approval"})

@@ -69,3 +69,5 @@ jobs:
           python scripts/smoke_workspace.py
           python scripts/smoke_production.py
           python scripts/smoke_playground.py
+          python scripts/smoke_guided_workflows.py
+          python scripts/smoke_masked_listening.py

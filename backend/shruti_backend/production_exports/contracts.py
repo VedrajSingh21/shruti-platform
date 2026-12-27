@@ -7,10 +7,10 @@ from ..foundation.contracts import Id, Strict
 from ..newsroom.contracts import Sha
 
 AudioFormat = Literal["original", "wav", "mp3", "flac", "ogg", "m4a"]
-Format = Literal["original", "wav", "mp3", "flac", "ogg", "m4a", "txt", "json", "csv", "md", "srt", "vtt", "zip"]
+Format = Literal["original", "wav", "mp3", "flac", "ogg", "m4a", "txt", "json", "csv", "md", "srt", "vtt", "zip", "pdf"]
 
 class Export(Strict):
-    kind: Literal["audio", "transcript", "studio_script", "story", "comparison", "verification", "experiment", "edition"]
+    kind: Literal["audio", "transcript", "studio_script", "story", "comparison", "verification", "experiment", "edition", "release_report"]
     resource_id: Id
     format: Format
     version: int | None = Field(default=None, ge=0, le=500)
@@ -31,12 +31,13 @@ class Export(Strict):
         allowed = {
             "audio": {"original", "wav", "mp3", "flac", "ogg", "m4a"},
             "edition": {"original", "wav", "mp3", "flac", "ogg", "m4a"},
-            "transcript": {"txt", "json", "srt", "vtt", "csv"},
-            "studio_script": {"txt", "json", "md", "csv"},
-            "story": {"txt", "json", "md", "csv"},
-            "verification": {"json", "md", "csv"},
-            "comparison": {"json", "md", "csv"},
-            "experiment": {"json", "md", "csv"},
+            "transcript": {"txt", "json", "srt", "vtt", "csv", "pdf"},
+            "studio_script": {"txt", "json", "md", "csv", "pdf"},
+            "story": {"txt", "json", "md", "csv", "pdf"},
+            "verification": {"json", "md", "csv", "pdf"},
+            "comparison": {"json", "md", "csv", "pdf"},
+            "experiment": {"json", "md", "csv", "pdf"},
+            "release_report": {"pdf", "json", "md", "csv"},
         }
         if self.format not in allowed[self.kind]:
             raise ValueError("Unsupported resource and export format combination.")

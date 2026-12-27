@@ -29,7 +29,7 @@ export default function ApiPlaygroundPage() {
   let snippetReason="";
   try{prepared=prepare(op,input);}catch(e){snippetReason=e instanceof Error?e.message:"Complete the request.";}
   const snippets=prepared?examples(prepared):null;
-  const links=response&&response.status>=200&&response.status<300?resultLinks(response.operation,response.body):[];
+  const links=response&&response.status>=200&&response.status<300?resultLinks(response.operation,response.body,response.path):[];
 
   function change(fields:Partial<Input>){
     setInput(prev=>({...prev,...fields,providerConfirmed:fields.providerConfirmed??false}));
@@ -80,7 +80,7 @@ export default function ApiPlaygroundPage() {
         <SectionHeader eyebrow="Developer Resources" title="API Playground"
           description="Execute real Shruti REST operations using the current signed-in workspace. View the exact HTTP response and retrieve actual artifacts." />
         <StatusNotice title={"FastAPI contract v"+API_VERSION}>
-          Requests use this application’s same-origin API, never an arbitrary host. Sign in for private data. Provider actions require a reviewed request plan and free-credit confirmation; local request limits are not a provider balance. An HTTP 202 means the request was accepted, not that the job has completed.
+          Requests use this application’s same-origin API, never an arbitrary host. Sign in for private data. Provider actions require a reviewed request plan and free-credit confirmation; local request limits are not a provider balance. An HTTP 202 means the request was accepted, not that the job has completed. Agent requests can prepare or inspect proposals; use the dedicated Editorial Agent for exact approvals and cancellations.
         </StatusNotice>
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="p-3 space-y-3 min-w-0 lg:self-start">

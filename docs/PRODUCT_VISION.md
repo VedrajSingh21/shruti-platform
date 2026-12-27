@@ -8,14 +8,44 @@
 **Product promise (aspirational):** Every language. Every voice. The same facts.  
 **Hackathon pitch:** Generate with Sarvam. Verify and publish with Shruti.
 
+## Two connected product problems
+
+**Preserve what is spoken.** In regional-language reporting, correct source
+text can still become a changed spoken number, name, quote or qualification
+after translation or synthesis. Shruti traces approved facts through a source,
+script, recording, original provider transcript and a human release decision.
+A transcription disagreement is a candidate, not proof of a synthesis error.
+
+**Investigate and improve how it is spoken.** Unsuited pacing, phrase boundaries,
+pauses, breath-like intervals, pitch or energy may affect editorial listening
+comfort. Shruti measures actual user recordings, supports consented references,
+local edits with original preservation, and private masked A/B listening with
+a distinct reviewer. The presence or absence of a candidate waveform feature
+does not establish unnaturalness. A preferred edit must preserve intended
+spoken information; if no issue or improvement is found, report that result.
+See [naturalness study](NATURALNESS_STUDY.md).
+
 ## Editorial workflow
 
 1. Ingest authorized reporting, split into stable segments and define critical claims as exact source excerpts (names, locations, dates, numbers, currency, organizations, quotes and qualifications).
 2. Confirm an immutable source revision; produce and explicitly approve a script for every language and segment.
-3. Prepare a local, checksum-bound narration request; attach a rights-attested human or synthetic WAV. Live provider integration is a subsequent phase.
-4. Screen actual transcriptions for literal discrepancies. Listen independently where possible, record decisions, confirm synthetic disclosure and preserve audit evidence. The software does not infer truth, claim naturalness, or substitute ASR for hearing.
+3. Prepare a checksum-bound narration plan using documented, configured Sarvam capabilities; retain genuine returned provider bytes or attach an authorized original recording. The real provider adapters are integrated and contract-tested, but authenticated live acceptance remains unverified.
+4. Screen actual transcriptions for literal discrepancies. Require a distinct authorized reviewer for a new release, record decisions, confirm synthetic disclosure and preserve audit evidence. The software does not infer truth, claim naturalness, or substitute ASR for hearing.
 5. Correct sources, identify affected scripts and recordings; exact arithmetic substitutions can prepare reviewable local drafts, but uncertain rewrites require editors.
 6. Verify every current edition and export an immutable private release manifest and compatible WAV bundles. External publication and recall are not automated.
+
+## Acoustic workflow
+
+1. Select the same authorized script read by a consented human reference and
+   actual provider narration. Use the exact stored versions and checksums.
+2. Inspect measured waveform, pitch, LUFS, energy, pauses and breath candidates.
+   Annotate candidates against actual listening.
+3. Compare objective distributions and listen to an identified region. Only
+   make a non-destructive derivative when a concrete improvement is justified.
+4. Conduct masked-order independent A/B listening, preserve ratings and
+   uncertainty, and verify the processed speech preserves approved meaning.
+5. Export the original, processed recording, measured evidence and genuine
+   recorded review. No arbitrary human-likeness percentages.
 
 ## Hackathon demonstration
 
@@ -25,12 +55,12 @@ Use a clearly fictional Jaipur bulletin: 150 electric buses, ₹75 crore, 4 Marc
 
 - Schema v6: account-scoped stories, editor/reviewer roles, source/script/recording versions, checksums, review and correction history, deterministic next-action and private release.
 - Existing newsroom UI retains its visual system and connects to the ledger; source, script and audio decisions survive reload.
-- Next: official Sarvam translation, TTS and ASR adapters within verified free credits and private beta rules; manual listening, real evidence and an externally publishable demo only after review.
+- Current schema v16: typed Sarvam adapters, actual local DSP, acoustic pair reports, independent masked comparison, distinct reviewer release gates and private evidence exports. Verified provider entitlement, free-credit rates, live operations and real human listening remain acceptance prerequisites.
 - Existing Voice Anatomy, Signal, Research Agent, controlled generation, Comparison, Stress Lab and Hub remain separate research resources. No generalized foundation LLM or universal accuracy claim.
 
 See [newsroom API](NEWSROOM_API.md) and [research protocol](RESEARCH.md).
 
-## Prior speech-debugger research context
+## Historical speech-debugger research context (earlier release snapshots)
 
 # Shruti — the speech debugger for voice AI
 

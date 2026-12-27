@@ -3,12 +3,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Menu, Search, X } from "lucide-react";
 import { MynaLogo } from "./myna-logo";
 import { cn } from "@/lib/utils";
 
 const SEARCH_CATALOG = [
+  { group: "Primary", label: "Newsroom", sub: "Import and review your source", href: "/dashboard" },
+  { group: "Primary", label: "Voice Studio", sub: "Write and generate narration", href: "/studio" },
+  { group: "Primary", label: "Audio Library", sub: "Upload, record, search and reuse actual audio", href: "/library" },
+  { group: "Primary", label: "Speech Verification", sub: "Check approved claims against actual speech", href: "/verification" },
+  { group: "Labs", label: "Audio Refinement", sub: "Edit selected regions and preserve versions", href: "/refinement" },
+  { group: "Developer", label: "Reports and API", sub: "Export evidence and run authorized API requests", href: "/api-playground" },
   { group: "Labs", label: "Beta Testing Lab", sub: "Build and run approved controlled speech suites", href: "/labs/beta" },
   { group: "Newsroom", label: "Editorial Agent", sub: "Plan and execute scoped editorial operations", href: "/hub/editorial-agent" },
   { group: "Newsroom", label: "Production Exports", sub: "Private audio, evidence and release packages", href: "/reports/production" },
@@ -76,32 +82,13 @@ interface NavItem {
   matchPrefixes: string[];
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { id: "newsroom", label: "Newsroom", href: "/dashboard", matchPrefixes: ["/dashboard", "/newsroom"] },
-  {
-    id: "hub",
-    label: "Research",
-    href: "/hub/datasets",
-    matchPrefixes: ["/hub/datasets", "/hub/profiles", "/hub/models", "/hub/experiments", "/hub/editorial-agent"],
-  },
-  {
-    id: "benchmarks",
-    label: "Benchmarks",
-    href: "/hub/benchmarks",
-    matchPrefixes: ["/hub/benchmarks"],
-  },
-  {
-    id: "labs",
-    label: "Labs",
-    href: "/labs/anatomy",
-    matchPrefixes: ["/labs", "/studio"],
-  },
-  {
-    id: "docs",
-    label: "Docs",
-    href: "/docs",
-    matchPrefixes: ["/docs", "/reports", "/api-playground"],
-  },
+const NAV_ITEMS:NavItem[]=[
+  { id:"newsroom",label:"Newsroom",href:"/dashboard",matchPrefixes:["/dashboard"] },
+  { id:"studio",label:"Voice Studio",href:"/studio",matchPrefixes:["/studio"] },
+  { id:"audio",label:"Audio Library",href:"/library",matchPrefixes:["/library","/transcription"] },
+  { id:"verify",label:"Verification",href:"/verification",matchPrefixes:["/verification"] },
+  { id:"labs",label:"Advanced",href:"/labs/anatomy",matchPrefixes:["/labs","/hub","/refinement","/reports","/api-playground"] },
+  { id:"docs",label:"Docs",href:"/docs",matchPrefixes:["/docs"] },
 ];
 
 export function TopNavbar({
@@ -120,6 +107,8 @@ export function TopNavbar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchDialogRef=useRef<HTMLDivElement>(null),searchTrigger=useRef<HTMLButtonElement>(null);
+  const reduced=useReducedMotion();
 
   const searchItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -139,7 +128,7 @@ export function TopNavbar({
         setSearchOpen((prev) => !prev);
       }
       if (e.key === "Escape") {
-        setSearchOpen(false);
+        if(searchDialogRef.current)searchTrigger.current?.focus();setSearchOpen(false);setMobileMenuOpen(false);
       }
     };
     document.addEventListener("keydown", handleKeyDown);
@@ -148,7 +137,7 @@ export function TopNavbar({
 
   useEffect(() => {
     if (searchOpen) {
-      setTimeout(() => searchInputRef.current?.focus(), 40);
+      const timer=setTimeout(() => searchInputRef.current?.focus(), 40);return()=>clearTimeout(timer);
     }
   }, [searchOpen]);
 
@@ -182,7 +171,7 @@ export function TopNavbar({
 
         {/* Center: Clean Editorial Nav Links with Hover Pill + Active Underline */}
         <nav
-          className="hidden items-center gap-2 md:flex"
+          className="hidden items-center gap-1 lg:flex"
           onMouseLeave={() => setHoveredId(null)}
           aria-label="Primary navigation"
         >
@@ -196,15 +185,16 @@ export function TopNavbar({
               <motion.div
                 key={item.id}
                 onMouseEnter={() => setHoveredId(item.id)}
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
+                whileHover={reduced?undefined:{ y: -1 }}
+                whileTap={reduced?undefined:{ scale: 0.97 }}
                 transition={{ type: "spring", stiffness: 420, damping: 30 }}
                 className="relative"
               >
                 <Link
                   href={item.href}
+                  aria-current={isActive?"page":undefined}
                   className={cn(
-                    "relative inline-flex h-10 items-center rounded-lg px-4 py-2 text-[14px] font-medium transition-colors",
+                    "relative inline-flex h-10 items-center rounded-lg px-3 py-2 text-[13px] font-medium transition-colors",
                     isActive
                       ? "text-[#75492F]"
                       : "text-[#625A50] hover:text-[#292923]"
@@ -231,8 +221,10 @@ export function TopNavbar({
         <div className="flex items-center gap-2.5">
           <motion.button
             type="button"
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.96 }}
+            ref={searchTrigger}
+            aria-expanded={searchOpen}
+            whileHover={reduced?undefined:{ y: -1 }}
+            whileTap={reduced?undefined:{ scale: 0.96 }}
             onClick={() => setSearchOpen(true)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#292923] transition-colors hover:bg-[#EFE8DC] cursor-pointer"
             aria-label="Search (Ctrl+K)"
@@ -242,8 +234,8 @@ export function TopNavbar({
           </motion.button>
 
           <motion.div
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={reduced?undefined:{ y: -1 }}
+            whileTap={reduced?undefined:{ scale: 0.97 }}
             className="hidden sm:block"
           >
             <Link
@@ -264,8 +256,9 @@ export function TopNavbar({
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] text-[#292923] md:hidden cursor-pointer"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] text-[#292923] lg:hidden cursor-pointer"
             aria-label="Toggle mobile menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -276,11 +269,11 @@ export function TopNavbar({
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
+            initial={reduced?false:{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden border-t border-[#D8CEC0] bg-[#FFFDFA] md:hidden"
+            transition={{ duration: reduced?0:0.2 }}
+            className="overflow-hidden border-t border-[#D8CEC0] bg-[#FFFDFA] lg:hidden"
           >
             <div className="grid grid-cols-1 gap-1.5 px-4 py-3">
               {NAV_ITEMS.map((item) => (
@@ -313,22 +306,26 @@ export function TopNavbar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setSearchOpen(false)}
+              onClick={() => {setSearchOpen(false);searchTrigger.current?.focus();}}
               className="fixed inset-0 bg-[#292923]/35 backdrop-blur-[2px]"
             />
             <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              initial={reduced?false:{ opacity: 0, y: -10, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              transition={{ duration: 0.16 }}
+              transition={{ duration: reduced?0:0.16 }}
               className="relative z-10 w-full max-w-[640px] overflow-hidden rounded-2xl border border-[#D8CEC0] bg-[#FFFDFA] shadow-[0_8px_24px_rgba(41,41,35,0.12)]"
               role="dialog"
+              ref={searchDialogRef}
+              aria-modal="true"
               aria-label="Global resource search"
+              onKeyDown={event=>{if(event.key!=="Tab")return;const elements=Array.from(searchDialogRef.current?.querySelectorAll<HTMLElement>("a[href],button,input")||[]);const first=elements[0],last=elements.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}}
             >
               <div className="flex items-center gap-3 border-b border-[#D8CEC0] px-4 py-3">
                 <Search className="h-4 w-4 text-[#70675C]" />
                 <input
                   ref={searchInputRef}
+                  aria-label="Search available tools"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -339,10 +336,11 @@ export function TopNavbar({
                     }
                   }}
                   placeholder="Search newsroom, research, voice tools..."
-                  className="w-full bg-transparent text-sm text-[#292923] placeholder:text-[#70675C] focus:outline-none"
+                  className="w-full bg-transparent text-sm text-[#292923] placeholder:text-[#70675C] focus-visible:outline-[#75492F]"
                 />
                 <button
-                  onClick={() => setSearchOpen(false)}
+                  onClick={() => {setSearchOpen(false);searchTrigger.current?.focus();}}
+                  aria-label="Close search"
                   className="rounded px-1.5 py-0.5 font-mono-num text-[10px] text-[#70675C] hover:bg-[#EFE8DC] cursor-pointer"
                 >
                   ESC

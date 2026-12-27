@@ -18,16 +18,18 @@ The Playground presents the exact request schema and constraints, paths/query pa
 | Upload audio | GET `/workspaces`; POST multipart `/audio/upload`; GET `/audio/{aid}`; returned download link |
 | Speech generation | Discover models/voices; POST `/studio/scripts`; POST `/studio/plan`; POST `/studio/generate` or `/studio/generate-batch`; GET `/studio/generations/{gid}` |
 | Transcription | POST `/transcription/plan`; POST `/transcription/jobs`; GET `/transcription/jobs/{rid}`; GET `/transcripts/{tid}` |
-| Story | POST `/newsroom/stories`; GET `/newsroom/stories/{sid}`; approve the source in Newsroom |
-| Translation | POST `/newsroom/stories/{sid}/translation-plan`; POST `/newsroom/stories/{sid}/translate`; GET `/newsroom/stories/{sid}/editions`; GET `/newsroom/editions/{eid}` |
+| Story | POST `/newsroom/stories`; GET `/newsroom/stories/{sid}`, `/sources`, `/lifecycle`, `/intelligence`, `/attachments`, `/audit`; revise or approve the source in Newsroom |
+| Translation and narration | POST `/newsroom/stories/{sid}/translation-plan`, then `/translate`; GET `/newsroom/stories/{sid}/editions`; GET `/newsroom/editions/{eid}`, POST `/materialize` to save a completed translation draft; approve the exact script in Newsroom; POST `/generation-plan`, `/generate`, `/verification-plan`, `/verify`; return to edition status and human listening review |
 | Acoustic analysis | POST `/anatomy/analyze`; GET `/anatomy/analyses/{aid}` |
 | Comparison | POST `/comparison/run`; GET `/comparison/{cid}`; returned export link |
 | Verification | POST `/verification/plan`; POST `/verification/run`; GET `/verification/{rid}/report` |
 | Custom beta test | POST `/beta-lab/suites`; POST `/beta-lab/suites/{sid}/plan`; POST `/beta-lab/runs/{rid}/approve`; GET `/beta-lab/runs/{rid}/report` |
-| Saved reports | GET `/exports`; GET `/exports/{eid}`; GET `/releases/{rid}`; returned download links |
-| Persistent job status | GET `/jobs/{jid}` |
+| Editorial agent | GET `/agent/editorial-tools`; POST `/agent/sessions`; GET `/agent/sessions` and `/agent/sessions/{sid}`; POST `/agent/sessions/{sid}/messages` to draft proposals; GET `/agent/sessions/{sid}/operations` for exact checksums, output and job state; POST `/agent/operations/{oid}/materialize-plan` imports completed model proposals but does not execute them |
+| Saved reports | GET `/reports`; POST `/exports`; GET `/exports` and `/exports/{eid}`; returned authorized file download |
+| Release readiness and history | POST `/newsroom/stories/{sid}/production-release-plan`; GET `/newsroom/stories/{sid}/production-releases`; GET `/releases/{rid}`; approve the exact release in its dedicated workflow |
+| Persistent job status | GET `/jobs` (include shared_jobs=true for provider jobs); GET `/jobs/{jid}`; GET `/usage` (local request count, not billing or remaining credits) |
 
-An HTTP 202 is acceptance, not successful generation. Inspect actual status and artifact IDs before reporting a result. Review required plans, exact checksums, authorization fields, estimated request count and confirmed free credits before executing provider jobs. The Playground never automatically retries. Do not use a fresh idempotency key to replay a request whose outcome is unknown. Human verification and editorial approval are separate operations handled by the existing tools.
+An HTTP 202 is acceptance, not successful generation. Inspect actual status and artifact IDs before reporting a result. Review required plans, exact checksums, authorization fields, estimated request count and confirmed free credits before executing provider jobs. The Playground never automatically retries. Do not use a fresh idempotency key to replay a request whose outcome is unknown. Human verification, editorial approval, agent execution approval or cancellation, and release approval remain separate operations handled by the dedicated tools. The Playground includes safe draft creation and status/history, not generic agent approval, arbitrary commands, deletion, or release publishing. The agent response shows the stored exact proposal and operation ID and links to Editorial Agent for review. Returned artifact links are constructed only from validated IDs and a fixed resource map, never from model-supplied external URLs.
 
 ## Using generated client examples
 
@@ -98,4 +100,4 @@ After building the frontend, run the optional browser smoke in an isolated envir
 python scripts/smoke_playground.py
 ```
 
-It exercises private local auth, health, upload of test-only audio bytes, actual status/ID/download links, client snippets and an honest missing-resource response. It disables live providers; these are not credit or speech quality tests.
+It exercises private local auth, health, upload of test-only audio bytes, actual status/ID/download links, client snippets, an honest missing-resource response, scoped agent draft/history without execution, and byte-identical private exports. It disables live providers; these are not credit or speech quality tests.

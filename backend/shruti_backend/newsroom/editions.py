@@ -517,6 +517,31 @@ def view(c, row, story, source, role):
                 v["audio_checksum"] = ar["checksum"]
                 v["duration_ms"] = ar["duration_ms"]
             gens.append(v)
+    elif role == "reviewer" and current(c, row, story, source) and rev:
+        # Reviewer access is scoped to the explicitly invited story and its
+        # current approved edition, never generic owner library/job access.
+        latest = c.execute(
+            "SELECT generation FROM news_edition_generations WHERE edition=? AND version=? ORDER BY rowid DESC LIMIT 1",
+            (row["id"], rev["version"]),
+        ).fetchone()
+        if latest:
+            try:
+                link, g, v, ar = review_target(c, row, story, source, latest[0])
+            except HTTPException as exc:
+                if exc.status_code not in (404, 409):
+                    raise
+            else:
+                gens.append({
+                    "id": g["id"], "status": g["status"], "edition_version": link["version"],
+                    "assembled_asset": ar["id"], "audio_checksum": ar["checksum"],
+                    "duration_ms": ar["duration_ms"], "completed_parts": g["completed_parts"],
+                    "failed_parts": g["failed_parts"], "parts": [],
+                    "verifications": [{k: v[k] for k in ("id", "status", "transcript", "transcript_checksum", "speech_screen")}],
+                    "reviews": [dict(r) for r in c.execute(
+                        "SELECT * FROM news_edition_listen_reviews WHERE generation=? ORDER BY rowid DESC",
+                        (g["id"],),
+                    )],
+                })
     statuses = [x["status"] for x in parts]
     stale = not current(c, row, story, source)
     a = approval(c, row, rev)
@@ -1056,49 +1081,90 @@ def verify(eid: str, body: Verify, request: Request, user=User):
         return view(c, row, story, source, role)
 
 
+def review_target(c, row, story, source, gid):
+    rev = revision(c, row)
+    if not rev:
+        fail(409, "Approve an exact current language edition first.")
+    valid_approval(c, row, story, source, rev)
+    link, g = generation(c, row, gid)
+    latest = c.execute(
+        "SELECT generation FROM news_edition_generations WHERE edition=? AND version=? ORDER BY rowid DESC LIMIT 1",
+        (row["id"], rev["version"]),
+    ).fetchone()
+    if link["version"] != rev["version"] or not latest or latest[0] != gid:
+        fail(409, "Only the current edition's latest generation may be reviewed.")
+    if g["status"] != "completed" or not g["assembled_asset"]:
+        fail(409, "No complete actual recording available.")
+    last = c.execute(
+        "SELECT request FROM news_edition_verifications WHERE generation=? ORDER BY rowid DESC LIMIT 1",
+        (gid,),
+    ).fetchone()
+    if not last:
+        fail(409, "Actual provider transcription is required.")
+    v = verification_view(c, row, gid, last[0])
+    if v["status"] != "completed" or not v.get("transcript_checksum"):
+        fail(409, "Wait for actual validated provider transcription.")
+    ar = audio.owned(c, row["owner"], g["assembled_asset"], row["workspace"])
+    audio.verify_version(c, ar)
+    return link, g, v, ar
+
+
+@router.get("/editions/{eid}/generations/{gid}/review-audio")
+def review_audio(eid: str, gid: str, request: Request, user=User):
+    uid = user["id"]
+    db = request.app.state.db
+    with db.connect(write=True) as c:
+        row, story, source, role = edition(c, uid, eid)
+        if role != "reviewer" or uid == row["owner"]:
+            fail(403, "Only an invited independent reviewer may open this review recording.")
+        svc.access(c, uid, row["story"], {"reviewer"})
+        _, g, _, ar = review_target(c, row, story, source, gid)
+        range_value = request.headers.get("range")
+        validator = request.headers.get("if-range")
+        if validator and validator != '"' + ar["checksum"] + '"':
+            range_value = None
+        audio.parse_range(range_value, ar["size"])
+        c.execute(
+            "INSERT INTO news_edition_served VALUES(?,?,?,?) "
+            "ON CONFLICT(generation,listener) DO UPDATE SET audio_checksum=excluded.audio_checksum,served=excluded.served",
+            (g["id"], uid, ar["checksum"], now()),
+        )
+        aid = ar["id"]
+    # This dedicated route authorizes only a current, story-linked recording.
+    return audio.streaming(db, row["owner"], aid, request.headers.get("range"),
+                           original=True, if_range=request.headers.get("if-range"))
+
+
 @router.post("/editions/{eid}/listen-review")
 def listen_review(eid: str, body: ListenReview, request: Request, user=User):
     uid = user["id"]
     with request.app.state.db.connect(write=True) as c:
-        row, story, source, role = edition(c, uid, eid, write=True)
-        link, g = generation(c, row, body.generation_id)
-        rev = revision(c, row)
-        if not rev or rev["version"] != link["version"]:
-            fail(409, "Audio belongs to an earlier edition revision.")
-        valid_approval(c, row, story, source, rev)
-        v = verification_view(c, row, g["id"], body.verification_id)
-        if (
-            not g["assembled_asset"]
-            or v.get("transcript_checksum") != body.transcript_checksum
-        ):
-            fail(409, "Review must pin actual provider transcript.")
-        ar = audio.owned(c, uid, g["assembled_asset"], row["workspace"])
-        audio.verify_version(c, ar)
+        row, story, source, role = edition(c, uid, eid)
+        if role != "reviewer" or uid == row["owner"]:
+            fail(403, "Invite a separate authorized reviewer; owner/editor self-approval is not independent.")
+        svc.access(c, uid, row["story"], {"reviewer"})
+        _, g, v, ar = review_target(c, row, story, source, body.generation_id)
+        if v["id"] != body.verification_id or v["transcript_checksum"] != body.transcript_checksum:
+            fail(409, "Review must pin the latest actual provider transcript.")
         if ar["checksum"] != body.audio_checksum:
             fail(409, "Review does not match exact audio.")
+        served = c.execute(
+            "SELECT audio_checksum FROM news_edition_served WHERE generation=? AND listener=?",
+            (g["id"], uid),
+        ).fetchone()
+        if not served or served[0] != ar["checksum"]:
+            fail(409, "Open the exact scoped audio before recording a listening judgment.")
+        if c.execute("SELECT count(*) FROM news_edition_listen_reviews WHERE generation=?", (g["id"],)).fetchone()[0] >= 100:
+            fail(409, "Listening review history limit reached.")
         rid = ident()
         c.execute(
             "INSERT INTO news_edition_listen_reviews VALUES(?,?,?,?,?,?,?,?,?)",
-            (
-                rid,
-                g["id"],
-                body.verification_id,
-                body.transcript_checksum,
-                body.audio_checksum,
-                uid,
-                body.decision,
-                body.note,
-                now(),
-            ),
+            (rid, g["id"], body.verification_id, body.transcript_checksum,
+             body.audio_checksum, uid, body.decision, body.note, now()),
         )
-        svc.event(
-            c,
-            row["story"],
-            uid,
-            "edition_listening_review",
-            rid,
-            {"edition": eid, "generation": g["id"], "decision": body.decision},
-        )
+        svc.event(c, row["story"], uid, "edition_listening_review", rid,
+                  {"edition": eid, "generation": g["id"], "decision": body.decision,
+                   "scope": "Independent account attestation; audio delivery is not proof of listening."})
         return view(c, row, story, source, role)
 
 

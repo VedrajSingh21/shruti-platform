@@ -560,6 +560,8 @@ def view(c,uid,rid):
                     "job_id":part["job"]["id"],"status":part["job"]["status"],"storage_error":part["storage_error"]})
         trials.append({**p,**{k:v for k,v in t.items() if k not in ("evidence","run_id")},
                        "evidence":evidence,"reviews":reviews,"job_receipts":receipts,"generation_parts":generation_parts})
+    from .acoustic import list_for_run
     return {"id":rid,"suite_id":r["suite_id"],"workspace_id":r["workspace"],"phase":r["phase"],"status":r["status"],
             "manifest_checksum":r["checksum"],"manifest":m,"max_requests":m["max_requests"],"approved_at":r["approved_at"],
-            "created":r["created"],"trials":trials,"summary":summary(trials,r["phase"])}
+            "created":r["created"],"trials":trials,"summary":summary(trials,r["phase"]),
+            "acoustic_reports":list_for_run(c,uid,rid)}

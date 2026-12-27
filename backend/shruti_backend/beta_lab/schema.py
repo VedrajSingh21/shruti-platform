@@ -37,4 +37,10 @@ CREATE TABLE IF NOT EXISTS beta_reviews(
  independently_listened INTEGER NOT NULL CHECK(independently_listened IN (0,1)),
  created TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS beta_acoustic_reports(
+ id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES beta_runs(id),
+ pair_key TEXT NOT NULL, repeat INTEGER NOT NULL CHECK(repeat BETWEEN 1 AND 5),
+ comparison_id TEXT REFERENCES comparison_lab_reports(id), payload TEXT NOT NULL,
+ payload_sha TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(run_id,pair_key,repeat)
+);
 """
