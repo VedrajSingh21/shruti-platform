@@ -54,6 +54,8 @@ def capabilities(request: Request, user=User):
         else False,
         "historical_access_observed": bool(observed),
         "current_access_verified": False,
+        "authorized_live_operations": list(settings.foundation_operations)
+        if foundation_ready(settings, user) else [],
         "scope": "Documented, locally supported capabilities. No provider discovery request or credit verification was made. Private preview identifiers are never returned.",
     }
 
