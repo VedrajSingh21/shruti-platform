@@ -1,12 +1,13 @@
 # Live Sarvam acceptance — operator-only, staged and budget conscious
 
-**Status, Dec 27:** Direct live calls through Shruti's server adapters remain
-unverified. An authorized operator account was confirmed in Indus and a bounded
-[external provider pilot](EXTERNAL_PROVIDER_PILOT.md) obtained genuine public
-text-to-speech and transcription results. The API key is still not configured on
-the cloud engineering checkout; the operator's Windows environment remains
-separate. Do not confuse external media import, configured credentials or
-mocked HTTP tests with direct live adapter acceptance.
+**Status, Dec 27:** [Direct Windows acceptance](DIRECT_PROVIDER_ACCEPTANCE.md)
+verified actual Studio public-model speech generation with two voices, Saaras
+transcription and subtitle exports, a Sarvam Translate draft and a 105B response
+through the live server adapters. This is a separate bounded QA database, not a
+human-approved newsroom release. Operator credentials stayed in the ignored
+local configuration on Windows; no key is configured in the cloud checkout.
+Direct Document AI, private preview and independent human review remain pending.
+
 
 The current [official FAQ](https://www.sarvam.ai/year-end-hackathon/faq) puts the
 cutoff at midnight between Dec 29 and Dec 30 IST; check organizer instructions
@@ -113,4 +114,9 @@ uncertainty. Actual media and confidential configuration remain private.
 Only report live results that have genuinely been obtained. See the full
 [65-workflow register](FINAL_ACCEPTANCE_MATRIX.md).
 
-**Current blocker:** secure server-side key and private preview configuration, verified applicable preview rates, and genuine independent review remain necessary. External public-model audio and ASR were obtained, and the translation attempt failed. The complete direct-adapter editorial demo remains pending. Earlier offline recordings were engineering rehearsals; the new pilot used actual external recordings.
+**Current blockers:** The direct Document AI adapter and full live multilingual
+newsroom release flow remain unverified. Public-model direct speech, ASR,
+translation and reasoning succeeded. Do not use the restricted preview until
+applicable rates and exact entitlement are verified. A genuine independent human
+review remains essential. The authorized private Windows environment must be
+available for any further live work; do not transfer its key into chat or Git.

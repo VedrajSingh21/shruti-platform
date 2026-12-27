@@ -22,6 +22,7 @@ from .auth import require_user
 from .catalog import BENCHMARKS, CASES, case_assertions, cases, models
 from .comparison import compare_audio
 from .db import digest, dumps, ident, now
+from .foundation.schema import SCHEMA_VERSION
 from .voice_profiles.contracts import Create as ReferenceProfileCreate
 from .normalize import screen
 from .stress import analyze_series
@@ -216,7 +217,7 @@ def experiment(db, owner, kind, title, summary, payload, **extra):
 
 @router.get("/health")
 def health():
-    return {"status": "ok", "version": "11", "providerCalls": "disabled by default"}
+    return {"status": "ok", "version": str(SCHEMA_VERSION), "providerCalls": "disabled by default"}
 
 
 @router.get("/catalog")

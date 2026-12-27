@@ -5,6 +5,8 @@ Playground, then imported into the tested Shruti local media workflow. This was
 not execution through Shruti's live provider adapters and is not a beta-model
 or human-reviewed performance benchmark.
 
+**Later direct adapter validation:** [Windows direct provider acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) obtained independently validated public-model Studio speech, Saaras transcription, successful Sarvam Translate and bounded 105B output through Shruti. The earlier Mayura Playground errors were not evidence that the modern translation adapter was unavailable. Direct Document AI and private preview remain pending.
+
 ## Engineering baseline
 
 PR #18 was merged as `92327aa6d0635186d1920f283460d1bb76cc9951` with the exact

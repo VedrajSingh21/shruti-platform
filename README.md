@@ -13,7 +13,7 @@ A private, local-first **AI voice editorial production and verification workspac
 [![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
 [![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
 
-[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md) · [Developer API](docs/DEVELOPER_API.md) · [Engineering readiness](docs/FINAL_ENGINEERING_REPORT.md) · [External provider pilot](docs/EXTERNAL_PROVIDER_PILOT.md)
+[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md) · [Developer API](docs/DEVELOPER_API.md) · [Engineering readiness](docs/FINAL_ENGINEERING_REPORT.md) · [External provider pilot](docs/EXTERNAL_PROVIDER_PILOT.md) · [Direct provider acceptance](docs/DIRECT_PROVIDER_ACCEPTANCE.md)
 
 </div>
 
@@ -21,7 +21,7 @@ A private, local-first **AI voice editorial production and verification workspac
 
 News organizations need to scale multilingual audio without losing editorial control over names, numbers, dates, quotes or qualifications. Shruti links each narration to an immutable source segment, editor-approved claims, versioned language scripts and exact recording bytes. A source correction invalidates only affected editions (or all editions when editorial context changes), preserving unaffected evidence after source reapproval. Transcript screens flag possible discrepancies; actual listening and editorial sign-off determine release eligibility. This is source fidelity, not independent fact-checking. The original speech debugger remains a research laboratory for investigating synthesis and transcription issues.
 
-A bounded external provider pilot produced two genuine public-model recordings and transcriptions, then exercised Shruti’s actual media tools and contextual screening. See the [pilot boundary and remaining gates](docs/EXTERNAL_PROVIDER_PILOT.md).
+Direct live validation on Windows now produced two real public-model Studio recordings, an actual Saaras transcript with subtitle exports, a translated draft and a bounded Sarvam 105B response through Shruti. See [direct provider acceptance](docs/DIRECT_PROVIDER_ACCEPTANCE.md) for measured evidence, the explicit beta/independent-review limits and the distinction from the earlier external pilot.
 
 Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are illustrative, not research recordings or provider results.
 
