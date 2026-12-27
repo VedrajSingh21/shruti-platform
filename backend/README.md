@@ -306,3 +306,7 @@ The [speech verification engine](../docs/SPEECH_VERIFICATION.md) shares real Stu
 ## Schema v14 — private voice references and Speech Atlas
 
 See [Voice Profiles](../docs/VOICE_PROFILES.md) and [Speech Atlas](../docs/SPEECH_ATLAS.md). Reference analyses, approved presets and dataset snapshots pin exact source asset or transcript versions. These tools do not clone voices, publish datasets, or call providers automatically. Back up the database before migrating.
+
+## Schema v15 — beta suites, editorial assistant, immutable exports
+
+See [Beta Lab](../docs/BETA_LAB.md), [Editorial Agent](../docs/EDITORIAL_AGENT.md) and [Production Exports](../docs/PRODUCTION_EXPORTS.md). Back up before migrating. These additions reuse existing service adapters, authorization and request accounting. No change makes real provider credits free; no provider access or speech-quality claim is validated by mocked HTTP/PCM fixtures.

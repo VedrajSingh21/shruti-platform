@@ -18,7 +18,7 @@ type TranscriptChoice={id:string;title:string;asset_id:string;current_version:nu
 type Diff={added:string[];removed:string[];changed:string[];metadata_changed:boolean};
 const EMPTY:Meta={name:"",description:"",language:"",speech_type:"",license:"",consent:"",tags:[]};
 const field="w-full rounded-lg border border-[#C8BCAB] bg-white p-2 text-sm text-[#292923]";
-const types=["dataset","legacy_dataset","audio","approved_story","narration_script","language_edition","voice_profile","pronunciation_dictionary","benchmark","model_configuration","experiment","verification_report"];
+const types=["dataset","legacy_dataset","audio","approved_story","narration_script","language_edition","voice_profile","pronunciation_dictionary","benchmark","model_configuration","experiment","verification_report","beta_suite","beta_run","production_export","production_release"];
 const cleanEntry=(e:Entry)=>({asset_id:e.asset_id,transcript_id:e.transcript_id,transcript_version:e.transcript_version,transcript_text:e.transcript_id?"":e.transcript_text,language:e.language,speech_type:e.speech_type,license:e.license,consent:e.consent,tags:e.tags,start_ms:e.start_ms,end_ms:e.end_ms,declared_duration_ms:e.declared_duration_ms,declared_sample_rate:e.declared_sample_rate,declared_channels:e.declared_channels});
 
 function MetadataFields({meta,setMeta}:{meta:Meta;setMeta:(meta:Meta)=>void}){

@@ -663,6 +663,7 @@ class Worker:
         )
 
     def run(self):
+        from ..beta_lab.service import advance_one as advance_beta
         from ..studio.materialize import reconcile_one
         from ..transcription.materialize import reconcile_one as reconcile_transcript
 
@@ -671,6 +672,8 @@ class Worker:
                 if reconcile_one(self.db, self.settings) or reconcile_transcript(
                     self.db, self.settings
                 ):
+                    continue
+                if advance_beta(self.db, self.settings):
                     continue
                 if process_one(self.db, self.settings, self.provider_factory):
                     continue

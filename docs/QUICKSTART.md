@@ -35,7 +35,10 @@ Use Python 3.11 or newer (3.12 is the CI-tested version) and Node.js 24. Visit [
 3. Create a private dataset in Hub, attach the recording, validate and create an immutable metadata snapshot.
 4. Use Comparison Lab with two distinct recorded files, or open Studio and create a fictional benchmark draft.
 5. Open Research Agent from the dashboard or Hub, choose **Plan next experiment**, or run the [research agent CLI](../backend/AGENT.md) with `--goal next_experiment`. Review the private JSON result and approve a specific proposed draft only if desired.
-6. Open Hub → Experiments and Reports to inspect saved records. No actual provider call occurs in these offline steps.
+6. Open the Beta Testing Lab (Stress Lab → Open custom Beta Testing Lab) locally and create a custom paired draft, then inspect the maximum planned request count without approving live execution.
+7. Open Hub → Editorial agent; create a scoped private session and approve an exact local tool proposal such as finding recordings. This is separate from Sarvam planning and does not contact the provider.
+8. Open Reports → Production exports. Choose an existing recording or saved report, create a real private artifact and download it. A newsroom release is blocked until all selected source, script, audio and review evidence is current and approved.
+9. Open Hub → Experiments and Reports to inspect saved records. No actual provider call occurs in these offline steps.
 
 ## Update an existing clone
 
@@ -44,14 +47,14 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
-# If an existing private database predates schema v14, back it up before launching:
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v14.sqlite3
+# If an existing private database predates schema v15, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v15.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v14 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
+If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v15 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
 ## Configuration
 
@@ -70,7 +73,7 @@ The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE
 | Port 3000 or 8000 already used | Stop previous Shruti processes before restarting. |
 | Request blocked / 403 | Use the configured exact browser origin (default localhost, not 127.0.0.1). Signed-in mutations use the session cookie and `X-Shruti-Request: 1`. |
 | Provider calls disabled or budget-limited | Offline tools still work. Check authenticated readiness and the private provider configuration; don't bypass review or quota limits. |
-| Agent created a draft but no audio | Expected: draft approval never calls a provider. Continue through the reviewed experiment workflow. |
+| Agent created a draft but no audio | Expected: a draft plan is not a completed provider result. Check the exact operation approval, private live gate and persisted job status. |
 
 Check `http://localhost:3000/api/v1/health` for basic API health or `http://localhost:3000/api/v1/ready` for local database/worker readiness; signed-in research readiness is separate and does not prove provider access.
 
@@ -83,3 +86,5 @@ After building the frontend, stop existing servers. In a separate development en
 After local sign-in, open Newsroom and load the fictional example. Review all source claims before confirming the source, save and approve a language script, attach a permitted PCM WAV, screen an actual transcript, listen and record a decision. Use Corrections and Evidence for version impact and private release checks. No live API key is required; artificial calibration fixtures are not speech evidence.
 
 For Audio Library, install FFmpeg and FFprobe and verify both on PATH before uploading. See [Audio Library setup](AUDIO_LIBRARY.md).
+
+For the new offline production browser walk-through, run `python scripts/smoke_production.py` after building the frontend and installing Playwright. It uses isolated artificial fixtures, provider calls disabled, and verifies private export bytes and release blocking.

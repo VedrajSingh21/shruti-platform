@@ -11,6 +11,9 @@ from datetime import UTC, datetime
 from .audio_library.schema import AUDIO_LIBRARY_SCHEMA
 from .audio_refinement.schema import AUDIO_REFINEMENT_SCHEMA
 from .comparison_lab.schema import COMPARISON_LAB_SCHEMA
+from .beta_lab.schema import BETA_LAB_SCHEMA
+from .editorial_agent.schema import EDITORIAL_AGENT_SCHEMA
+from .production_exports.schema import PRODUCTION_EXPORTS_SCHEMA
 from .foundation.schema import FOUNDATION_SCHEMA, SCHEMA_VERSION
 from .newsroom.editions_schema import EDITIONS_SCHEMA
 from .newsroom.ingestion_schema import INGESTION_SCHEMA
@@ -177,6 +180,9 @@ class Database:
                 + SPEECH_VERIFICATION_SCHEMA
                 + VOICE_PROFILES_SCHEMA
                 + SPEECH_ATLAS_SCHEMA
+                + BETA_LAB_SCHEMA
+                + EDITORIAL_AGENT_SCHEMA
+                + PRODUCTION_EXPORTS_SCHEMA
             )
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")

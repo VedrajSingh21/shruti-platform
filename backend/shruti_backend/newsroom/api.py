@@ -10,6 +10,7 @@ from fastapi.responses import Response
 
 from ..auth import require_user
 from ..db import digest, dumps
+from ..foundation.schema import SCHEMA_VERSION
 from . import correction as corr
 from . import production as prod
 from . import service as svc
@@ -44,7 +45,7 @@ def db(request):
 @router.get("/capabilities")
 def capabilities():
     return {
-        "schema_version": 14,
+        "schema_version": SCHEMA_VERSION,
         "mode": "private_editorial_workspace",
         "provider_calls": 0,  # Capability discovery itself never dispatches.
         "provider_access": "explicit gated shared jobs only",
