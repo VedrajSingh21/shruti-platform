@@ -69,10 +69,64 @@ def browser_flow(args):
             expect(page.get_by_role("heading").first).to_be_visible()
             page.wait_for_load_state("networkidle", timeout=15000)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), path
+        # Populated workspaces and long, valid names have larger intrinsic
+        # select widths than the empty-state defaults. Exercise persisted data
+        # through the actual authenticated API; never call a speech provider.
+        def create(path, data):
+            response = context.request.post(smoke.BASE + "/api/v1/" + path,
+                                            headers=smoke.HEADERS, data=data)
+            assert response.ok, response.text()
+            return response.json()
+
+        workspace_name = "Editorial workspace for an extended accessibility and mobile regression fixture"
+        workspace = create("workspaces", {"name": workspace_name})
+        collection_name = "Longer collection name for mobile review of retained audio and approved narration"
+        collection = create("audio/collections", {"workspace_id": workspace["id"], "name": collection_name})
+        response = context.request.post(smoke.BASE + "/api/v1/audio/upload", headers=smoke.HEADERS,
+            multipart={"workspace_id": workspace["id"], "rights_confirmed": "true",
+                       "declared_source": "uploaded",
+                       "file": {"name": "mobile-calibration-fixture.wav", "mimeType": "audio/wav",
+                                "buffer": smoke.fixture_wav()}})
+        assert response.ok, response.text()
+        asset = response.json()["items"][0]
+        asset_title = "LongRecordingNameWithoutSpacesForCheckingIntrinsicLayoutAtSmallScreenWidthsInTheAudioLibrary"
+        response = context.request.patch(smoke.BASE + "/api/v1/audio/" + asset["id"],
+            headers=smoke.HEADERS, data={"display_name": asset_title, "collection": collection["id"]})
+        assert response.ok, response.text()
+        script_title = "Longer narration script title for testing retained editorial production drafts at small screen widths"
+        create("studio/scripts", {"workspace_id": workspace["id"], "title": script_title,
+            "model": "bulbul:v3", "sample_rate": 16000,
+            "segments": [{"text": "नमस्ते, यह एक स्थानीय परीक्षण है।", "language": "hi-IN", "voice": "shubh"}],
+            "glossary": []})
+        failed_widths = []
+        for path, label, option in [("/library?asset=" + asset["id"], "Audio workspace", workspace_name),
+                                    ("/studio", "Saved scripts", script_title + " · v1")]:
+            page.goto(smoke.BASE + path, wait_until="domcontentloaded")
+            control = page.get_by_role("combobox", name=label, exact=True)
+            expect(control.get_by_role("option", name=option, exact=True)).to_have_count(1)
+            if path.startswith("/library"):
+                expect(page.get_by_role("heading", name=asset_title, exact=True)).to_be_visible()
+                expect(page.get_by_label("Library audio")).to_be_visible()
+                expect(page.get_by_role("combobox", name="Collection", exact=True)).to_have_value(collection["id"])
+            else:
+                control.select_option(label=option)
+                expect(page.get_by_role("textbox", name="Script title", exact=True)).to_have_value(script_title)
+            page.wait_for_load_state("networkidle", timeout=15000)
+            widths = page.evaluate("""() => ({viewport: innerWidth, document: document.documentElement.scrollWidth,
+                outside: [...document.querySelectorAll("main *")].filter(el => {
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.right > innerWidth + 1;
+                }).slice(0, 10).map(el => ({tag: el.tagName, label: el.getAttribute("aria-label"), width: el.getBoundingClientRect().width, right: el.getBoundingClientRect().right}))})""")
+            print("Populated mobile", path, widths, flush=True)
+            if widths["document"] > widths["viewport"] + 1:
+                failed_widths.append((path, widths))
+        assert not failed_widths, failed_widths
+        # These are actual private test assets and drafts only. Generation stays disabled.
+        expect(page.get_by_role("button", name="Queue generation")).to_be_disabled()
         assert not errors, errors
         assert not failed_http, failed_http
         browser.close()
-    print(f"PASS: {len(routes)} frontend routes, no failed same-origin API requests or missing route links; 9 mobile entry points; empty workspaces contain no fabricated recordings or listening scores.")
+    print(f"PASS: {len(routes)} frontend routes, no failed same-origin API requests or missing route links; 9 empty mobile entry points plus populated Library and Studio with long saved names; empty workspaces contain no fabricated recordings or listening scores.")
 
 
 if __name__ == "__main__":
