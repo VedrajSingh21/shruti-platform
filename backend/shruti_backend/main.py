@@ -38,10 +38,12 @@ from .newsroom.ingestion import router as newsroom_ingestion_router
 from .newsroom.intelligence import router as intelligence_router
 from .projects import router as projects_router
 from .research import router as research_router
+from .speech_atlas.api import router as speech_atlas_router
 from .speech_verification.api import router as speech_verification_router
 from .studio.api import router as studio_router
 from .transcription.api import router as transcription_router
 from .voice_anatomy.api import router as voice_anatomy_router
+from .voice_profiles.api import router as voice_profiles_router
 
 LOG = logging.getLogger("shruti.http")
 UPLOAD_SLOTS = threading.BoundedSemaphore(4)
@@ -94,11 +96,14 @@ class RequestBoundary:
                     256 * 1024
                 )  # bounded multilingual source, edition and claim drafts
             document_upload = scope["path"] == "/api/v1/newsroom/imports/documents"
+            atlas_upload = scope["path"].startswith("/api/v1/hub/datasets/") and scope["path"].endswith("/metadata")
+            if scope["path"].startswith("/api/v1/hub/datasets/") and scope["path"].endswith("/files"):
+                cap = 4 * 1024 * 1024  # bounded aggregate transcript and metadata input
             library_upload = scope["path"] in (
                 "/api/v1/audio/upload",
                 "/api/v1/audio/recordings",
             )
-            if library_upload or document_upload:
+            if library_upload or document_upload or atlas_upload:
                 if not current_user(Request(scope)):
                     return await JSONResponse(
                         {
@@ -127,6 +132,8 @@ class RequestBoundary:
                 )
                 if document_upload:
                     cap = 8 * 1024 * 1024 + 64 * 1024
+                elif atlas_upload:
+                    cap = 2 * 1024 * 1024 + 64 * 1024
                 length = headers.get(b"content-length", b"")
                 if length.isdigit() and len(length) < 20 and int(length) > cap:
                     return await JSONResponse(
@@ -329,6 +336,7 @@ def create_app(settings=None):
     app.include_router(longform_router)
     app.include_router(projects_router)
     app.include_router(jobs_router)
+    app.include_router(voice_profiles_router)
     app.include_router(evidence_router)
     app.include_router(agent_router)
     app.include_router(newsroom_router)
@@ -343,6 +351,7 @@ def create_app(settings=None):
     app.include_router(voice_anatomy_router)
     app.include_router(comparison_lab_router)
     app.include_router(speech_verification_router)
+    app.include_router(speech_atlas_router)
 
     @app.get("/api/v1/ready")
     def ready(request: Request):
@@ -362,7 +371,7 @@ def create_app(settings=None):
                 "media_decoder": "ready"
                 if media_available(settings)
                 else "unavailable",
-                "schema_version": 13,
+                "schema_version": 14,
             }
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)

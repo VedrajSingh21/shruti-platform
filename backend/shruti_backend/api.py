@@ -22,6 +22,7 @@ from .auth import require_user
 from .catalog import BENCHMARKS, CASES, case_assertions, cases, models
 from .comparison import compare_audio
 from .db import digest, dumps, ident, now
+from .voice_profiles.contracts import Create as ReferenceProfileCreate
 from .normalize import screen
 from .stress import analyze_series
 
@@ -374,14 +375,22 @@ def review(sid: str, body: ReviewInput, request: Request, user=User):
 
 
 @router.get("/profiles")
-def profiles(request: Request, user=User):
+def profiles(request: Request, user=User, kind: Literal["legacy", "reference"]="legacy"):
+    if kind == "reference":
+        from .voice_profiles.service import list_profiles
+        with data(request).connect() as c:
+            return list_profiles(c,user["id"])
     return records(data(request), user["id"], "profiles")
 
 
 @router.post("/profiles")
-def profile(body: ProfileInput, request: Request, user=User):
+def profile(body: ProfileInput | ReferenceProfileCreate, request: Request, user=User):
     db = data(request)
     uid = user["id"]
+    if isinstance(body, ReferenceProfileCreate):
+        from .voice_profiles.service import create_profile
+        with db.connect(write=True) as c:
+            return create_profile(c,uid,body)
     if len(set(body.sample_ids)) != len(body.sample_ids):
         raise ValueError("Choose distinct recordings.")
     aud = [get_audio(db, uid, i)[0] for i in body.sample_ids]
@@ -655,6 +664,15 @@ def delete_sample(sid: str, body: ConfirmDelete, request: Request, user=User):
                 (uid, row["dataset"]),
             )
     return {"deleted": True}
+
+
+@router.get("/profiles/legacy/{pid}")
+def legacy_profile(pid: str, request: Request, user=User):
+    with data(request).connect() as c:
+        row=c.execute("SELECT report FROM profiles WHERE id=? AND owner=?",(pid,user["id"])).fetchone()
+        if not row:
+            raise HTTPException(404,"Legacy profile not found.")
+        return json.loads(row["report"])
 
 
 @router.post("/profiles/{pid}/delete")

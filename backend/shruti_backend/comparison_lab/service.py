@@ -23,6 +23,12 @@ def fail(status, message):
 
 
 def profile_samples(c, uid, pid):
+    if c.execute("SELECT 1 FROM voice_reference_profiles WHERE id=? AND owner=?",(pid,uid)).fetchone():
+        from ..voice_profiles.service import comparison_profile
+        result=comparison_profile(c,uid,pid)
+        result["source"]="library_reference"
+        result["scope"]="Select an exact currently authorized owned reference recording; a profile is not a generated voice."
+        return result
     row = c.execute(
         "SELECT report FROM profiles WHERE owner=? AND id=?", (uid, pid)
     ).fetchone()
@@ -71,6 +77,10 @@ def resolve_profile(db, settings, uid, pid, body):
         if a["library_asset"]:
             row = store.owned(c, uid, a["library_asset"]["id"])
             store.verify_version(c, row)
+            if profile.get("source")=="library_reference":
+                if row["id"]!=a["sample_id"] or row["checksum"]!=a["sample_sha"]:
+                    fail(409,"Reference profile recording checksum mismatch.")
+                return store.view(c,row,True)
             # Mapping is accepted only for the exact recorded profile sample
             # bytes; not merely a coincidental bridge row.
             original_sample = c.execute(
@@ -94,6 +104,11 @@ def resolve_profile(db, settings, uid, pid, body):
 
 def assert_profile_asset(c, uid, pid, row):
     prof = profile_samples(c, uid, pid)
+    if prof.get("source")=="library_reference":
+        matching=next((a for a in prof["items"] if a["sample_id"]==row["id"] and a["sample_sha"]==row["checksum"]),None)
+        if not matching:
+            fail(422,"Selected recording is not a currently authorized reference profile asset.")
+        return {"id":pid,"sample_id":row["id"],"sample_sha":row["checksum"],"name":prof["name"],"source":"library_reference"}
     sample = c.execute(
         "SELECT sample FROM library_legacy_bridge WHERE owner=? AND asset=?",
         (uid, row["id"]),
