@@ -5,7 +5,7 @@ Playground, then imported into the tested Shruti local media workflow. This was
 not execution through Shruti's live provider adapters and is not a beta-model
 or human-reviewed performance benchmark.
 
-**Later direct adapter validation:** [Windows direct provider acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) obtained independently validated public-model Studio speech, Saaras transcription, successful Sarvam Translate and bounded 105B output through Shruti. The earlier Mayura Playground errors were not evidence that the modern translation adapter was unavailable. Direct Document AI and private preview remain pending.
+**Later direct adapter validation:** [Windows direct provider acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) obtained independently validated public-model Studio speech, Saaras transcription, successful Sarvam Translate and bounded 105B output through Shruti. The earlier Mayura Playground errors were not evidence that the modern translation adapter was unavailable. Subsequent direct Document AI also succeeded, with one authored fictional scanned page. Private preview remains pending.
 
 ## Engineering baseline
 
@@ -32,7 +32,7 @@ tests and six local browser suites.
   wording differences are not adjudicated speech errors.
 - Two distinct short formal translation requests returned provider internal-server errors. Neither was blindly retried, replaced with a fixture, or reported as a translation.
 - A one-page image-only fictional PDF was read by official Document Intelligence: one of one pages completed, with the expected book count in the extracted Markdown.
-- A short Sarvam 105B extraction with thinking enabled reached its output-token bound without a final answer. A distinct explicitly non-thinking request completed with a valid JSON claim and exact source excerpt. This motivated an explicit non-thinking setting in Shruti’s bounded model adapter; direct live adapter acceptance remains pending.
+- A short Sarvam 105B extraction with thinking enabled reached its output-token bound without a final answer. A distinct explicitly non-thinking request completed with a valid JSON claim and exact source excerpt. This motivated an explicit non-thinking setting in Shruti’s bounded model adapter; subsequent direct 105B adapter and source-linked newsroom extraction were verified.
 - Factual technical feedback was submitted through Indus; the service confirmed delivery. No beta performance claim was made.
 
 The pilot remained within the authorized credit ceiling, and no payment or
@@ -42,9 +42,7 @@ receipts, usage and evidence checksums are retained privately, not committed.
 ## Interpretation
 
 These results support real-media interoperability and limited observed
-public speech-model access. They do not establish direct live adapter
-acceptance, beta eligibility, independent human review, translation success,
-corrected narration accuracy, naturalness superiority or production deployment.
+public speech-model access. This historical external pilot does not by itself establish direct live adapter acceptance, beta eligibility, independent human review, translation success, corrected narration accuracy, naturalness superiority or production deployment. See the later direct acceptance linked above for subsequent evidence.
 Candidate breath regions are exploratory signal measurements, not confirmed
 physiological breaths or proof of artificial speech.
 

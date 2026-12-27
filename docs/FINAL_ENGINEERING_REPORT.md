@@ -11,9 +11,11 @@ editorial goal, not a demonstrated universal accuracy claim.
 
 **Dec 27 update:** [External provider pilot](EXTERNAL_PROVIDER_PILOT.md) records a later, limited real public-model test. Schema v16 also added genuine private PDF reports and independent edition reviewer controls; see the [final acceptance matrix](FINAL_ACCEPTANCE_MATRIX.md). The following report preserves the previous baseline, not the latest live-acceptance state.
 
-**Later Dec 27 direct validation:** [Direct provider acceptance on Windows](DIRECT_PROVIDER_ACCEPTANCE.md) records real Studio generation for two voices, Saaras transcription and subtitle downloads, shared Translate and 105B jobs, actual acoustic comparison and verification. All 161 backend and 13 frontend tests passed on the operator checkout and local preflight passed. The older task-by-task table below is historical; do not infer full live newsroom, direct OCR, preview or independent-review acceptance from this supplement.
+**Later Dec 27 direct validation:** [Direct provider acceptance on Windows](DIRECT_PROVIDER_ACCEPTANCE.md) records real Studio generation for two voices, Saaras transcription and subtitle downloads, shared Translate and 105B jobs, actual acoustic comparison and verification. The subsequent PR #22 adds direct Document AI OCR, real newsroom 105B claims, English-to-Hindi source correction 150→175, actual word-timed narration screening, private acoustic study and real PDF exports. PR #22 merged at `f9de76e0407d195b21c7a610ea3e5c30764f1e3f`, exact tested head `cf1f9b6810fc64d39d252d8ecd65807d24ae3ef5` with zero file differences. All four Windows/Ubuntu PR checks passed ([platform](https://github.com/VedrajSingh21/shruti-platform/actions/runs/52125954071), [research](https://github.com/VedrajSingh21/shruti-platform/actions/runs/52125954017)); 164 backend and 13 frontend tests passed, with schema v16, 29 routes, 76 curated operations, six browser workflow suites, lint, type checking, build, drift and public-tree gates. See [current 65-workflow register](FINAL_ACCEPTANCE_MATRIX.md#b-mandatory-65-workflow-acceptance-register). The Editorial Agent also executed five separately approved local typed operations against genuine saved newsroom outputs, including a report and blocked release draft, without fresh provider calls. Private editorial and original-versus-technical-edit listening invitations were prepared but remain unclaimed. Private-preview access and independent reviewer evidence remain blocked.
 
-## 1. Implemented features and validation boundary
+## 1. Historical implemented features and validation boundary
+
+This table records the earlier Task 17 implementation audit. Current actual evidence is captured below and in the updated acceptance register.
 
 | Task | Delivered engineering scope | Acceptance boundary |
 |---|---|---|
@@ -40,30 +42,20 @@ real workflow cases, their distinct automated coverage, and the live acceptance
 runbook. See [frontend audit](FRONTEND_AUDIT.md) for route dispositions and
 [Developer API](DEVELOPER_API.md) for supported execution contracts.
 
-## 2. Partially completed / live integration status
+## 2. Current partially completed / live integration status
 
-- **Sarvam TTS (Bulbul), ASR (Saaras), Translate, Document AI and 105B:**
-  HTTP adapters and validated request/response paths implemented; no genuine
-  provider calls verified in this build session. Provider access, voice
-  availability, timing, quality, and actual remaining free credits are not
-  proven by configuration or unit tests.
-- **Credit budget:** zero live provider requests and zero credits consumed by
-  the engineering test runs. Operator reported a ceiling of 500 remaining
-  credits; actual balance and applicable rates must be confirmed in the provider
-  dashboard. A local request cap is not a credit balance.
-- **Research:** no observed synthesis-error rate, naturalness score, beta-model
-  ranking or claimed human preference. Artificial PCM in tests and synthetic
-  calibration classifications are not human or provider speech evidence.
-- **Editorial release:** private packages are implemented. Independent review
-  of the exact live recordings and approved sources is still required.
-  PDF report rendering and external CMS publishing are not supported; export
-  only the actual supported artifacts.
+- **Sarvam TTS (Bulbul), ASR (Saaras), Translate, Document AI and 105B:** all five public service paths validated through actual Shruti requests. Two public-model voices generated real WAVs; Saaras returned genuine transcripts and subtitles; a fictional scan completed OCR; reasoning candidates were checked against exact source; translations/narrations followed a live 150-to-175 source revision. One rejected segment-timing response remains recorded, and a distinct word-timing request subsequently succeeded. No private-preview request is verified; entitlement and applicable REST pricing remain prerequisites.
+- **Credit budget:** offline engineering tests did not use credits. Actual direct calls were individually reviewed and reconciled privately, within the authorized ceiling with no payment. Reuse stored artifacts; verify actual credits, rates and zero billing liability before any additional dispatch. A local request cap is not a credit balance.
+- **Research:** actual generated recordings and a consented reference were measured privately; a technical non-destructive gain edit and retained original were verified. No human-confirmed breath defect, independent preference, model ranking, naturalness improvement, nor universal speech-accuracy claim follows from signal measurements or screening.
+- **Editorial release:** private package gates and actual PDF reports are implemented and locally verified. The live fictional story completed contextual numerical screening after correction but release remained blocked pending independent review of exact audio and transcript. External CMS publishing is not verified. Do not publish private recordings, reports, or unreviewed news.
 - **Production:** live OAuth/SMTP, public multi-user infrastructure, public
   security/load testing, distributed queue and encrypted managed storage are
   not verified or part of the local release scope. SQLite contains private
   media and metadata and is not encrypted by Shruti.
 
-## 3. Actual engineering evidence
+## 3. Historical Task 17 engineering evidence
+
+This earlier baseline is retained for traceability. See the current PR #22 test summary above for latest counts.
 
 - Backend: **146/146** tests passed (155.344 seconds in the local engineering environment).
 - Frontend: **9/9** unit tests passed (including schema-driven requests, consent, actual artifact links and route integrity).
@@ -106,7 +98,7 @@ npm --prefix frontend ci --legacy-peer-deps
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 # If the existing database needs migration, back it up to a new private file.
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v15.sqlite3
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v16.sqlite3
 npm --prefix frontend run build
 .\.venv\Scripts\python.exe backend\preflight.py --production
 .\.venv\Scripts\python.exe backend\launch.py --local-account --production
@@ -152,10 +144,7 @@ engineering report, and Windows/Ubuntu CI check receipts.
 ## 6. Hackathon submission readiness
 
 The engineering deliverable is designed for an honest private working-product
-demonstration. The remaining gate is actual authorized Sarvam and reviewer
-evidence, not new features. Rehearse a short, user-authored regional newsroom
-story, demonstrate source/claim approval, real generation, real transcription,
-verification, correction invalidation and a valid private production package.
+demonstration. The private real-provider demo now demonstrates a fictional regional newsroom source import, claim review, translation, narration, transcription, contextual verification and source-correction invalidation. The latest corrected edition remains blocked at independent editorial review. The final independent masked listening and private-preview experiment also remain incomplete. The two saved-result UI walkthroughs and real audio/report artifacts are retained privately; no approved production package was fabricated.
 Use the [budget-controlled acceptance plan](WORKFLOW_VALIDATION.md).
 If any live step remains unverified, label it pending in the submission.
 Do not publish the private beta model name, guide link, speaker identifiers,

@@ -8,7 +8,7 @@ translation, new narration and contextual number screening of the actual
 word-timed transcript. The private release remained blocked for independent
 listening review. An authorized private human reference was analyzed; no
 independent acoustic preference was recorded. Credentials stayed in the ignored
-local Windows configuration. The private preview remains unverified.
+local Windows configuration. The private preview remains unverified. After PR #22 merged, all four Windows/Ubuntu PR jobs passed, with actual contextual screening and current release gate behavior recorded. The initial public-model calls are already complete: do not rerun merely to repeat acceptance. Prioritize the independent reviews and verified private-preview entitlement/rate. The commands below remain a staged procedure for an authorized future run, not a checklist that must be replayed.
 
 
 The current [official FAQ](https://www.sarvam.ai/year-end-hackathon/faq) puts the

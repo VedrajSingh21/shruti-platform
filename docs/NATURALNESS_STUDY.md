@@ -1,8 +1,8 @@
 # Controlled acoustic naturalness study — private runbook
 
-Status: **protocol only; no provider performance claims or listening verdicts recorded by this document.** This is the local naturalness evidence track that sits alongside the independent semantic accuracy track. Use the same genuine recordings in both tracks when appropriate. Never treat a signal metric as proof of artificiality, correctness, or physiology.
+Status: **actual limited descriptive acoustic evidence; controlled perceptual study incomplete.** No confirmed provider defect, independent listening verdict or quality-improvement claim is established. This is the local naturalness evidence track that sits alongside the independent semantic accuracy track. Use the same genuine recordings in both tracks when appropriate. Never treat a signal metric as proof of artificiality, correctness, or physiology.
 
-**Evidence update:** the [external public-model pilot](EXTERNAL_PROVIDER_PILOT.md) provided two real synthesized samples for local signal analysis. Neither a human breath annotation nor an independent listening preference was collected. No defect, human-likeness or improvement conclusion follows.
+**Evidence update:** the [external public-model pilot](EXTERNAL_PROVIDER_PILOT.md) provided two real synthesized samples for local signal analysis. Later direct acceptance produced two actual public-model recordings and a private consented reference comparison, private measured reference profile and versioned dataset. The actual technical gain derivative retained its original; prepared anonymous listening copies have no independent preference verdict. The reference recording environment and content were not independently matched. Candidate breath detections remain experimental; no human breath annotation, validated quality score or improvement conclusion follows. [Direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) records public-safe evidence. Reference audio, participant-specific details and private measurements are not published.
 
 ## Question and predeclared end points
 
@@ -17,7 +17,7 @@ Does a carefully chosen, explicitly listened-to pause/breath-like region edit im
 
 Local upload/recording, Voice Anatomy, reference profiles, non-destructive editing, acoustic measurement, optional loudness-matched playback, masked invitations, review and private export use **zero Sarvam requests**. Reuse already authorized real audio before considering any generation. Do not insert synthetic tones or fixture speech into production study evidence.
 
-For a minimum combined pilot, recruit an independent consenting fluent reviewer and select one short fictional news sentence or authorized excerpt with exactly reviewed facts and punctuation. Choose one configured supported language and voice. Prefer a reviewed line short enough for one TTS part and an expected recording under 30 seconds, so it needs one ASR request if the actual duration allows. Verify provider balance, actual applicable model rates, rights and no billing liability independently before any call. Local request slots are not credits; an estimated request count is not a credit quote.
+Reuse the retained actual public-model recordings where their content, rights and settings fit. For a future minimum controlled pilot, recruit an independent consenting fluent reviewer and select one short fictional news sentence or authorized excerpt with exactly reviewed facts and punctuation. Choose one configured supported language and voice. Prefer a reviewed line short enough for one TTS part and an expected recording under 30 seconds, so it needs one ASR request if the actual duration allows. Verify provider balance, actual applicable model rates, rights and no billing liability independently before any call. Local request slots are not credits; an estimated request count is not a credit quote.
 
 If actual free credits suffice:
 
@@ -29,7 +29,7 @@ If actual free credits suffice:
 | Edited narration transcription (if affordable) | ≤1 ASR request | Check approved facts after edit |
 | Optional second voice or semantic-preserving variant | Re-plan separately | Do not exceed independently verified free credits |
 
-Total planned initial ceiling: one TTS and up to two ASR calls, assuming one short supported input each. If an actual recording exceeds the approved ASR chunk limit, retain it and stop before extra calls. No live provider call is required to exercise the local study; provider acceptance remains pending until genuine output and reviewer evidence exist. Five-repeat semantic confirmation is a separate, explicitly approved plan; do not spend on it until screening justifies confirmation and the exact ceiling is affordable.
+Total planned initial ceiling: one TTS and up to two ASR calls, assuming one short supported input each. If an actual recording exceeds the approved ASR chunk limit, retain it and stop before extra calls. No new live provider call is required to exercise the local study; public-model output is already verified, but perceptual acceptance remains pending until genuine independent reviewer evidence exists. Five-repeat semantic confirmation is a separate, explicitly approved plan; do not spend on it until screening justifies confirmation and the exact ceiling is affordable.
 
 ## Record evidence
 

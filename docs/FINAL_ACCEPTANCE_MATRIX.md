@@ -2,7 +2,7 @@
 
 ## Scope and measurement
 
-**Latest Dec 27 supplement:** [Direct Windows provider acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) supersedes the older live-adapter blockers for two public-model voices, Saaras with subtitle exports, Translate and 105B. Normalization, objective acoustic comparison and non-destructive editing were exercised with retained actual generated files. The full newsroom release, direct OCR, private beta and independent listening remain unverified; the historical requirement rows below are not rewritten as fabricated complete statuses.
+**Current Dec 27 acceptance update:** [Direct Windows provider acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) supersedes the older live-adapter blockers: two public-model voices, Saaras with subtitle exports, modern Translate, 105B and Document AI were validated through actual Shruti services. One authored fictional Hindi newsroom story underwent a source revision from 150 to 175, stale evidence retention, corrected translation/narration and contextual speech screening. A consented reference was analyzed privately and actual PDF reports were verified. The independent reviewer/approved release, masked judgments, private preview and hosted deployment remain unverified. The current 65-workflow register in §B gives one evidence status per row; §A and §D preserve dated historical audit snapshots.
 
 **Dec 27 evidence supplement:** PR #18 subsequently passed all four Windows and Ubuntu CI jobs, merged as `92327aa6d0635186d1920f283460d1bb76cc9951`, and both main workflows passed. The [external provider pilot](EXTERNAL_PROVIDER_PILOT.md) adds genuine public-model WAVs and provider-original transcript text, actual Shruti library, acoustic and edit evidence, and a contextual numerical screening result. It does not establish live adapter, translation, beta, independent-review or release acceptance. The matrix below retains its prior audit scope.
 
@@ -10,9 +10,11 @@ This is a requirement-level audit of the final completion specification (§§1�
 
 **Status vocabulary**: **Local** = passed with local software evidence, potentially using synthetic calibration media or mock provider HTTP only inside tests; **Actual-user/live** = passed with genuine user-supplied material or real provider evidence, with scope stated; **Blocked** = specific prerequisite missing; **Not executed** = feature or workflow not yet validated; **Failed** = observed adverse outcome inconsistent with expected behavior. Implementation status and test evidence are separate. A correctly blocked unauthorized request is passing negative evidence, not a failed workflow. Live provider and human judgments are never inferred from Local status.
 
-The only new actual-user material tested by this audit is 244 UTF-8 bytes of user-supplied Shruti positioning, assembled in memory into TXT and imported with authorization. The original document bytes, extracted content and SHA-256 matched exactly; no original supplied news document or voice recording was available. Repeated fresh backup/restore check created a disposable SQLite application, uploaded 32,044 bytes of synthetic WAV calibration data and the user-text TXT, verified originals, used the real online backup function and restored to a new file. Fresh sign-in and health/readiness returned 200, and both originals downloaded byte-identically. No source text, media, keys or database were committed. **Zero live Sarvam calls and zero credits consumed by this audit.**
+For the historical pre-live audit, the only new actual-user material tested is 244 UTF-8 bytes of user-supplied Shruti positioning, assembled in memory into TXT and imported with authorization. The original document bytes, extracted content and SHA-256 matched exactly; no original supplied news document or voice recording was available. Repeated fresh backup/restore check created a disposable SQLite application, uploaded 32,044 bytes of synthetic WAV calibration data and the user-text TXT, verified originals, used the real online backup function and restored to a new file. Fresh sign-in and health/readiness returned 200, and both originals downloaded byte-identically. No source text, media, keys or database were committed. **Zero live Sarvam calls and zero credits consumed by this audit.**
 
-## A. Feature and requirement gap matrix
+## A. Historical feature and requirement gap matrix (pre-live audit)
+
+This section is retained as history. Statements here about unavailable provider access, media, tests or artifacts describe its earlier audit scope; use §B and the direct acceptance report for current evidence.
 
 | Final brief section | Implementation / localized evidence | Explicit remaining requirement or constraint |
 |---|---|---|
@@ -48,62 +50,62 @@ The only new actual-user material tested by this audit is 244 UTF-8 bytes of use
 
 ## B. Mandatory 65-workflow acceptance register
 
-A status of **Local** is not a claim that the requested real user or live input was obtained. Baseline test names below refer to files under `backend/tests/` unless otherwise noted.
+Latest evidence categories: **Actual-user/live** = genuine user material or real provider-backed evidence, only for the stated scope; **Local** = local implementation/fixture/browser evidence; **Blocked** = a required external prerequisite is missing. These are not a completion percentage: independent review, private-preview access and complete editorial release are separately blocked. Current register: **31 Actual-user/live, 20 Local, 14 Blocked**; no row is silently omitted. Some completed workflows had a real rejected provider response, which remains in the ledger and is disclosed rather than erased. Baseline test names below refer to files under `backend/tests/` unless otherwise noted.
 
 | # | Required workflow | Status | Evidence and boundary |
 |---:|---|---|---|
-| 1 | Upload actual WAV | Local | Actual decoded synthetic PCM in Audio Library, 32,044 byte local fixture received and original retrieved in fresh local probe; actual user speech unavailable. |
-| 2 | Upload supported non-WAV | Local | `test_audio_library.test_all_formats_actual_decode_original_bytes_and_waveform` runs actual FFmpeg codecs/containers, with fixture audio only. |
+| 1 | Upload actual WAV | Actual-user/live | Actual public-model WAVs from the separately identified external pilot were uploaded; exact originals and checksums verified. Direct Studio subsequently produced additional real WAV assets. |
+| 2 | Upload supported non-WAV | Actual-user/live | An authorized human reference in a supported non-WAV format was ingested privately and analyzed. Format permutation coverage remains isolated software evidence. |
 | 3 | Microphone recording | Local | Existing disposable browser `smoke_workspace.py` records actual MediaRecorder test-device bytes; no physical human input attested. |
-| 4 | Play/seek actual audio | Local | Browser playback path, exact range 206 and 416 probe; local fixture recording only. |
-| 5 | Download original bytes | Local | Actual WAV and encoded originals byte-identical; new backup probe verified equality. |
+| 4 | Play/seek actual audio | Actual-user/live | Real pilot recordings streamed and supported byte-range seeking; actual generated recordings retained for playback. Owner listening was reported; no independent verdict. |
+| 5 | Download original bytes | Actual-user/live | Real pilot original WAV bytes downloaded byte-identically; direct generated WAV downloads also succeeded. |
 | 6 | Create audio collection | Local | `test_audio_library.test_multi_upload_and_version_metadata_range_restart` covers stored collection metadata; fixtures. |
-| 7 | Reuse recording across tools | Local | `test_real_recording_bytes_and_reusable_tool_bridge`, integrated shared library and secondary tool paths. |
+| 7 | Reuse recording across tools | Actual-user/live | Real generated and authorized reference assets reused by Anatomy, Comparison, Profiles, Atlas, and stored report paths. |
 | 8 | Restart and retrieve assets | Local | Closing/reopening app with same DB and fresh login downloads exact retained media and document; repeat actual workspace later. |
-| 9 | Actual Bulbul narration | Blocked | Studio contract/materialization tested with mocked transport, no real credentials/entitlement/verified budget. |
-| 10 | Actual second voice | Blocked | `test_studio.test_multiple_voices_and_real_pipeline_contract` validates distinct fixture requests only. Real supported voice result not obtained. |
+| 9 | Actual Bulbul narration | Actual-user/live | Two real public-model Bulbul Studio calls produced validated downloadable WAVs. Private preview acceptance remains separate. |
+| 10 | Actual second voice | Actual-user/live | Two distinct supported public-model voices used the same script and generated distinct WAV bytes, compared locally. |
 | 11 | Generate selected paragraph | Local | Script/paragraph selection and generation manifest/retained output under mock provider; actual speech pending. |
 | 12 | Regenerate segment | Local | `test_partial_failure_regeneration_preserves_other_paragraph` demonstrates recovered actual local fixture bytes and no unnecessary duplicate requests, live regeneration pending. |
 | 13 | Test supported expressive setting | Blocked | Registry and controlled expressive plan validated locally; actual preview/speaker controls require verified access and real request outcome. |
-| 14 | Verify actual generated audio exports | Blocked | Audio export bytes/fixtures verify codec/container/checksum, not genuine Bulbul result. |
-| 15 | Job persistence/actual processing status | Local | Shared worker and restart tests with fixture HTTP, explicit failed/unknown outcomes, no fake success. |
-| 16 | Import authorized document | Actual-user/live | **Scope: actual user-authored project TXT only.** Exact 244 bytes assembled in memory; HTTP 201, extracted text and original/SHA-256 matched, recovered from backup. Not a user-attached news original. |
+| 14 | Verify actual generated audio exports | Actual-user/live | Actual direct generated WAVs were checksum-checked, range-streamed and downloaded; additional encoded-format combinations are software-tested. |
+| 15 | Job persistence/actual processing status | Actual-user/live | Actual durable jobs recorded completed direct calls and a failed segment-timing transcription; persistence/restart behavior remains software-tested. |
+| 16 | Import authorized document | Actual-user/live | Authorized user-authored project TXT preserved exactly; a separate author-written fictional scanned PDF was imported for the live newsroom QA. Not a real news article. |
 | 17 | Import authorized interview recording | Local | `test_newsroom_ingestion.test_audio_library_recording_retention_and_attachments`, interview transcript pinning test; authorized human interview itself unavailable. |
-| 18 | Extract source text | Actual-user/live | Actual user-provided project text was extracted exactly on local TXT import; fixture tests additionally verify PDF/DOCX/MD. Actual scanned document/OCR remains blocked. |
-| 19 | Review critical claims | Local | Deterministic candidate/review/apply and version pinned approval using fictional isolated sources. Actual editor's real news judgment not claimed. |
-| 20 | Actual 105B extraction | Blocked | Source-linked structured mocked contract checked, actual entitlement/credits and approved source processing pending. |
-| 21 | Actual Translate | Blocked | Exact edition translation plan, response and source version validated against mock transport only. |
-| 22 | Approve target edition | Local | `test_newsroom_editions.test_complete_edition_flow_and_stale_source`, explicit manually verified bindings in fixture workflow; actual translation and fluent review pending. |
-| 23 | Actual regional narration | Blocked | Local integrated provider-fixture generation path works; no real Sarvam speech. |
-| 24 | Saaras transcription of regional narration | Blocked | Validated transport contracts and fixture ASR pipeline; actual utterance and Saaras result missing. |
-| 25 | Verify critical information | Local | Claims normalized/context matched and stale source handled with `test_speech_verification.py`; no actual-speech verdict. |
-| 26 | Obtain independent review | Blocked | Standalone ACL and listening confirmation route tested; genuine separate listener/review absent. Separate-account generated-edition verification and scoped playback now tested; actual genuine human reviewer absent. |
-| 27 | Correct source claim | Local | `test_newsroom.test_three_language_correction_and_private_release`, existing local browser rehearsal changed fictional approved claim; not observed TTS defect. |
-| 28 | Detect stale evidence | Local | Tests verify changed source invalidates prior downstream approval/current eligibility while old bytes stay intact. |
-| 29 | Generate/verify corrected edition | Blocked | Corrected edition chain tested on mock provider; actual replay, ASR and fresh independent review needed. |
+| 18 | Extract source text | Actual-user/live | Exact project text extracted locally; direct Document AI completed 1/1 pages of an authored fictional scan and the draft was checked against the authored text. |
+| 19 | Review critical claims | Actual-user/live | QA operator reviewed evidence-linked source candidates and retained the supported numeric claim; not independent editorial judgment. |
+| 20 | Actual 105B extraction | Actual-user/live | Direct 105B source-linked extraction completed; two unsupported candidates were rejected by exact-source/value validation. |
+| 21 | Actual Translate | Actual-user/live | Actual direct modern Translate completed; English-to-Hindi newsroom editions subsequently translated versions 150 and 175. |
+| 22 | Approve target edition | Actual-user/live | QA operator approved exact source-bound translation drafts for narration; independent fluent editorial approval is separately blocked. |
+| 23 | Actual regional narration | Actual-user/live | Actual public-model narration generated for both revisions of one fictional Hindi edition. |
+| 24 | Saaras transcription of regional narration | Actual-user/live | Actual Saaras word-timing requests completed for source versions 150 and 175. Earlier segment-timing response rejected and retained failed; no fabricated timings or blind replay. |
+| 25 | Verify critical information | Actual-user/live | Contextual screening of actual provider transcripts normalized observed Hindi number words to 150 and 175 respectively; not an independent whole-script verdict. |
+| 26 | Obtain independent review | Blocked | Standalone ACL, separate-account edition reviewer scope and playback contracts tested; a private reviewer invitation was prepared but remains unclaimed. Genuine independent listener/review absent. |
+| 27 | Correct source claim | Actual-user/live | Intentional fictional source correction changed 150 to 175, producing a new source revision. This is not a detected synthesis defect. |
+| 28 | Detect stale evidence | Actual-user/live | Real prior narration and transcript remained retained, and source revision marked the old edition stale; a new pinned evidence chain was required. |
+| 29 | Generate/verify corrected edition | Actual-user/live | A new live translation, narration and word-timed transcription completed after source revision; contextual number screening matched 175. Independent approval remains pending. |
 | 30 | Export genuine approved production package | Blocked | Fixture-only approved ZIP validated, checksums checked; no real editor-reviewed Sarvam production release. |
-| 31 | Analyze real human recording | Blocked | DSP verified on synthetic calibration media; no consented real human recording. |
-| 32 | Analyze actual Bulbul speech | Blocked | No actual model output available; local computed fixture measurements do not count. |
-| 33 | Compare actual generated voices | Blocked | Two distinct fixture result WAVs independently measured/compared; no genuine Bulbul outputs. |
-| 34 | Compare consented human with generated | Blocked | Same asset-reference comparison workflow exists; consented human and real generated audio missing. |
+| 31 | Analyze real human recording | Actual-user/live | Authorized human reference analyzed privately with actual DSP; no recording, person-specific measurements or human breath verdict made public. |
+| 32 | Analyze actual Bulbul speech | Actual-user/live | Actual public Bulbul recordings measured by Anatomy with genuine digital-signal features; no quality score inferred. |
+| 33 | Compare actual generated voices | Actual-user/live | Two real public-model same-script recordings compared with duration, pitch, loudness and other measured differences; no subjective superiority claim. |
+| 34 | Compare consented human with generated | Actual-user/live | Authorized private human reference compared to real model recordings; content and recording conditions were not matched independently, so no controlled superiority claim. |
 | 35 | Confirm/reject candidate breath regions | Local | `test_voice_anatomy.test_candidate_review_not_auto_faked_and_long_audio_bounded` tests manual label interface/record only; no verified human breath event. |
-| 36 | Localized refinement | Local | Actual PCM selected-region transformation, immutable history, measured output, clipping/tempo/fade/replace regression tests. |
-| 37 | Listen to original/processed | Local | Comparison players and actual encoded preview support, software browser/playback and gain-matched tests; human preference/listening verdict not claimed. |
+| 36 | Localized refinement | Actual-user/live | A real gain-adjusted derivative of synthesized speech was saved and its original retained. This demonstrates a technical edit, not a perceptual improvement. |
+| 37 | Listen to original/processed | Local | Comparison players and actual encoded preview support, software browser/playback and gain-matched tests; a private original-versus-technical-gain-derivative masked invitation was prepared but unclaimed. Human preference/listening verdict not claimed. |
 | 38 | Edited speech preserves intended information | Blocked | Processed lineage and repeat verification tested with fixture ASR; actual speech + independent listening/ASR needed. |
-| 39 | Create/reuse voice profile | Local | `test_voice_profiles` reference aggregation/presets/consent revocation and comparison on fixture media. |
-| 40 | Create/validate actual dataset | Local | Private Atlas real database, audio IDs, validation and immutable metadata snapshot tested on fixture data. Genuine user collection not supplied. |
+| 39 | Create/reuse voice profile | Actual-user/live | Private consented reference profile created with actual recording and computed measurements; limited sample, not a cloning claim. |
+| 40 | Create/validate actual dataset | Actual-user/live | Actual private reference and provider recordings linked into a versioned dataset; missing transcripts reported without fabrication. |
 | 41 | Create custom controlled suite | Local | `test_beta_lab.test_paired_screening_review_and_exact_export`, custom case and typed baseline/variant. |
 | 42 | Review planned budget | Local | Exact bounded manifest, local reservations and blocked disabled state validated; actual provider rate/remaining free-credit balance not inferred. |
 | 43 | Run actual baseline/variant | Blocked | One screening pair mock transport only; needs actual preview access and separately cost-bounded TTS. |
-| 44 | Transcribe actual trials | Blocked | No real generation and authorization/budget for actual Saaras yet. |
+| 44 | Transcribe actual trials | Blocked | Private-preview trial audio has not been generated; direct public-model Saaras acceptance is separately verified. |
 | 45 | Human listening evaluation | Blocked | Real independent listening absent; fixture approvals exercise code only. |
 | 46 | Justified repeats if separately affordable | Blocked | 5-repeat protocol tested with fixtures, 20-request bound; no observed real failure, justification and verified affordable credits absent. Do not execute automatically. |
 | 47 | Export actual Beta Lab evidence | Blocked | Existing fixture export includes real stored WAV bytes and transcripts/manifest, not genuine model result. |
-| 48 | Prepare useful Sarvam feedback | Blocked | Zero-credit developer feedback draft and reproducible protocol prepared. Actual observations, positive/negative result, receipts and independent review needed for empirical feedback. Submission blocked: correct Luma registration address unverified; connected mailbox needs reauthentication. |
+| 48 | Prepare useful Sarvam feedback | Blocked | Reproducible beta protocol prepared and factual integration feedback submitted in the separate external pilot. Empirical private-preview feedback still needs entitled/cost-verified calls and actual findings; no beta verdict inferred. |
 | 49 | Execute actual Playground operations | Local | Browser `smoke_playground.py` exercised real local HTTP 200/201/404, multipart, artifact byte identity and generated executable Python/cURL. No provider dispatch. |
-| 50 | Editorial Agent | Local | Scoped real local analysis/search/tools and exact approvals; mocked provider response paths only. Genuine provider-backed newsroom instruction pending. |
-| 51 | Valid subtitle exports | Local | `test_transcription` SRT/VTT/TXT/JSON with fixture timings, manual reviewed timings, missing/overlapping timing blocked. |
-| 52 | PDF and ZIP reports | Local | ZIP validated on exact evidence; PDF tests decode actual rendered bytes, verify embedded UTF-8 JSON and hashes, reject tamper/unauthorized access. Genuine live production reports pending. |
+| 50 | Editorial Agent | Actual-user/live | Exact separately approved local typed tools retrieved the real fictional newsroom story, actual retained generation and transcription job status, edition report and blocked release draft; the 175 screen was returned from stored evidence. Zero new provider dispatch; native function calling and independent release remain unverified. |
+| 51 | Valid subtitle exports | Actual-user/live | Actual Saaras provider timing produced valid TXT/JSON/SRT/WebVTT downloads; unsupported/missing timing rejection remains locally covered. |
+| 52 | PDF and ZIP reports | Local | Actual stored provider-backed and private acoustic PDF reports validated with embedded evidence. Approved ZIP checks remain local fixtures because independent production release is still blocked; combined PDF/ZIP row conservatively remains Local. |
 | 53 | All frontend routes | Local | 29/29 routes passed on the combined new build; no missing static internal navigation links. |
 | 54 | Mobile navigation | Local | Nine mobile entry routes plus new keyboard drawer and masked reviewer mobile flow passed. |
 | 55 | Loading and failure states | Local | Actual job statuses and failure handling, route/browser smokes and response error fixtures; all live failure UI variants not manually exercised. |
@@ -111,7 +113,7 @@ A status of **Local** is not a claim that the requested real user or live input 
 | 57 | Unauthorized asset access denied | Local | Fresh independent outsider workspace/audio/source download denied 404; numerous dedicated scope tests. |
 | 58 | Malformed media rejection | Local | Fresh invalid file disguised as WAV 422; codec tests, invalid rights/upload/body bounds. |
 | 59 | Simulated provider failure | Local | Isolated timeout, rate limit 429, malformed response and known partial failures; persisted honest error, no synthetic success. |
-| 60 | Uncertain calls not replayed | Local | Fixture timeout survives restart with no output, idempotency and one-dispatch tests ensure no automatic replay. |
+| 60 | Uncertain calls not replayed | Actual-user/live | Actual rejected segment-timing output stayed failed, with no blind replay; a distinct reviewed word-timing request completed after reconciliation. Restart uncertainty fencing separately fixture-tested. |
 | 61 | Backup and restore | Local | New disposable online backup and separate restored SQLite, real local ready 200/fresh login, exact 32,044-byte fixture WAV + 244-byte user text downloaded; no overwrite or provider call. |
 | 62 | Real Google OAuth | Blocked | Mock code exchange/callback tests exist; actual authorized OAuth app credentials, hosted/approved callback and user authorization needed. |
 | 63 | Real GitHub OAuth | Blocked | Mock code exchange/callback tests exist; actual authorized OAuth app credentials and user authorization needed. |
@@ -121,13 +123,13 @@ A status of **Local** is not a claim that the requested real user or live input 
 ## C. Revalidation and remaining prerequisites
 
 - All live provider cases require an actual authorized, eligible account and **independently verified** free credits, rate and zero billing liability. A local request cap is not a provider balance. Configure only in ignored local environment/hidden terminal or authorized secret management. Never insert beta identifiers, secrets, code-pasted tokens or private media into GitHub. If exposed, rotate them first. Do not bypass approval gates, unknown outcome fencing, or actual result validation.
-- Two initial short TTS requests, one short ASR request and one short translation may be prioritized only if the actual account, supported voices/rates and remaining credits are verified. Spend fewer rather than silently skip budget limitations. Retain result metadata/receipts and checksum-pinned outputs. A detected issue or no issue is equally a real observation.
-- Genuine naturalness research additionally requires actual consented human reference speech, actual Bulbul clips with equivalent text, manually confirmed/rejected/uncertain candidate regions, exact versioned localized edits, genuine independent listening and spoken facts rechecked. A private user attestation must not be mislabeled independent listening.
+- The initial public TTS/ASR/Translate QA already succeeded. Reuse the retained artifacts; additional requests may be prioritized only if the actual account, supported voices/rates and remaining credits are verified. Spend fewer rather than silently skip budget limitations. Retain result metadata/receipts and checksum-pinned outputs. A detected issue or no issue is equally a real observation.
+- Genuine controlled naturalness research still requires equivalent-script material and matched/reported recording conditions, manually confirmed/rejected/uncertain candidate regions, any justified localized edit, genuine independent listening and spoken facts rechecked. Real human and generated recordings have already been measured privately. A private user attestation must not be mislabeled independent listening.
 - External OAuth/SMTP, public cloud architecture and public publishing require their own verified credentials, zero-cost/authorized service and scope. Preserve loopback-only local mode. No public sample-data seeding, insecure development tunnel, or unverified publishing.
 - Final combined release checks must report exact revision, actual suite/route/contract results, fresh readiness and security checks. Mark pending if not run. Live provider acceptance and genuine demos are separate deliverables; no official judging score implied.
 
 
-## D. Independent diagnostic reevaluation
+## D. Historical independent diagnostic reevaluation (pre-live candidate)
 
 This is a software-evidence assessment, not an official contest score or a
 claim of winning. Relative to the 67/100 private rehearsal assessment:
@@ -144,5 +146,4 @@ claim of winning. Relative to the 67/100 private rehearsal assessment:
 
 The [live acceptance launcher](LIVE_ACCEPTANCE.md) and
 [naturalness study](NATURALNESS_STUDY.md) describe the remaining real tests.
-The public beta feedback must use the organizer's authorized channel and the
-correct registration address; no feedback form has been submitted.
+Factual integration feedback was submitted through the external pilot's authorized dashboard; no empirical private-preview performance findings have been established. Further beta feedback must use the organizer's authorized channel. The scores above are historical, not an updated score or official result.
