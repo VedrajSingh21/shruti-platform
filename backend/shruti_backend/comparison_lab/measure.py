@@ -324,7 +324,7 @@ def compare_transcripts(a, b, *, same_text_confirmed=False):
             "status": "unavailable",
             "alignment": [],
             "diff": [],
-            "entities": [],
+            "entities": {"items": [], "truncated": False},
             "scope": "Select exact stored transcripts to compare text.",
         }
     comparable = bool(

@@ -137,6 +137,7 @@ class VoiceComparisonTest(unittest.TestCase):
         self.assertNotEqual(pair["acoustic"]["pitch_median_hz"]["delta"], 0)
         self.assertIsNone(pair["acoustic"]["speaking_rate_wpm"]["delta"])
         self.assertEqual(pair["transcript"]["status"], "unavailable")
+        self.assertEqual(pair["transcript"]["entities"], {"items": [], "truncated": False})
         self.assertEqual(self.get("/comparison/" + cid, self.b).status_code, 404)
         self.assertEqual(
             self.post(
