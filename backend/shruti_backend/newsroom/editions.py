@@ -1001,32 +1001,38 @@ class VerificationPlan(Strict):
     generation_id: Id
 
 
+def edition_verification_plan(c, settings, user, row, story, source, gid):
+    """Resolve the exact approved edition and shared ASR configuration."""
+    link, g = generation(c, row, gid)
+    rev = revision(c, row)
+    if not rev or rev["version"] != link["version"]:
+        fail(409, "Audio belongs to an earlier edition revision.")
+    valid_approval(c, row, story, source, rev)
+    if g["status"] != "completed" or not g["assembled_asset"]:
+        fail(409, "Complete narration before speech recognition.")
+    ar = audio.owned(c, user["id"], g["assembled_asset"], row["workspace"])
+    audio.verify_version(c, ar)
+    plan = AsrPlan(
+        asset_id=ar["id"],
+        language=row["language"],
+        mode="verbatim",
+        timestamp_granularity="word",
+    )
+    _, bounds, _, checksum = asr.plan(c, settings, user, plan)
+    return rev, plan, bounds, checksum
+
+
 @router.post("/editions/{eid}/verification-plan")
 def verify_plan(eid: str, body: VerificationPlan, request: Request, user=User):
     with request.app.state.db.connect() as c:
         row, story, source, _ = edition(c, user["id"], eid, write=True)
-        link, g = generation(c, row, body.generation_id)
-        rev = revision(c, row)
-        if not rev or rev["version"] != link["version"]:
-            fail(409, "Audio belongs to an earlier edition revision.")
-        valid_approval(c, row, story, source, rev)
-        if g["status"] != "completed" or not g["assembled_asset"]:
-            fail(409, "Complete narration before speech recognition.")
-        _, bounds, _, _ = asr.plan(
-            c,
-            request.app.state.settings,
-            user,
-            AsrPlan(
-                asset_id=g["assembled_asset"],
-                language=row["language"],
-                mode="verbatim",
-                timestamp_granularity="word",
-            ),
+        _, plan, bounds, _ = edition_verification_plan(
+            c, request.app.state.settings, user, row, story, source, body.generation_id
         )
         return {
             "requests": len(bounds),
             "duration_ms": asr.frame_ms(bounds[-1][1]),
-            "timestamp_granularity": "word",
+            "timestamp_granularity": plan.timestamp_granularity,
             "remaining_local_request_slots": max(
                 0, request.app.state.settings.foundation_call_cap - reserved_calls(c)
             ),
@@ -1034,63 +1040,76 @@ def verify_plan(eid: str, body: VerificationPlan, request: Request, user=User):
         }
 
 
+def start_verification(
+    c,
+    settings,
+    user,
+    eid,
+    body,
+    *,
+    expected_plan_checksum=None,
+    expected_revision_checksum=None,
+):
+    uid = user["id"]
+    row, story, source, role = edition(c, uid, eid, write=True)
+    _, g = generation(c, row, body.generation_id)
+    old = c.execute(
+        "SELECT request FROM news_edition_verifications WHERE generation=? AND request_key=?",
+        (body.generation_id, body.idempotency_key),
+    ).fetchone()
+    if old:
+        return view(c, row, story, source, role)
+    rev, plan, _, checksum = edition_verification_plan(
+        c, settings, user, row, story, source, body.generation_id
+    )
+    if (
+        (expected_plan_checksum is not None and checksum != expected_plan_checksum)
+        or (
+            expected_revision_checksum is not None
+            and rev["checksum"] != expected_revision_checksum
+        )
+    ):
+        fail(409, "Edition speech recognition plan changed; review it again.")
+    output = asr.submit(
+        c,
+        settings,
+        user,
+        AsrSubmit(
+            **plan.model_dump(),
+            idempotency_key="edition:"
+            + eid
+            + ":"
+            + digest(body.idempotency_key + body.generation_id)[:48],
+            permits_provider_processing=True,
+            confirms_free_credits_and_no_billing=True,
+        ),
+    )
+    prior = c.execute(
+        "SELECT generation FROM news_edition_verifications WHERE request=?",
+        (output["id"],),
+    ).fetchone()
+    if prior and prior[0] != g["id"]:
+        fail(409, "Transcription result already linked to a different generation.")
+    if not prior:
+        c.execute(
+            "INSERT INTO news_edition_verifications VALUES(?,?,?,?)",
+            (g["id"], output["id"], body.idempotency_key, now()),
+        )
+    svc.event(
+        c,
+        row["story"],
+        uid,
+        "edition_verification_requested",
+        eid,
+        {"generation_id": g["id"], "transcription_request": output["id"]},
+    )
+    return view(c, row, story, source, role)
+
+
 @router.post("/editions/{eid}/verify", status_code=202)
 def verify(eid: str, body: Verify, request: Request, user=User):
-    uid = user["id"]
     with request.app.state.db.connect(write=True) as c:
-        row, story, source, role = edition(c, uid, eid, write=True)
-        link, g = generation(c, row, body.generation_id)
-        old = c.execute(
-            "SELECT request FROM news_edition_verifications WHERE generation=? AND request_key=?",
-            (body.generation_id, body.idempotency_key),
-        ).fetchone()
-        if old:
-            return view(c, row, story, source, role)
-        rev = revision(c, row)
-        if not rev or rev["version"] != link["version"]:
-            fail(409, "Audio belongs to an earlier edition revision.")
-        valid_approval(c, row, story, source, rev)
-        if g["status"] != "completed" or not g["assembled_asset"]:
-            fail(409, "Complete the generation before speech recognition.")
-        ar = audio.owned(c, uid, g["assembled_asset"], row["workspace"])
-        audio.verify_version(c, ar)
-        output = asr.submit(
-            c,
-            request.app.state.settings,
-            user,
-            AsrSubmit(
-                asset_id=ar["id"],
-                language=row["language"],
-                mode="verbatim",
-                timestamp_granularity="word",
-                idempotency_key="edition:"
-                + eid
-                + ":"
-                + digest(body.idempotency_key + body.generation_id)[:48],
-                permits_provider_processing=True,
-                confirms_free_credits_and_no_billing=True,
-            ),
-        )
-        prior = c.execute(
-            "SELECT generation FROM news_edition_verifications WHERE request=?",
-            (output["id"],),
-        ).fetchone()
-        if prior and prior[0] != g["id"]:
-            fail(409, "Transcription result already linked to a different generation.")
-        if not prior:
-            c.execute(
-                "INSERT INTO news_edition_verifications VALUES(?,?,?,?)",
-                (g["id"], output["id"], body.idempotency_key, now()),
-            )
-        svc.event(
-            c,
-            row["story"],
-            uid,
-            "edition_verification_requested",
-            eid,
-            {"generation_id": g["id"], "transcription_request": output["id"]},
-        )
-        return view(c, row, story, source, role)
+        return start_verification(c, request.app.state.settings, user, eid, body)
 
 
 def review_target(c, row, story, source, gid):
