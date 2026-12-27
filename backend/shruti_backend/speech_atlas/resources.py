@@ -1,6 +1,8 @@
 """Read-only resource discovery; only the owning account's persisted records."""
 import json
 
+from ..db import digest
+
 from ..catalog import BENCHMARKS, models
 from ..foundation.capabilities import registry
 
@@ -53,6 +55,17 @@ def index(c, uid, settings):
         yield make("experiment",r["id"],m.get("title",m.get("name",r["kind"])),created=r["created"],href="/hub/experiments",project_ids=project_map.get(("experiment",r["id"])))
     for r in c.execute("SELECT id,workspace,created,result_checksum FROM speech_verification_runs WHERE owner=?",(uid,)):
         yield make("verification_report",r["id"],"Speech verification "+r["id"][:8],created=r["created"],workspace_id=r["workspace"],href="/verification?run="+r["id"],state="screening_saved" if r["result_checksum"] else "pending")
+    for r in c.execute("SELECT id,title,workspace,created,payload,checksum FROM beta_suites WHERE owner=?",(uid,)):
+        if digest(r["payload"])!=r["checksum"]:
+            continue
+        data=json.loads(r["payload"])
+        yield make("beta_suite",r["id"],r["title"],language=data["language"],created=r["created"],workspace_id=r["workspace"],href="/labs/beta?suite="+r["id"],state="saved_suite")
+    for r in c.execute("SELECT r.id,r.workspace,r.phase,r.status,r.created,s.title FROM beta_runs r JOIN beta_suites s ON s.id=r.suite_id AND s.owner=r.owner WHERE r.owner=?",(uid,)):
+        yield make("beta_run",r["id"],r["title"]+" · "+r["phase"],created=r["created"],workspace_id=r["workspace"],href="/labs/beta?run="+r["id"],state=r["status"])
+    for r in c.execute("SELECT id,filename,kind,created FROM production_exports WHERE owner=?",(uid,)):
+        yield make("production_export",r["id"],r["filename"],created=r["created"],href="/api/v1/exports/"+r["id"]+"/download",state="private_artifact",description=r["kind"])
+    for r in c.execute("SELECT id,story,ordinal,created,languages FROM production_releases WHERE owner=?",(uid,)):
+        yield make("production_release",r["id"],"Private editorial release v"+str(r["ordinal"]),language=", ".join(json.loads(r["languages"])),created=r["created"],href="/reports/production?story="+r["story"],state="private_release")
     for m in BENCHMARKS:
         yield make("benchmark",m["id"],m["name"],href="/hub/benchmarks",state="configuration",description=m["description"])
     for m in models():

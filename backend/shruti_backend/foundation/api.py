@@ -23,6 +23,7 @@ from .assets import MAX_ASSET, asset, public_asset, put, read, workspace
 from .capabilities import registry
 from .contracts import Id, ImportAudio, Submit, WorkspaceInput
 from .jobs import enqueue
+from .schema import SCHEMA_VERSION
 
 router = APIRouter(prefix="/api/v1", tags=["shared foundation"])
 User = Depends(require_user)
@@ -44,7 +45,7 @@ def capabilities(request: Request, user=User):
         for model, cap in entry["models"].items():
             cap["validated_successes"] = observed.get((operation, model), 0)
     return {
-        "schema_version": 14,
+        "schema_version": SCHEMA_VERSION,
         "provider": "sarvam",
         "operations": operations,
         "live_enabled_for_account": foundation_ready(settings, user),

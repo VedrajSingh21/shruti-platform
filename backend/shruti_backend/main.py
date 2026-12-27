@@ -25,8 +25,10 @@ from .config import Settings
 from .controls import router as controls_router
 from .db import Database, dumps
 from .evidence import router as evidence_router
+from .editorial_agent.api import router as editorial_agent_router
 from .foundation.api import router as shared_router
 from .foundation.jobs import Worker as SharedWorker
+from .foundation.schema import SCHEMA_VERSION
 from .hub import router as hub_router
 from .jobs import Worker
 from .jobs import router as jobs_router
@@ -39,6 +41,8 @@ from .newsroom.intelligence import router as intelligence_router
 from .projects import router as projects_router
 from .research import router as research_router
 from .speech_atlas.api import router as speech_atlas_router
+from .beta_lab.api import router as beta_lab_router
+from .production_exports.api import router as production_exports_router
 from .speech_verification.api import router as speech_verification_router
 from .studio.api import router as studio_router
 from .transcription.api import router as transcription_router
@@ -95,6 +99,12 @@ class RequestBoundary:
                 cap = (
                     256 * 1024
                 )  # bounded multilingual source, edition and claim drafts
+            if scope["path"] == "/api/v1/beta-lab/suites":
+                cap = 1024 * 1024
+            elif scope["path"] == "/api/v1/beta-lab/suites/csv":
+                cap = 512 * 1024
+            elif scope["path"].startswith("/api/v1/agent/sessions/"):
+                cap = 128 * 1024
             document_upload = scope["path"] == "/api/v1/newsroom/imports/documents"
             atlas_upload = scope["path"].startswith("/api/v1/hub/datasets/") and scope["path"].endswith("/metadata")
             if scope["path"].startswith("/api/v1/hub/datasets/") and scope["path"].endswith("/files"):
@@ -304,7 +314,7 @@ def create_app(settings=None):
 
     app = FastAPI(
         title="Shruti private REST API",
-        version="11",
+        version=str(SCHEMA_VERSION),
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -339,6 +349,7 @@ def create_app(settings=None):
     app.include_router(voice_profiles_router)
     app.include_router(evidence_router)
     app.include_router(agent_router)
+    app.include_router(editorial_agent_router)
     app.include_router(newsroom_router)
     app.include_router(newsroom_ingestion_router)
     app.include_router(editions_router)
@@ -352,6 +363,8 @@ def create_app(settings=None):
     app.include_router(comparison_lab_router)
     app.include_router(speech_verification_router)
     app.include_router(speech_atlas_router)
+    app.include_router(beta_lab_router)
+    app.include_router(production_exports_router)
 
     @app.get("/api/v1/ready")
     def ready(request: Request):
@@ -371,7 +384,7 @@ def create_app(settings=None):
                 "media_decoder": "ready"
                 if media_available(settings)
                 else "unavailable",
-                "schema_version": 14,
+                "schema_version": SCHEMA_VERSION,
             }
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)

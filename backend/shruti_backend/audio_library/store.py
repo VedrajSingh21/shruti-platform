@@ -526,6 +526,8 @@ def delete(c, uid, aid):
         or c.execute("SELECT 1 FROM voice_profile_references WHERE asset_id=?", (aid,)).fetchone()
         or c.execute("SELECT 1 FROM atlas_dataset_files WHERE asset_id=?", (aid,)).fetchone()
         or c.execute("SELECT 1 FROM atlas_dataset_version_files WHERE asset_id=?", (aid,)).fetchone()
+        or c.execute("SELECT 1 FROM beta_trials WHERE audio_asset=?", (aid,)).fetchone()
+        or c.execute("SELECT 1 FROM beta_control_refs WHERE asset_id=?", (aid,)).fetchone()
         or row["source_type"] == "provider_generated"
     ):
         raise HTTPException(
