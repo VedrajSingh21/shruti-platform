@@ -28,6 +28,11 @@ def hidden(label):
             ) from None
 
 
+def configured_or_hidden(value, label):
+    """Reuse server-side configuration without logging or re-entering a secret."""
+    return value.strip() if value and value.strip() else hidden(label)
+
+
 def main():
     if not sys.stdin.isatty():
         raise SystemExit("Run in your own interactive terminal.")
@@ -70,10 +75,17 @@ def main():
         raise SystemExit("Live provider stays disabled.")
     if prior + 2 > 100:
         raise SystemExit("Local request reservation limit reached.")
-    key = hidden("Sarvam API key (hidden): ")
-    model = hidden("Exact private preview model from organizer guide (hidden): ")
-    voice = hidden("First actual supported speaker ID (hidden): ")
-    voice2 = hidden("Second distinct actual supported speaker ID (hidden): ")
+    key = configured_or_hidden(settings.provider_key, "Sarvam API key (hidden): ")
+    model = configured_or_hidden(
+        settings.preview_model,
+        "Exact private preview model from organizer guide (hidden): ",
+    )
+    voice = configured_or_hidden(
+        settings.preview_voice, "First actual supported speaker ID (hidden): "
+    )
+    voice2 = configured_or_hidden(
+        settings.preview_voice_two, "Second distinct actual supported speaker ID (hidden): "
+    )
     lang = input("First speaker's supported language code (e.g. hi-IN): ").strip()
     lang2 = input("Second speaker's supported language code: ").strip()
     if (

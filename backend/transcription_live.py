@@ -10,7 +10,7 @@ from shruti_backend.config import Settings
 from shruti_backend.db import Database
 from shruti_backend.foundation.jobs import reserved_calls
 from shruti_backend.transcription.batch import HOST_PATTERN
-from studio_live import hidden
+from studio_live import configured_or_hidden, hidden
 
 
 def main():
@@ -54,7 +54,7 @@ def main():
         != "FREE"
     ):
         raise SystemExit("Live provider remains disabled.")
-    key = hidden("Sarvam API key (hidden): ")
+    key = configured_or_hidden(settings.provider_key, "Sarvam API key (hidden): ")
     if not key:
         raise SystemExit("Missing key.")
     host = ""
