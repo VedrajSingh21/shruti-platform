@@ -288,7 +288,7 @@ def browser_flow(args):
     print("PASS: actual audio library upload, range download, microphone preview/cancel/save, reload and Anatomy selection; durable newsroom, exact source/script/audio controls, correction proposals, private evidence, project lifecycle, PCM validation, agent approval, zero provider calls, private evidence export, anonymous denial, and mobile workspace")
 
 
-def main():
+def main(prepare_database=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium-executable", help="Optional path to a local Chromium runtime")
     parser.add_argument("--no-sandbox", action="store_true", help="Only for isolated test environments that require it")
@@ -304,6 +304,8 @@ def main():
     env = {key: value for key, value in os.environ.items() if not key.startswith(("SHRUTI_", "SARVAM_", "GITHUB_CLIENT_", "GOOGLE_CLIENT_"))}
     with tempfile.TemporaryDirectory(prefix="shruti-workspace-smoke-") as directory:
         env.update(SHRUTI_DATABASE=str(Path(directory) / "synthetic.sqlite3"), SHRUTI_SKIP_DOTENV="1", SHRUTI_LOCAL_AUTH="1", SHRUTI_ENABLE_LIVE="0", SHRUTI_FOUNDATION_ENABLE="0", SHRUTI_APP_ORIGIN=BASE)
+        if prepare_database is not None:
+            prepare_database(Path(env["SHRUTI_DATABASE"]))
         processes = []
         try:
             processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "shruti_backend.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log"], cwd=ROOT / "backend", env=env))
