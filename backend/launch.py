@@ -8,11 +8,14 @@ import sys
 import time
 from pathlib import Path
 
+from shruti_backend.config import load_dotenv
+
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = ROOT / "frontend"
 
 
 def main():
+    load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--local-account",

@@ -5,6 +5,33 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_dotenv(env_path: Path | None = None) -> None:
+    """Load key=value pairs from a local .env file without overriding existing env vars."""
+    if env_path is None and os.environ.get("SHRUTI_SKIP_DOTENV") == "1":
+        return
+    target = env_path if env_path is not None else REPO_ROOT / ".env"
+    if not target.is_file():
+        return
+    for raw_line in target.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+        if not key:
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        os.environ.setdefault(key, value)
+
 
 def integer_env(name, default, low, high):
     try:
@@ -52,7 +79,8 @@ class Settings:
     asr_batch_free_credits: bool = False
 
     @classmethod
-    def load(cls):
+    def load(cls, env_path: Path | None = None):
+        load_dotenv(env_path)
         origin = os.environ.get("SHRUTI_APP_ORIGIN", "http://localhost:3000").rstrip(
             "/"
         )
