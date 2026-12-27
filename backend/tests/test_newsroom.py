@@ -636,7 +636,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=11")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 14)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_sources").fetchone()[0], 1
@@ -700,7 +700,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=12")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 14)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
         self.assertEqual(
@@ -726,13 +726,42 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=13")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 14)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
             for table in ("voice_reference_profiles", "atlas_datasets"):
                 self.assertEqual(c.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
         self.assertEqual(self.get("owner", self.base).json()["source"]["checksum"],initial["source"]["checksum"])
         self.assertEqual(self.get("owner", "/anatomy/samples/" + sample["id"] + "/wav").status_code,200)
+
+    def test_schema15_upgrade_preserves_existing_records(self):
+        import sqlite3
+
+        initial = self.create()
+        sample = self.upload()
+        with closing(sqlite3.connect(self.path)) as c, c:
+            c.execute("PRAGMA foreign_keys=OFF")
+            tables = c.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND "
+                "(name LIKE 'beta_%' OR name LIKE 'editorial_agent_%' OR name LIKE 'production_export%' OR name='production_releases')"
+            ).fetchall()
+            for (name,) in tables:
+                c.execute('DROP TABLE "' + name + '"')
+            c.execute("PRAGMA user_version=14")
+        Database(self.path)
+        with self.app.state.db.connect() as c:
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
+            self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
+            for table in ("beta_suites", "editorial_agent_sessions", "production_exports"):
+                self.assertEqual(c.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
+        self.assertEqual(
+            self.get("owner", self.base).json()["source"]["checksum"],
+            initial["source"]["checksum"],
+        )
+        self.assertEqual(
+            self.get("owner", "/anatomy/samples/" + sample["id"] + "/wav").status_code, 200
+        )
 
     def test_processed_narration_requires_modification_disclosure(self):
         initial = self.create()
@@ -821,7 +850,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=5")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 14)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_stories").fetchone()[0], 1
             )
