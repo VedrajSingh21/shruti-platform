@@ -9,6 +9,7 @@ import io
 import tempfile
 import unittest
 import wave
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -625,7 +626,7 @@ class NewsroomTest(unittest.TestCase):
         self.grant("editor", "editor")
         # This disposable fixture contains a real existing story and memberships.
         # Remove only the new empty v12 tables to simulate the prior schema.
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute("PRAGMA foreign_keys=OFF")
             tables = c.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'news_ingestion_%' OR name LIKE 'news_intel_%' OR name LIKE 'news_edition%')"
@@ -690,7 +691,7 @@ class NewsroomTest(unittest.TestCase):
 
         initial = self.create()
         sample = self.upload()
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute("PRAGMA foreign_keys=OFF")
             for (name,) in c.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'voice_analys%' OR name LIKE 'comparison_lab_%' OR name LIKE 'audio_refinement_%' OR name LIKE 'speech_verification_%')"
