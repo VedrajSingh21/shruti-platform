@@ -16,6 +16,7 @@ from shruti_backend.config import Settings
 from shruti_backend.foundation import jobs
 from shruti_backend.foundation.providers import SarvamAdapter
 from shruti_backend.main import create_app
+from shruti_backend.newsroom.verification import edition_transcript_screen
 from shruti_backend.studio.materialize import reconcile_one as studio_reconcile
 from shruti_backend.transcription.materialize import (
     reconcile_one as transcript_reconcile,
@@ -180,6 +181,8 @@ class EditionTest(unittest.TestCase):
                     200, json={"audios": [base64.b64encode(wav()).decode()]}
                 )
             if r.url.path == "/speech-to-text":
+                self.assertIn(b'name="timestamp_granularity"', r.content)
+                self.assertIn(b"\r\n\r\nword\r\n", r.content)
                 return httpx.Response(
                     200,
                     json={
@@ -228,6 +231,19 @@ class EditionTest(unittest.TestCase):
                 "confirms_translation_and_claim_fidelity": True,
             },
         )
+
+    def test_contextual_word_numbers_and_correct_role(self):
+        claim={"books":{"key":"books","kind":"number","value":"150","excerpt":"150"}}
+        script="काल्पनिक शहर के पुस्तकालय ने 150 नई किताबें खरीदीं।"
+        good=edition_transcript_screen(script,{"books":"150"},claim,
+            "काल्पनिक शहर के पुस्तकालय ने एक सौ पचास नई किताबें खरीदीं।")
+        self.assertEqual(good["status"],"screening_passed")
+        self.assertEqual(good["results"][0]["observed_normalized"],"150")
+        bad=edition_transcript_screen(script,{"books":"150"},claim,
+            "काल्पनिक शहर के पुस्तकालय ने एक सौ पचहत्तर नई किताबें खरीदीं। अन्यत्र 150 थे।")
+        self.assertNotEqual(bad["status"],"screening_passed")
+        self.assertNotEqual(edition_transcript_screen(script,{"books":"150"},claim,
+            "अन्यत्र 150 लोग थे।")["status"],"screening_passed")
 
     def test_complete_edition_flow_and_stale_source(self):
         data = self.translation()
@@ -286,6 +302,7 @@ class EditionTest(unittest.TestCase):
             "/editions/" + e["id"] + "/verification-plan", {"generation_id": g["id"]}
         )
         self.assertEqual(plan["requests"], 1)
+        self.assertEqual(plan["timestamp_granularity"], "word")
         self.post("/editions/" + e["id"] + "/verify", vbody, 202)
         self.process()
         e = self.get("/editions/" + e["id"])

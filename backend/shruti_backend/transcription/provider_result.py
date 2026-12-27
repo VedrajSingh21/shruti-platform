@@ -31,6 +31,12 @@ def text_value(value, limit=200000):
     return value
 
 
+# Saaras word timing is rounded to milliseconds; segment examples use
+# centiseconds. Accept at most half the documented/display precision past EOF,
+# retaining the original number. Do not repair otherwise invalid timestamps.
+ROUNDING_TOLERANCE = {"words": 0.0005, "segments": 0.005}
+
+
 def timestamp_rows(body, field, duration):
     rows = body.get(field)
     if rows is None:
@@ -43,12 +49,32 @@ def timestamp_rows(body, field, duration):
         if not isinstance(row, dict):
             raise bad("invalid_provider_timestamps")
         word = text_value(row.get("text"), 8000)
-        start, end = times(row.get("start"), row.get("end"), duration)
+        reported_start, reported_end = row.get("start"), row.get("end")
+        adjustment = None
+        if (
+            type(reported_start) in (int, float)
+            and type(reported_end) in (int, float)
+            and math.isfinite(reported_start)
+            and math.isfinite(reported_end)
+            and 0 <= reported_start <= duration < reported_end
+            and reported_end - duration <= ROUNDING_TOLERANCE.get(field, 0) + 1e-9
+        ):
+            # The media duration is authoritative for playable regions. Keep
+            # the exact provider end separately; this is not a measured word
+            # boundary or a license to tolerate larger out-of-range values.
+            start, end = times(reported_start, duration, duration)
+            adjustment = {"reported_end": reported_end, "bounded_end": end,
+                          "reason": "provider_rounding_at_audio_boundary"}
+        else:
+            start, end = times(reported_start, reported_end, duration)
         if start is not None:
             if start < last:
                 raise bad("unordered_provider_timestamps")
             last = start
-        output.append({"text": word, "start": start, "end": end})
+        item = {"text": word, "start": start, "end": end}
+        if adjustment is not None:
+            item["timing_adjustment"] = adjustment
+        output.append(item)
     return output
 
 

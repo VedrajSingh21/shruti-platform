@@ -15,6 +15,9 @@ from shruti_backend.config import Settings
 from shruti_backend.db import Database
 from shruti_backend.foundation.jobs import process_one
 from shruti_backend.foundation.providers import SarvamAdapter
+from shruti_backend.foundation.contracts import ASR
+from shruti_backend.transcription.provider_result import normalize
+from shruti_backend.provider import ProviderError
 from shruti_backend.main import create_app
 from shruti_backend.transcription.materialize import reconcile_one
 
@@ -196,6 +199,42 @@ class TranscriptionTest(unittest.TestCase):
         return self.a.patch(
             "/api/v1/transcripts/" + t["id"], headers=self.headers, json=body
         )
+
+    def test_documented_eof_rounding_keeps_exact_provider_value(self):
+        op=ASR(operation="speech_recognition",asset_id="a"*32,language="hi-IN",timestamp_granularity="segment")
+        duration=3.1573125
+        result=normalize({"transcript":"actual text","segments":[{"text":"actual text","start":0.0,"end":3.16}]},op,duration)
+        row=result["segments"][0]
+        self.assertEqual(row["end"],duration)
+        self.assertEqual(row["timing_adjustment"]["reported_end"],3.16)
+        self.assertEqual(row["timing_adjustment"]["reason"],"provider_rounding_at_audio_boundary")
+        with self.assertRaises(ProviderError):
+            normalize({"transcript":"actual text","segments":[{"text":"actual text","start":0.0,"end":3.3}]},op,duration)
+        with self.assertRaises(ProviderError):
+            normalize({"transcript":"actual text","segments":[{"text":"actual text","start":-0.1,"end":3.16}]},op,duration)
+        op=op.model_copy(update={"timestamp_granularity":"word"})
+        row=normalize({"transcript":"test","words":[{"text":"test","start":0.0,"end":3.1575}]},op,duration)["words"][0]
+        self.assertEqual(row["timing_adjustment"]["reported_end"],3.1575)
+        self.assertEqual(row["end"],duration)
+        with self.assertRaises(ProviderError):
+            normalize({"transcript":"test","words":[{"text":"test","start":0.0,"end":3.16}]},op,duration)
+
+    def test_bounded_segment_rounding_materializes_with_provenance(self):
+        aid=self.upload(seconds=1.9975)
+        j=self.submit(aid,timestamp_granularity="segment")
+        self.execute(result={
+            "transcript":"A test segment",
+            "language_code":"hi-IN",
+            "segments":[{"text":"A test segment","start":0.0,"end":2.0}],
+        })
+        t=self.open_transcript(j["id"])
+        revision=t["revision"]
+        self.assertEqual(revision["text"],"A test segment")
+        self.assertEqual(revision["cues"][0]["provenance"],"provider_segment_boundary_clamped")
+        adjusted=revision["metadata"]["provider_parts"][0]["timing_adjustments"][0]
+        self.assertEqual(adjusted["reported_end"],2.0)
+        self.assertAlmostEqual(adjusted["bounded_end"],1.9975)
+        self.assertLessEqual(revision["cues"][0]["end_ms"],1998)
 
     def test_short_real_contract_original_edit_exports_and_isolation(self):
         aid = self.upload()

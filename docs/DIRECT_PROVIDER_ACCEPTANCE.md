@@ -33,12 +33,22 @@ The two actual Studio recordings were measured with Voice Anatomy and Comparison
 
 The speech-verification service reused the existing exact provider transcript without an additional API request. The contextual numeric claim *150* matched spoken Hindi words normalized to 150; the corresponding region was located at 3.218–3.901 seconds by actual provider timing. Whole-script comparison retained **transcription uncertainty**, because the digit rendering and punctuation differed. No TTS failure, naturalness defect, or human preference is inferred. A real gain-adjusted derivative was saved with the original checksum retained; it is a technical editing check, not a quality-improvement claim.
 
+## Later live newsroom and acoustic study acceptance
+
+- The real one-page fictional scan was imported; local extraction correctly required OCR. The direct Document AI job completed with 1/1 pages succeeded, and its actual draft was reviewed against the authored text to create a versioned story.
+- The direct newsroom 105B claim job returned evidence-linked candidates. Two candidates failed exact-source/value validation and were rejected; the supported numeric claim was retained and approved by the QA operator.
+- A real source-bound English-to-Hindi edition preserved 150, and its approved translation produced an actual narration. One segment-timing ASR response failed strict validation and remained recorded failed, with no invented transcript and no blind retry. Its billing was reconciled before a distinct documented word-timing plan was reviewed and executed.
+- The word-timing request completed. The contextual verifier identified the actual spoken Hindi number words for 150. The old literal-only newsroom screen was replaced by the same contextual normalization used by Speech Verification; the exact retained transcript was re-screened without another call. A separate bounded EOF-rounding regression retains original provider timestamp values and rejects larger errors; the precise cause of the earlier invalid response was not available.
+- The fictional source was intentionally corrected from 150 to 175, marking the prior edition stale. A distinct live translation, narration and word-timed ASR on the corrected source completed. Contextual screening normalized the observed spoken Hindi words to 175. This is an editorial revision exercise, not evidence of a synthesis error.
+- Actual production PDF exports were verified with parsed evidence attachments, original media checksums and genuine stored report inputs.
+- An authorized private human reference was ingested and measured alongside the two generated recordings; a private one-recording reference profile, versioned dataset and loudness-matched anonymous listening copies were created. Missing transcripts were reported honestly. The owner supplied a brief listening observation, not independent ratings. No perceptual improvement, speaker identity, breath defect, voice-cloning or universal naturalness claim is made. Human audio and private acoustic details are not published.
+- The live release plan remained blocked precisely on independent listening approval for the latest exact recording and transcript. No approved production package was manufactured.
+
 ## Remaining acceptance boundary
 
-- Document AI OCR was verified in the earlier authorized external Playground pilot with a real one-page fictional scanned PDF. Direct Document AI adapter/Newsroom OCR acceptance remains pending.
-- The public model is not the private beta. The preview REST pricing and exact entitlement have not been verified; do not send a preview request or disclose restricted identifiers until verified.
-- Direct Translate and 105B shared jobs passed. The complete multi-language newsroom orchestration, source/translation approvals, narration, verification and independently reviewed release have not yet been exercised end to end live.
-- No independent human reviewer or consented reference recording was supplied. Do not claim naturalness superiority, human-confirmed speech errors, or editorial release approval.
+- Private beta preview REST pricing and exact entitlement are not verified; the public model is not the private beta. Do not send a preview request or disclose restricted identifiers until verified.
+- The end-to-end live newsroom path through source correction and contextual word-timed verification was exercised for one fictional English-to-Hindi story. A genuine independent listener and corresponding editorial release approval remain necessary. Wider language coverage and controlled preview experiments are not established.
+- Acoustic analysis, profile, dataset and matched listening preparation have been exercised on a consented reference. Independent masked preference ratings, human-confirmed breath candidates and justified naturalness improvements remain pending. Absence of a reported defect must not be presented as a successful correction.
 - Public deployment, live hosted authentication, SMTP and external publishing remain outside the verified private single-node scope.
 
-All media, provider response receipts, checksums, billing details and QA database remain private. The repository contains only the public-safe acceptance summary and reproducible code. See [live acceptance](LIVE_ACCEPTANCE.md) for bounded operator procedures.
+All media, exact provider receipts, private acoustic evidence, billing details and QA databases remain private. See [live acceptance](LIVE_ACCEPTANCE.md) for bounded operator procedures.

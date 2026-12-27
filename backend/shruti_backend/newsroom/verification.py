@@ -197,6 +197,38 @@ def transcript_screen(script, transcript):
     }
 
 
+def edition_transcript_screen(spoken_script, bindings, source_claims, transcript):
+    """Screen exact narration context against pinned approved source claims.
+
+    Reuse the contextual verifier, not a global search for matching digits.
+    A screening result is never a listening verdict or release approval.
+    """
+    from ..speech_verification.normalization import ALGORITHM, screen
+
+    results = []
+    for key, rendering in bindings.items():
+        claim = source_claims.get(key)
+        if not claim:
+            results.append({"claim_key": key, "expected_rendering": rendering,
+                            "status": "ambiguous_source", "reason": "source_claim_missing"})
+            continue
+        observed = screen(spoken_script, {**claim, "binding": rendering}, transcript)
+        results.append({**observed, "expected_rendering": rendering})
+    statuses = {x["status"] for x in results}
+    status = (
+        "suspected_discrepancy" if "potential_discrepancy" in statuses
+        else "transcription_uncertainty" if statuses - {"screening_passed"}
+        else "screening_passed" if results else "no_typed_claims"
+    )
+    return {
+        "results": results,
+        "status": status,
+        "algorithm": ALGORITHM,
+        "scope": "Contextual transcript screen, not a speech or editorial verdict. "
+                 "An independent listener must review pronunciation and full meaning.",
+    }
+
+
 def candidates(text):
     return [
         {"kind": "number_candidate", "excerpt": m.group(), "span": [m.start(), m.end()]}
