@@ -47,6 +47,12 @@ The speech-verification service reused the existing exact provider transcript wi
 - An authorized private human reference was ingested and measured alongside the two generated recordings; a private one-recording reference profile, versioned dataset and loudness-matched anonymous listening copies were created. Missing transcripts were reported honestly. The owner supplied a brief listening observation, not independent ratings. No perceptual improvement, speaker identity, breath defect, voice-cloning or universal naturalness claim is made. Human audio and private acoustic details are not published.
 - The owner's separate listening observation recognized the changed quantities in both narration versions. It is not independent approval. The live release plan remained blocked precisely on independent listening approval for the latest exact recording and transcript. No approved production package was manufactured.
 
+## Later retained-evidence checks
+
+- Seventeen actual local resource exports were made from exact stored newsroom audio, transcript and source records: six audio outputs (original checksum and actual output codecs verified), six transcript outputs including SRT/WebVTT/PDF, and five source outputs including PDF. These are private resource exports, not an independently approved production ZIP.
+- A separately budget-reviewed real Saaras request transcribed the AI-only technical gain derivative. Its provider-original transcript text matched the original recording exactly, with two genuine cues in each. The actual measured comparison and PDF evidence were retained. This is a useful spoken-information screen, not independent fluent listening, proof of naturalness improvement or authority to release the derivative.
+- A two-condition public-model controlled-suite plan was created through the real Beta Lab with at most two TTS and two ASR requests. The plan was not approved or executed; no beta quality or paired screening result is inferred.
+
 ## Remaining acceptance boundary
 
 - Private beta preview REST pricing and exact entitlement are not verified; the public model is not the private beta. Do not send a preview request or disclose restricted identifiers until verified.

@@ -4,6 +4,10 @@ This audit is against the Task 01–16 integrated platform, not a claim of live
 provider performance. The newsroom/editorial layout, colors, myna illustration,
 existing API service boundaries and versioned private records are preserved.
 
+## Later actual browser route smoke
+
+A separate Windows QA smoke covered 29 desktop routes and 12 mobile routes (41 checks), all HTTP 200 with no API or page errors. This is not exhaustive input/control or accessibility testing. Populated Audio Library and Voice Studio originally overflowed a 390px mobile viewport. [PR #25](https://github.com/VedrajSingh21/shruti-platform/pull/25) constrains native controls and wrapping without hiding/removing functionality; an isolated local production build/retest recorded zero overflow in both at 390px. CI and merge remained pending at this audit. The added test uses locally generated fixture media only in its disposable test context. No live provider request was needed for these checks.
+
 ## Changes
 
 - Removed unused `landing-specimen`, `acoustic-prism-25d` and `mock-data` modules.

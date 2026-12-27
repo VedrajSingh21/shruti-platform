@@ -2,6 +2,8 @@
 
 Shruti retains private, immutable test designs, actual durable provider jobs and audio, provider-original transcripts, contextual screening and independently attested human listening. It makes no claim about preview model performance or access. Private preview identifiers are represented only by configured aliases.
 
+**Planning acceptance update:** the real Beta Lab created a private two-condition public-model draft with a bounded plan of two TTS and two ASR requests. It remained unapproved and unexecuted; a plan is not an audio or transcription result, and request counts are not credits. Private-preview entitlement and applicable rate remain unverified. Do not repeat generation or infer empirical model performance from this draft.
+
 ## Run the lab
 
 Open **Beta Testing Lab** (/labs/beta). Choose a private workspace, a configured model, language, one to three supported voices and sample rate. Create an immutable suite:
