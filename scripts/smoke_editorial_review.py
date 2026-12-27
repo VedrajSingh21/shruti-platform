@@ -14,7 +14,6 @@ import smoke_workspace as m
 
 sys.path.insert(0, str(m.ROOT / "backend"))
 sys.path.insert(0, str(m.ROOT / "backend" / "tests"))
-from test_newsroom_editions import EditionTest  # noqa: E402
 
 fixture_ids = {}
 
@@ -23,8 +22,9 @@ def seed(path):
     # Never load the developer's real credentials into fixture setup.
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("SHRUTI_", "SARVAM_", "GITHUB_CLIENT_", "GOOGLE_CLIENT_"))}
-    env["SHRUTI_SKIP_DOTENV"] = "1"
+    env.update(SHRUTI_SKIP_DOTENV="1", SHRUTI_DATABASE=str(path), SHRUTI_ENABLE_LIVE="0", SHRUTI_FOUNDATION_ENABLE="0")
     with patch.dict(os.environ, env, clear=True):
+        from test_newsroom_editions import EditionTest
         fixture = EditionTest("test_complete_edition_flow_and_stale_source")
         try:
             fixture.setUp()  # Stops the provider worker; process() uses MockTransport only.
