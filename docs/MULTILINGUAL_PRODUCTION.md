@@ -34,3 +34,17 @@ Failed language jobs never discard other completed languages. Within a failed la
 ## Verification and budget
 
 Automated tests use isolated HTTP transport fixtures for Sarvam Translate, Bulbul and Saaras and disposable PCM test data; no fake content appears in production storage. Tests exercise exact source binding, generation/transcription materialization, factual mismatch, stale source mutation protection, partial language failure, scoped access, idempotency and atomic request reservation rollback. **Real provider acceptance is not established.** Use only the owner's locally configured key and independently verified free-credit balance/rates. The application limits reservations, not rupee/credit expenditure. With 500 credits remaining, start with a reviewed short article segment, one target language and one short narration/transcription. Don't run bulk tests or auto-retries; verify the real dashboard before and after each request.
+
+
+### Independent review before a release (schema v16)
+
+An owner must invite an actual distinct Reviewer in story access controls.
+The reviewer signs in using a separate authorized identity, opens the current
+edition's latest exact recording in Language production, and records an honest
+judgment with the exact original provider transcript and audio checksum. The
+scoped review playback route does not grant general Audio Library or job access.
+Self-approval, superseded audio, stale transcript, revoked reviewer membership
+and unserved recordings cannot authorize a new release. A delivery receipt is
+not proof that a human actually listened. Historical release files remain
+immutable and cannot be recalled. For manually attached speech, release also
+requires an independent reviewer distinct from the owner and producer.

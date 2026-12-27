@@ -161,10 +161,10 @@ private audio and metadata and is not encrypted by the application. Do not expos
 as a public multi-tenant SaaS deployment without implementing and verifying the
 production controls described below.
 
-1. Before installing an updated schema (currently v15), create a consistent online backup:
+1. Before installing an updated schema (currently v16), create a consistent online backup:
 
    ```sh
-   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v15.sqlite3
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v16.sqlite3
    ```
 
    The command requires an existing source and a new destination, checks integrity
@@ -317,3 +317,13 @@ See [Voice Profiles](../docs/VOICE_PROFILES.md) and [Speech Atlas](../docs/SPEEC
 ## Schema v15 — beta suites, editorial assistant, immutable exports
 
 See [Beta Lab](../docs/BETA_LAB.md), [Editorial Agent](../docs/EDITORIAL_AGENT.md) and [Production Exports](../docs/PRODUCTION_EXPORTS.md). Back up before migrating. These additions reuse existing service adapters, authorization and request accounting. No change makes real provider credits free; no provider access or speech-quality claim is validated by mocked HTTP/PCM fixtures.
+
+
+## Schema v16 — independent listening and acoustic acceptance
+
+Before upgrading, create a new verified private backup. The migration adds
+tables for scoped edition reviewer audio delivery, masked comparison sessions,
+and actual Beta pair acoustic reports. No existing evidence is overwritten.
+Private PDF export and bounded product-specific operator launch are available.
+See [final acceptance matrix](../docs/FINAL_ACCEPTANCE_MATRIX.md) and
+[live acceptance](../docs/LIVE_ACCEPTANCE.md) for actual status and steps.

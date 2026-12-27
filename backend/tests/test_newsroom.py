@@ -636,7 +636,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=11")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 16)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_sources").fetchone()[0], 1
@@ -700,7 +700,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=12")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 16)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
         self.assertEqual(
@@ -726,7 +726,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=13")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 16)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
             for table in ("voice_reference_profiles", "atlas_datasets"):
@@ -750,7 +750,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=14")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 16)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
             for table in ("beta_suites", "editorial_agent_sessions", "production_exports"):
@@ -762,6 +762,26 @@ class NewsroomTest(unittest.TestCase):
         self.assertEqual(
             self.get("owner", "/anatomy/samples/" + sample["id"] + "/wav").status_code, 200
         )
+
+    def test_schema16_additive_review_tables_preserve_existing_records(self):
+        import sqlite3
+
+        initial = self.create()
+        sample = self.upload()
+        tables = ("news_edition_served", "comparison_blind_sessions", "beta_acoustic_reports")
+        with closing(sqlite3.connect(self.path)) as c, c:
+            c.execute("PRAGMA foreign_keys=OFF")
+            for table in tables:
+                c.execute(f"DROP TABLE IF EXISTS {table}")
+            c.execute("PRAGMA user_version=15")
+        Database(self.path)
+        with self.app.state.db.connect() as c:
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 16)
+            self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
+            for table in tables:
+                self.assertIsNotNone(c.execute("SELECT name FROM sqlite_master WHERE name=?", (table,)).fetchone())
+        self.assertEqual(self.get("owner", self.base).json()["source"]["checksum"], initial["source"]["checksum"])
+        self.assertEqual(self.get("owner", "/anatomy/samples/" + sample["id"] + "/wav").status_code, 200)
 
     def test_processed_narration_requires_modification_disclosure(self):
         initial = self.create()
@@ -850,7 +870,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=5")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 15)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 16)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_stories").fetchone()[0], 1
             )
