@@ -16,6 +16,8 @@ import {
   Mic,
   Newspaper,
   Search,
+  Scissors,
+  ShieldCheck,
   Share2,
   X,
 } from "lucide-react";
@@ -32,6 +34,8 @@ interface DockItem {
 
 const DOCK_ITEMS: DockItem[] = [
   { label: "Library", href: "/library", icon: Headphones, matchPrefixes: ["/library", "/transcription"] },
+  { label: "Verify", href: "/verification", icon: ShieldCheck, matchPrefixes: ["/verification"] },
+  { label: "Refine", href: "/refinement", icon: Scissors, matchPrefixes: ["/refinement"] },
   { label: "Newsroom", href: "/dashboard", icon: Newspaper, matchPrefixes: ["/dashboard", "/newsroom"] },
   {
     label: "Hub",
@@ -87,6 +91,7 @@ const DOCK_BOTTOM: DockItem[] = [
 ];
 
 function getHeaderContext(pathname: string) {
+  if (pathname.startsWith("/verification") || pathname.startsWith("/refinement")) return {breadcrumb:"Speech tools",tabs:[{label:"Library",href:"/library"},{label:"Verification",href:"/verification"},{label:"Refinement",href:"/refinement"},{label:"Anatomy",href:"/labs/anatomy"},{label:"Compare",href:"/labs/comparison"}]};
   if (pathname.startsWith("/library") || pathname.startsWith("/transcription")) return {breadcrumb:"Audio Library",tabs:[{label:"Library",href:"/library"},{label:"Transcription",href:"/transcription"},{label:"Studio",href:"/studio"}]};
   if (pathname.startsWith("/dashboard") || pathname.startsWith("/newsroom")) {
     return { breadcrumb: "Newsroom", tabs: [{label:"Editorial desk",href:"/dashboard"},{label:"Voice studio",href:"/studio"},{label:"Research",href:"/hub/datasets"}] };
@@ -230,7 +235,7 @@ export function AppShell({
             >
               <X className="h-4 w-4" />
             </button>
-            {railContent}
+            <div className="h-full overflow-y-auto">{railContent}</div>
           </div>
         </div>
       )}

@@ -322,6 +322,30 @@ class IngestionTest(unittest.TestCase):
         doc = r.json()
         self.assertEqual(doc["sha256"], audio["checksum"])
         self.assertFalse(doc["extractions"])
+        trimmed = self.post(
+            "/audio/" + audio["id"] + "/trim",
+            {"start_ms": 0, "end_ms": min(500, audio["duration_ms"]), "confirm": True},
+        )
+        self.assertIn(trimmed.status_code, (200, 201), trimmed.text)
+        derivative = trimmed.json()
+        body = {
+            "asset_id": derivative["id"],
+            "attribution": "Edited interview fixture",
+            "rights_confirmed": True,
+        }
+        self.assertEqual(
+            self.post("/newsroom/imports/recordings", body).status_code, 422
+        )
+        disclosed = self.post(
+            "/newsroom/imports/recordings",
+            {**body, "confirms_recording_origin_disclosure": True},
+        )
+        self.assertEqual(disclosed.status_code, 201, disclosed.text)
+        self.assertEqual(disclosed.json()["recording_source_type"], "processed")
+        self.assertIn(
+            "not original interview evidence", disclosed.json()["recording_disclosure"]
+        )
+        self.assertNotEqual(disclosed.json()["sha256"], doc["sha256"])
         story = self.newstory(self.save("story.txt", b"Authorized narrative."))
         path = "/newsroom/stories/" + story["id"]
         self.assertEqual(

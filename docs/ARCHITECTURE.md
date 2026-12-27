@@ -59,3 +59,7 @@ Versioned requests bind exact Audio Library samples to shared Saaras jobs. Provi
 ## Schema v12: complete editorial production foundation
 
 Story source ingestion, editorial intelligence and multilingual edition orchestration extend the existing immutable newsroom ledger, with original source documents, traceable evidence, draft-only provider outputs and explicit editor review. They reuse the shared provider reservation ledger and Audio Library, Studio and Transcription; a generated or translated draft is not evidence of truth or an approved release. [Story import](NEWSROOM_INGESTION.md), [Editorial intelligence](EDITORIAL_INTELLIGENCE.md), [Multilingual production](MULTILINGUAL_PRODUCTION.md).
+
+## Schema v13: speech evidence and local audio tools
+
+[Speech verification](SPEECH_VERIFICATION.md) pins exact generation, script, source, audio and original transcript evidence, separating automated screens from listening verdicts. [Voice Anatomy](VOICE_ANATOMY.md) and [Comparison Lab](VOICE_COMPARISON.md) use bounded computed features, and [refinement](AUDIO_REFINEMENT.md) commits new asset versions with immutable operations and disclosure. The shared provider budget remains a local reservation cap, not a credit balance.

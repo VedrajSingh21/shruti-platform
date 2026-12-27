@@ -81,6 +81,7 @@ class AudioImport(Strict):
     asset_id: Id
     attribution: str = Field(min_length=1, max_length=300)
     rights_confirmed: Literal[True]
+    confirms_recording_origin_disclosure: bool = False
 
 
 class LinkImport(Strict):
@@ -261,6 +262,26 @@ def doc_view(c, row, uid, detail=True):
     # A collaborator may read an explicitly shared document/transcript snapshot, but private library endpoints are owner-only.
     out["audio_asset"] = row["audio_asset"] if uid == row["owner"] else None
     out["recording_available"] = bool(row["audio_asset"])
+    if row["audio_asset"]:
+        audio = c.execute(
+            "SELECT source_type,declared_source FROM library_audio WHERE id=? AND owner=?",
+            (row["audio_asset"], row["owner"]),
+        ).fetchone()
+        if audio:
+            out["recording_source_type"] = audio["source_type"]
+            out["recording_declared_source"] = audio["declared_source"]
+            if audio["source_type"] == "processed":
+                out["recording_disclosure"] = (
+                    "Processed derivative; not original interview evidence."
+                )
+            elif (
+                audio["source_type"] == "provider_generated"
+                or audio["declared_source"] == "ai_generated"
+            ):
+                out["recording_disclosure"] = (
+                    "AI-generated or declared AI-generated recording; not original interview evidence."
+                )
+
     extraction_columns = "*" if detail else "id,method,status,sha256,created"
     rows = c.execute(
         "SELECT "
@@ -459,6 +480,14 @@ def recording_upload(body: AudioImport, request: Request, user=User):
     with request.app.state.db.connect(write=True) as c:
         asset = library.owned(c, uid, body.asset_id)
         library.verify_version(c, asset)
+        if (
+            asset["source_type"] in {"processed", "provider_generated"}
+            or asset["declared_source"] == "ai_generated"
+        ) and not body.confirms_recording_origin_disclosure:
+            raise HTTPException(
+                422,
+                "Confirm the recording is processed or AI-generated, not an original interview.",
+            )
         existing = c.execute(
             "SELECT id FROM news_ingestion_documents WHERE owner=? AND audio_asset=?",
             (uid, asset["id"]),
@@ -885,7 +914,8 @@ def attachment(sid: Id, did: Id, request: Request, user=User):
         return out
 
 
-@router.api_route("/stories/{sid}/attachments/{did}/stream", methods=["GET", "HEAD"])
+@router.head("/stories/{sid}/attachments/{did}/stream", include_in_schema=False)
+@router.get("/stories/{sid}/attachments/{did}/stream")
 def attachment_recording(sid: Id, did: Id, request: Request, user=User):
     db = request.app.state.db
     with db.connect() as c:
@@ -908,7 +938,8 @@ def attachment_recording(sid: Id, did: Id, request: Request, user=User):
     return response
 
 
-@router.api_route("/stories/{sid}/attachments/{did}/download", methods=["GET", "HEAD"])
+@router.head("/stories/{sid}/attachments/{did}/download", include_in_schema=False)
+@router.get("/stories/{sid}/attachments/{did}/download")
 def download_attachment(sid: Id, did: Id, request: Request, user=User):
     db = request.app.state.db
     with db.connect() as c:

@@ -149,6 +149,31 @@ def generation_draft(c, uid, sid, vid, body):
     return generation_view(c, sid, gid)
 
 
+def modification_provenance(c, producer, sample):
+    """Detect a library derivative without exposing unrelated private assets."""
+    rows = c.execute(
+        """SELECT l.checksum,l.source_ref,o.algorithm,o.checksum AS operation_checksum
+           FROM library_legacy_bridge b JOIN library_audio l ON l.id=b.asset AND l.owner=b.owner
+           LEFT JOIN audio_refinement_outputs x ON x.asset=l.id
+           LEFT JOIN audio_refinement_operations o ON o.id=x.operation_id AND o.owner=l.owner
+           WHERE b.owner=? AND b.sample=? AND l.source_type='processed' ORDER BY l.id""",
+        (producer, sample),
+    ).fetchall()
+    if not rows:
+        return None
+    return {
+        "disclosure": "Processed audio derivative; not the original source recording.",
+        "versions": [
+            {
+                "sha256": row["checksum"],
+                "edit_algorithm": row["algorithm"],
+                "edit_operation_sha256": row["operation_checksum"],
+            }
+            for row in rows
+        ],
+    }
+
+
 def asset_view(c, asset):
     # Private story access already checked. Do not expose producer's other audio.
     return {
@@ -165,6 +190,9 @@ def asset_view(c, asset):
         if asset["generation_draft"]
         else None,
         "provenance": "manually_attached_recording",
+        "modification_provenance": modification_provenance(
+            c, asset["producer"], asset["sample"]
+        ),
         "screen": screen_view(latest_screen(c, asset["id"])),
         "review": review_view(latest_review(c, asset["id"])),
     }
@@ -228,6 +256,14 @@ def attach_audio(c, uid, sid, vid, body):
         and body.source_kind == "human_narration"
     ):
         fail(422, "AI-generated audio requires synthetic narration disclosure.")
+    if (
+        modification_provenance(c, uid, body.sample_id)
+        and not body.confirms_modification_disclosure
+    ):
+        fail(
+            422,
+            "Confirm the processed recording and disclose its modifications before attachment.",
+        )
     prior = latest_asset(c, vid)
     if (
         prior
@@ -372,9 +408,12 @@ def review_audio(c, uid, sid, aid, body):
             )
         if (
             asset["source_kind"] == "synthetic_narration"
-            and not body.disclosure_confirmed
-        ):
-            fail(409, "Confirm synthetic narration disclosure before approval.")
+            or modification_provenance(c, asset["producer"], asset["sample"])
+        ) and not body.disclosure_confirmed:
+            fail(
+                409,
+                "Confirm AI narration or recording modification disclosure before approval.",
+            )
         if (
             json.loads(screen["result"])["status"] == "suspected_discrepancy"
             and not body.note
@@ -469,7 +508,13 @@ def editorial_status(c, story, source, segment, language, *, verify_bytes=False)
     if (
         review["script_checksum"] != v["checksum"]
         or review["audio_digest"] != asset["audio_digest"]
-        or (asset["source_kind"] == "synthetic_narration" and not review["disclosure"])
+        or (
+            (
+                asset["source_kind"] == "synthetic_narration"
+                or modification_provenance(c, asset["producer"], asset["sample"])
+            )
+            and not review["disclosure"]
+        )
     ):
         result["state"] = "evidence_integrity_problem"
         return result
@@ -500,6 +545,9 @@ def editorial_status(c, story, source, segment, language, *, verify_bytes=False)
         review=review_view(review),
         byte_integrity="verified" if verify_bytes else "not_checked",
     )
+    provenance = modification_provenance(c, asset["producer"], asset["sample"])
+    if provenance is not None:
+        result["modification_provenance"] = provenance
     return result
 
 

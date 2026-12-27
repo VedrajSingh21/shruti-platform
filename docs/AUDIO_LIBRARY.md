@@ -6,7 +6,7 @@ The library is initially empty. There are no generated example recordings, sampl
 
 Install FFmpeg and FFprobe from the [official FFmpeg download page](https://ffmpeg.org/download.html) and make both executables available on the backend computer's PATH. On Windows use a compatible Windows build, add its bin directory to PATH, then check `ffmpeg -version` and `ffprobe -version` from a new PowerShell window. The backend returns a truthful unavailable status when either executable is missing. No paid service is required to upload, record, review, trim, compare or download audio.
 
-The existing private SQLite database migrates additively to **schema v12**. Stop the application and make a fresh backup with `backend/backup.py` before first startup. The database contains original and analysis media bytes; protect it and backups with operating-system access controls. Shruti does not encrypt the SQLite database at rest.
+The existing private SQLite database migrates additively to **schema v13**. Stop the application and make a fresh backup with `backend/backup.py` before first startup. The database contains original and analysis media bytes; protect it and backups with operating-system access controls. Shruti does not encrypt the SQLite database at rest.
 
 | Environment setting | Default and bounds |
 | --- | --- |
@@ -68,3 +68,7 @@ Validation: FFmpeg/FFprobe integration tests encode and decode all nine specifie
 ## Reliability hardening
 
 Task 01 and 02 share the automatically migrated v9 ledger. The library exposes a paginated provider job/usage history, including unknown-outcome warnings and import of actual completed outputs after reload. All-failure batch uploads retain per-file failure information; a browser never substitutes a fake audio result. Version integrity is checked on bridge reuse and new attachments.
+
+### Schema v13: refinement and evidence retention
+
+The [Refinement Editor](AUDIO_REFINEMENT.md) produces actual derived files without altering original bytes. [Voice Anatomy](VOICE_ANATOMY.md), [Comparison Lab](VOICE_COMPARISON.md) and [speech verification](SPEECH_VERIFICATION.md) pin the exact asset version and retain their referenced evidence. Processed or AI-generated recordings require explicit origin disclosure before newsroom source import; processed narration requires disclosure on attachment and approval.

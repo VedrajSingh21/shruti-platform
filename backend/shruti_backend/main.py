@@ -17,8 +17,10 @@ from .agent.api import router as agent_router
 from .api import router
 from .audio_library.api import router as audio_library_router
 from .audio_library.media import available as media_available
+from .audio_refinement.api import router as audio_refinement_router
 from .auth import current_user
 from .auth import router as auth_router
+from .comparison_lab.api import router as comparison_lab_router
 from .config import Settings
 from .controls import router as controls_router
 from .db import Database, dumps
@@ -36,8 +38,10 @@ from .newsroom.ingestion import router as newsroom_ingestion_router
 from .newsroom.intelligence import router as intelligence_router
 from .projects import router as projects_router
 from .research import router as research_router
+from .speech_verification.api import router as speech_verification_router
 from .studio.api import router as studio_router
 from .transcription.api import router as transcription_router
+from .voice_anatomy.api import router as voice_anatomy_router
 
 LOG = logging.getLogger("shruti.http")
 UPLOAD_SLOTS = threading.BoundedSemaphore(4)
@@ -333,8 +337,12 @@ def create_app(settings=None):
     app.include_router(intelligence_router)
     app.include_router(shared_router)
     app.include_router(audio_library_router)
+    app.include_router(audio_refinement_router)
     app.include_router(studio_router)
     app.include_router(transcription_router)
+    app.include_router(voice_anatomy_router)
+    app.include_router(comparison_lab_router)
+    app.include_router(speech_verification_router)
 
     @app.get("/api/v1/ready")
     def ready(request: Request):
@@ -354,7 +362,7 @@ def create_app(settings=None):
                 "media_decoder": "ready"
                 if media_available(settings)
                 else "unavailable",
-                "schema_version": 12,
+                "schema_version": 13,
             }
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)

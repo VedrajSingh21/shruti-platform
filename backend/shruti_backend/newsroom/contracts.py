@@ -118,6 +118,7 @@ class AttachAudio(Strict):
     rights_confirmed: Literal[True]
     allow_story_members: Literal[True]
     generation_draft_id: Id | None = None
+    confirms_modification_disclosure: bool = False
 
 
 class TranscriptInput(Strict):

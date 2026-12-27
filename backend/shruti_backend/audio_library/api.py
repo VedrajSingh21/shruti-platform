@@ -290,7 +290,8 @@ def detail(aid: Id, request: Request, user=User, workspace_id: Id | None = None)
         return store.view(c, store.owned(c, user["id"], aid, workspace_id), True)
 
 
-@router.api_route("/{aid}/stream", methods=["GET", "HEAD"])
+@router.head("/{aid}/stream", include_in_schema=False)
+@router.get("/{aid}/stream")
 def stream(aid: Id, request: Request, user=User, original: bool = False):
     return store.streaming(
         get_db(request),
@@ -303,7 +304,8 @@ def stream(aid: Id, request: Request, user=User, original: bool = False):
     )
 
 
-@router.api_route("/{aid}/download", methods=["GET", "HEAD"])
+@router.head("/{aid}/download", include_in_schema=False)
+@router.get("/{aid}/download")
 def download(aid: Id, request: Request, user=User):
     return store.streaming(
         get_db(request),

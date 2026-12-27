@@ -9,6 +9,7 @@ import io
 import tempfile
 import unittest
 import wave
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -625,7 +626,7 @@ class NewsroomTest(unittest.TestCase):
         self.grant("editor", "editor")
         # This disposable fixture contains a real existing story and memberships.
         # Remove only the new empty v12 tables to simulate the prior schema.
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute("PRAGMA foreign_keys=OFF")
             tables = c.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'news_ingestion_%' OR name LIKE 'news_intel_%' OR name LIKE 'news_edition%')"
@@ -635,7 +636,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=11")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 12)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 13)
             self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_sources").fetchone()[0], 1
@@ -685,6 +686,108 @@ class NewsroomTest(unittest.TestCase):
         self.assertFalse(self.get("owner", self.base).json()["archived"])
         self.approve_source(initial["source"])
 
+    def test_schema13_additive_upgrade_preserves_existing_media_and_story(self):
+        import sqlite3
+
+        initial = self.create()
+        sample = self.upload()
+        with closing(sqlite3.connect(self.path)) as c, c:
+            c.execute("PRAGMA foreign_keys=OFF")
+            for (name,) in c.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'voice_analys%' OR name LIKE 'comparison_lab_%' OR name LIKE 'audio_refinement_%' OR name LIKE 'speech_verification_%')"
+            ).fetchall():
+                c.execute('DROP TABLE "' + name + '"')
+            c.execute("PRAGMA user_version=12")
+        Database(self.path)
+        with self.app.state.db.connect() as c:
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 13)
+            self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertEqual(c.execute("PRAGMA quick_check").fetchone()[0], "ok")
+        self.assertEqual(
+            self.get("owner", self.base).json()["source"]["checksum"],
+            initial["source"]["checksum"],
+        )
+        self.assertEqual(
+            self.get("owner", "/anatomy/samples/" + sample["id"] + "/wav").status_code,
+            200,
+        )
+
+    def test_processed_narration_requires_modification_disclosure(self):
+        initial = self.create()
+        self.approve_source(initial["source"])
+        variant = self.prepare_script("transport", "en-IN")
+        wid = self.assert_ok(
+            self.post("owner", "/workspaces", {"name": "Derivative fixture"}), 201
+        )["id"]
+        raw = tone(218)
+        uploaded = self.assert_ok(
+            self.clients["owner"].post(
+                "/api/v1/audio/upload",
+                headers=self.headers,
+                data={
+                    "workspace_id": wid,
+                    "rights_confirmed": "true",
+                    "declared_source": "human_reference",
+                },
+                files={"files": ("fixture.wav", raw, "audio/wav")},
+            ),
+            201,
+        )["items"][0]
+        edited = self.assert_ok(
+            self.post(
+                "owner",
+                "/audio/" + uploaded["id"] + "/trim",
+                {
+                    "start_ms": 0,
+                    "end_ms": min(350, uploaded["duration_ms"]),
+                    "confirm": True,
+                },
+            ),
+            201,
+        )
+        sample = self.assert_ok(
+            self.post(
+                "owner", "/audio/" + edited["id"] + "/inspect", {"language": "en-IN"}
+            )
+        )
+        path = self.base + "/variants/" + variant["id"] + "/audio"
+        body = {
+            "sample_id": sample["id"],
+            "script_checksum": variant["checksum"],
+            "source_kind": "human_narration",
+            "rights_confirmed": True,
+            "allow_story_members": True,
+        }
+        self.assertEqual(self.post("owner", path, body).status_code, 422)
+        attached = self.assert_ok(
+            self.post(
+                "owner", path, {**body, "confirms_modification_disclosure": True}
+            ),
+            201,
+        )
+        self.assertIn(
+            "not the original", attached["modification_provenance"]["disclosure"]
+        )
+        self.assertEqual(
+            self.review(variant, attached, who="owner", disclosure=False).status_code,
+            409,
+        )
+        self.assert_ok(
+            self.review(variant, attached, who="owner", disclosure=True), 201
+        )
+        detail = self.assert_ok(self.get("owner", self.base))
+        status = next(
+            x
+            for x in detail["language_status"]
+            if x["segment_key"] == "transport" and x["language"] == "en-IN"
+        )
+        self.assertEqual(status["state"], "approved")
+        self.assertIn("modification_provenance", status)
+        original = self.clients["owner"].get(
+            "/api/v1/audio/" + uploaded["id"] + "/download"
+        )
+        self.assertEqual(original.content, raw)
+
     def test_corrupt_bytes_block_release_and_schema6_migration(self):
         initial = self.create()
         self.approve_source(initial["source"])
@@ -696,7 +799,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=5")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 12)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 13)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_stories").fetchone()[0], 1
             )
