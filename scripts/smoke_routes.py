@@ -102,14 +102,15 @@ def browser_flow(args):
         for path, label, option in [("/library?asset=" + asset["id"], "Audio workspace", workspace_name),
                                     ("/studio", "Saved scripts", script_title + " · v1")]:
             page.goto(smoke.BASE + path, wait_until="domcontentloaded")
-            expect(page.get_by_label(label, exact=True).get_by_role("option", name=option, exact=True)).to_have_count(1)
+            control = page.get_by_role("combobox", name=label, exact=True)
+            expect(control.get_by_role("option", name=option, exact=True)).to_have_count(1)
             if path.startswith("/library"):
                 expect(page.get_by_role("heading", name=asset_title, exact=True)).to_be_visible()
                 expect(page.get_by_label("Library audio")).to_be_visible()
-                expect(page.get_by_label("Collection", exact=True)).to_have_value(collection["id"])
+                expect(page.get_by_role("combobox", name="Collection", exact=True)).to_have_value(collection["id"])
             else:
-                page.get_by_label(label, exact=True).select_option(label=option)
-                expect(page.get_by_label("Script title", exact=True)).to_have_value(script_title)
+                control.select_option(label=option)
+                expect(page.get_by_role("textbox", name="Script title", exact=True)).to_have_value(script_title)
             page.wait_for_load_state("networkidle", timeout=15000)
             widths = page.evaluate("""() => ({viewport: innerWidth, document: document.documentElement.scrollWidth,
                 outside: [...document.querySelectorAll("main *")].filter(el => {
