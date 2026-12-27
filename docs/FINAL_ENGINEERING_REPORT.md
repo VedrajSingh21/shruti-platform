@@ -11,6 +11,8 @@ editorial goal, not a demonstrated universal accuracy claim.
 
 **Dec 27 update:** [External provider pilot](EXTERNAL_PROVIDER_PILOT.md) records a later, limited real public-model test. Schema v16 also added genuine private PDF reports and independent edition reviewer controls; see the [final acceptance matrix](FINAL_ACCEPTANCE_MATRIX.md). The following report preserves the previous baseline, not the latest live-acceptance state.
 
+**Later Dec 27 direct validation:** [Direct provider acceptance on Windows](DIRECT_PROVIDER_ACCEPTANCE.md) records real Studio generation for two voices, Saaras transcription and subtitle downloads, shared Translate and 105B jobs, actual acoustic comparison and verification. All 161 backend and 13 frontend tests passed on the operator checkout and local preflight passed. The older task-by-task table below is historical; do not infer full live newsroom, direct OCR, preview or independent-review acceptance from this supplement.
+
 ## 1. Implemented features and validation boundary
 
 | Task | Delivered engineering scope | Acceptance boundary |

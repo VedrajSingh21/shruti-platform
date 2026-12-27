@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from shruti_backend.config import Settings
+from shruti_backend.foundation.schema import SCHEMA_VERSION
 from shruti_backend.main import create_app
 
 
@@ -71,6 +72,9 @@ class PlatformTest(unittest.TestCase):
         )
 
     def test_authentication_and_boundaries(self):
+        health = self.client.get("/api/v1/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json()["version"], str(SCHEMA_VERSION))
         self.assertEqual(self.client.get("/api/v1/workspace").status_code, 401)
         self.assertEqual(
             self.client.post("/api/v1/auth/register", json={}).status_code, 403
