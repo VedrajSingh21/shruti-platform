@@ -31,12 +31,26 @@ def bounded_credit_plan(balance: str, estimate: str, ceiling: str) -> tuple[Deci
     return credits, cost
 
 
+def authorized_scope(operation: str, requests: int) -> str:
+    if operation == "beta_screening":
+        if requests != 4:
+            raise ValueError("A supervised paired screening authorizes exactly four requests.")
+        return "speech_generation,speech_recognition"
+    if operation not in LIVE_OPERATIONS or requests not in (1, 2):
+        raise ValueError("A single product stage authorizes only one or two requests.")
+    return operation
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=LIVE_OPERATIONS)
-    parser.add_argument("--requests", type=int, choices=(1, 2), default=1)
+    parser.add_argument("operation", choices=(*LIVE_OPERATIONS, "beta_screening"))
+    parser.add_argument("--requests", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--production", action="store_true")
     args = parser.parse_args()
+    try:
+        scope = authorized_scope(args.operation, args.requests)
+    except ValueError as exc:
+        parser.error(str(exc))
     if not sys.stdin.isatty():
         raise SystemExit("Use an interactive terminal on your own computer.")
     os.environ.setdefault("SHRUTI_DATABASE", str(REPO_ROOT / "private" / "shruti.sqlite3"))
@@ -75,7 +89,7 @@ def main():
     if not key:
         raise SystemExit("Provider key missing.")
     private = {"SARVAM_API_KEY": key}
-    if args.operation == "speech_generation":
+    if args.operation in ("speech_generation", "beta_screening"):
         model = configured_or_hidden(settings.preview_model, "Exact private entitled model (hidden): ")
         voice = configured_or_hidden(settings.preview_voice, "Exact entitled speaker ID (hidden): ")
         if not model or not voice:
@@ -94,11 +108,13 @@ def main():
         "SHRUTI_LIVE_OWNER":"account:" + owner[0],
         "SHRUTI_FOUNDATION_ENABLE":"1", "SHRUTI_FOUNDATION_FREE_CREDITS_CONFIRMED":"1",
         "SHRUTI_FOUNDATION_MAX_REQUESTS":str(prior+args.requests),
-        "SHRUTI_FOUNDATION_OPERATIONS":args.operation,
+        "SHRUTI_FOUNDATION_OPERATIONS":scope,
         "SHRUTI_MAX_TTS_CALLS":"0", "SHRUTI_MAX_ASR_CALLS":"0",
         "SHRUTI_ASR_BATCH_FREE_CREDITS_CONFIRMED":"0",
     })
-    print("No provider request made. Only the selected operation is enabled; review the exact UI plan again before dispatch.")
+    print("No provider request made. Only the selected operation(s) are enabled; review the exact UI plan again before dispatch.")
+    if args.operation == "beta_screening":
+        print("Use only the supervised Beta Lab plan: one voice, one pair, one short TTS and ASR per side. Verify actual charges after each separately approved step; do not use other provider tools in this session.")
     print("Stop after the plan completes and recheck dashboard balance. The local reservation cap is NOT a monetary cap.")
     sys.argv = [sys.argv[0], "--local-account"] + (["--production"] if args.production else [])
     return launch()

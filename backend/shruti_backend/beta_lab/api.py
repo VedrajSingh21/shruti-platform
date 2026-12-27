@@ -16,7 +16,7 @@ from ..foundation.contracts import Id
 from ..foundation.jobs import reserved_calls
 from ..foundation.capabilities import registry
 from . import acoustic, service as s
-from .contracts import AcousticPair, Approval, Correction, CSVImport, Pilot, Plan, Review, Suite
+from .contracts import AcousticPair, Approval, Correction, CSVImport, Pilot, Plan, Review, StepApproval, Suite
 
 router=APIRouter(prefix="/api/v1/beta-lab",tags=["Beta testing lab"])
 User=Depends(require_user)
@@ -84,6 +84,12 @@ def approve(rid:Id,body:Approval,request:Request,user=User):
 def advance(rid:Id,request:Request,user=User):
     with request.app.state.db.connect(write=True) as c:
         return s.advance(c,request.app.state.settings,user,rid)
+
+
+@router.post("/runs/{rid}/step")
+def step(rid:Id,body:StepApproval,request:Request,user=User):
+    with request.app.state.db.connect(write=True) as c:
+        return s.advance(c,request.app.state.settings,user,rid,step=body)
 
 
 @router.post("/runs/{rid}/cancel")

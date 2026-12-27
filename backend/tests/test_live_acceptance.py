@@ -2,7 +2,7 @@
 import os
 import unittest
 from unittest.mock import patch
-from live_acceptance import bounded_credit_plan
+from live_acceptance import authorized_scope, bounded_credit_plan
 from shruti_backend.config import LIVE_OPERATIONS, selected_operations, Settings
 
 
@@ -22,3 +22,11 @@ class AcceptanceTest(unittest.TestCase):
                 selected_operations(raw)
         with patch.dict(os.environ,{"SHRUTI_SKIP_DOTENV":"1","SHRUTI_FOUNDATION_OPERATIONS":"speech_recognition"}):
             self.assertEqual(Settings.load().foundation_operations,("speech_recognition",))
+
+
+    def test_supervised_beta_scope_is_exactly_four_slots_and_two_operations(self):
+        self.assertEqual(authorized_scope("beta_screening",4),"speech_generation,speech_recognition")
+        self.assertEqual(authorized_scope("speech_generation",1),"speech_generation")
+        for operation,requests in (("beta_screening",1),("beta_screening",2),("speech_generation",4),("unknown",4)):
+            with self.subTest(operation=operation,requests=requests), self.assertRaises(ValueError):
+                authorized_scope(operation,requests)

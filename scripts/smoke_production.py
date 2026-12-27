@@ -63,8 +63,10 @@ def browser_flow(args):
                               "text": "The count is ten today.", "bindings": {"count": "ten"}}],
             }],
         })
-        plan = post("/beta-lab/suites/" + suite["id"] + "/plan", {"concurrency": 1})
+        plan = post("/beta-lab/suites/" + suite["id"] + "/plan", {"concurrency": 1, "supervised": True})
         assert plan["max_requests"] == 4 and plan["status"] == "draft"
+        assert plan["manifest"]["supervised"] and plan["manifest"]["asr_timestamp_granularity"] == "word"
+        assert plan["next_supervised_step"] is None
         assert get("/hub/search?resource_type=beta_run&q=Browser%20calibration")["total"] == 1
         # Explicitly verify live-gated execution cannot be triggered.
         post("/beta-lab/runs/" + plan["id"] + "/approve", {
@@ -75,6 +77,9 @@ def browser_flow(args):
         page.goto(base + "/labs/beta?run=" + plan["id"])
         expect(page.get_by_role("heading", name="Browser calibration suite", exact=True)).to_be_visible(timeout=20000)
         expect(page.get_by_text("Maximum 4 requests", exact=False)).to_be_visible()
+        expect(page.get_by_role("checkbox", name="Supervised execution:", exact=False)).to_be_checked()
+        expect(page.get_by_role("button", name="Approve reviewed plan (no provider call)")).to_be_disabled()
+        assert page.get_by_role("button", name="Approve one next request").count() == 0
         assert get("/beta-lab/runs/" + plan["id"])["status"] == "draft"
 
         # Create a local agent session and perform an actual workspace-scoped search.
@@ -120,7 +125,7 @@ def browser_flow(args):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), url
         assert not errors, errors
         browser.close()
-    print("PASS: custom beta plan with zero dispatch, actual approved local agent search, private audio export and reload, unapproved release blocked, mobile workspace.")
+    print("PASS: supervised custom beta plan with zero dispatch, actual approved local agent search, private audio export and reload, unapproved release blocked, mobile workspace.")
 
 
 if __name__ == "__main__":

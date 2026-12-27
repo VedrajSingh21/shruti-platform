@@ -70,6 +70,8 @@ Newsroom, or the relevant tool and affirm rights and actual free-credit
 availability before executing. No new provider call takes place on entering a
 key, starting the server, creating a draft, or opening a plan.
 
+For the **private preview Beta Lab** pilot, use the supervised four-slot session only after verified REST entitlement, rate, independent fluent text review and all existing safety prerequisites. The session enables both generation and recognition but queues one request only on a separate exact-step approval. Reconcile actual credits between every step; stopped/uncertain work is not replayed. See [supervised pilot procedure](BETA_LAB.md#supervised-first-pilot-four-calls-maximum).
+
 ## Priority 1 — correctness demonstration
 
 Select a short authorized source and approved critical claim. Generate a first
