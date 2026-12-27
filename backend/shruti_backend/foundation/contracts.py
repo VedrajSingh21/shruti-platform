@@ -45,6 +45,11 @@ class ASR(Strict):
         "verbatim"
     )
 
+    timestamp_granularity: Literal["word", "segment"] | None = None
+    batch: bool = False
+    diarization: bool = False
+    num_speakers: int | None = Field(default=None, ge=1, le=20)
+
 
 class Translation(Strict):
     operation: Literal["translation"]
@@ -106,6 +111,23 @@ def validate_operation(settings, op):
         or not caps["loudness"][0] <= op.loudness <= caps["loudness"][1]
     ):
         raise ValueError("Unsupported generation settings.")
+    if isinstance(op, ASR):
+        if op.timestamp_granularity == "word" and op.mode == "translate":
+            raise ValueError("Word timestamps are not supported in translate mode.")
+        if (
+            op.diarization
+            and not op.batch
+            or op.num_speakers is not None
+            and not op.diarization
+        ):
+            raise ValueError("Diarization and speaker count require the batch adapter.")
+        if op.batch:
+            from ..transcription.batch import batch_configured
+
+            if not batch_configured(settings):
+                raise ValueError(
+                    "Batch transcription requires the verified storage host and separate free-credit confirmation."
+                )
     if isinstance(op, Translation) and (
         len(op.text) > caps["max_characters"]
         or op.source_language == op.target_language

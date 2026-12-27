@@ -386,7 +386,7 @@ class StudioTest(unittest.TestCase):
             c.execute("PRAGMA user_version=9")
         reopened = Database(self.settings.database)
         with reopened.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 10)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 11)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM studio_scripts").fetchone()[0], 1
             )

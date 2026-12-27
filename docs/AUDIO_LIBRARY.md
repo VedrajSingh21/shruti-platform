@@ -6,7 +6,7 @@ The library is initially empty. There are no generated example recordings, sampl
 
 Install FFmpeg and FFprobe from the [official FFmpeg download page](https://ffmpeg.org/download.html) and make both executables available on the backend computer's PATH. On Windows use a compatible Windows build, add its bin directory to PATH, then check `ffmpeg -version` and `ffprobe -version` from a new PowerShell window. The backend returns a truthful unavailable status when either executable is missing. No paid service is required to upload, record, review, trim, compare or download audio.
 
-The existing private SQLite database migrates additively to **schema v10**. Stop the application and make a fresh backup with `backend/backup.py` before first startup. The database contains original and analysis media bytes; protect it and backups with operating-system access controls. Shruti does not encrypt the SQLite database at rest.
+The existing private SQLite database migrates additively to **schema v11**. Stop the application and make a fresh backup with `backend/backup.py` before first startup. The database contains original and analysis media bytes; protect it and backups with operating-system access controls. Shruti does not encrypt the SQLite database at rest.
 
 | Environment setting | Default and bounds |
 | --- | --- |

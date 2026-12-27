@@ -51,3 +51,7 @@ Persisted submission aliases prevent duplicate charges for identical active/unce
 ## Schema v10: production Voice Studio
 
 Immutable script revisions and paragraph manifests reference existing shared jobs and private audio assets. A restart-safe local materializer imports validated clips and assembles compatible WAVs without provider replay. [Voice Studio](VOICE_STUDIO.md).
+
+## Schema v11: Transcription
+
+Versioned requests bind exact Audio Library samples to shared Saaras jobs. Provider results retain their original timings and provenance; the local worker creates immutable transcript/cue versions and exports. [Transcription](TRANSCRIPTION.md).

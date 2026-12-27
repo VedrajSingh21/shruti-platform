@@ -105,8 +105,16 @@ BASE = {
     "speech_recognition": {
         "models": {
             "saaras:v4": {
-                "languages": EXTENDED_LANGUAGES,
+                "languages": EXTENDED_LANGUAGES + ["unknown"],
                 "max_seconds": 30,
+                "timestamp_granularity": ["segment", "word"],
+                "word_timestamp_modes": [
+                    "verbatim",
+                    "transcribe",
+                    "translit",
+                    "codemix",
+                ],
+                "rest_diarization": False,
                 "max_bytes": 16 * 1024 * 1024,
                 "modes": ["verbatim", "transcribe", "translate", "translit", "codemix"],
             }
@@ -192,4 +200,9 @@ def registry(settings):
             "text_sound_tags": ["LAUGH", "CRY", "SIGH", "COUGH"],
             "private_configuration": True,
         }
+    from ..transcription.batch import batch_configured
+
+    asr = models["speech_recognition"]["models"]["saaras:v4"]
+    asr["batch_configured"] = batch_configured(settings)
+    asr["batch_diarization"] = batch_configured(settings)
     return models

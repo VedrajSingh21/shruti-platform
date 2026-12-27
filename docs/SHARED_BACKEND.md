@@ -27,7 +27,7 @@ Each job also requires explicit rights to send the input to Sarvam and confirmat
 | Operation | Public model | Transport and result |
 | --- | --- | --- |
 | speech_generation | Bulbul v3; limited documented public v4 Flash personas | REST `/text-to-speech`, exactly one validated PCM WAV with requested sample rate |
-| speech_recognition | Saaras v4 | REST `/speech-to-text`, owned short WAV ≤30 seconds, nonempty transcript |
+| speech_recognition | Saaras v4 | REST `/speech-to-text`, owned short WAV ≤30 seconds, optional documented timestamps; v11 adds bounded chunks and separately gated batch ([guide](TRANSCRIPTION.md)) |
 | translation | Sarvam Translate v1; Mayura v1 | REST `/translate`, nonempty translated text and requested source/target pair |
 | document_processing | Sarvam Vision v1 | `/doc-ai/v1/job/parse`, bounded authenticated status polling and structured results; partial/failed/rejected results are not successes |
 | llm_reasoning | Sarvam 105B | `/v2/chat/completions`, bounded non-streamed plain text with completed finish reason; no tools executed |
