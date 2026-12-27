@@ -9,13 +9,17 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from .audio_library.schema import AUDIO_LIBRARY_SCHEMA
+from .audio_refinement.schema import AUDIO_REFINEMENT_SCHEMA
+from .comparison_lab.schema import COMPARISON_LAB_SCHEMA
 from .foundation.schema import FOUNDATION_SCHEMA, SCHEMA_VERSION
 from .newsroom.editions_schema import EDITIONS_SCHEMA
 from .newsroom.ingestion_schema import INGESTION_SCHEMA
 from .newsroom.intelligence_schema import INTELLIGENCE_SCHEMA
 from .newsroom.schema import NEWSROOM_SCHEMA
+from .speech_verification.schema import SPEECH_VERIFICATION_SCHEMA
 from .studio.schema import STUDIO_SCHEMA
 from .transcription.schema import TRANSCRIPTION_SCHEMA
+from .voice_anatomy.schema import VOICE_ANATOMY_SCHEMA
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT NOT NULL,
@@ -165,6 +169,10 @@ class Database:
                 + INGESTION_SCHEMA
                 + INTELLIGENCE_SCHEMA
                 + EDITIONS_SCHEMA
+                + VOICE_ANATOMY_SCHEMA
+                + COMPARISON_LAB_SCHEMA
+                + AUDIO_REFINEMENT_SCHEMA
+                + SPEECH_VERIFICATION_SCHEMA
             )
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")

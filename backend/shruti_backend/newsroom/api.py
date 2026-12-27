@@ -44,7 +44,7 @@ def db(request):
 @router.get("/capabilities")
 def capabilities():
     return {
-        "schema_version": 12,
+        "schema_version": 13,
         "mode": "private_editorial_workspace",
         "provider_calls": 0,  # Capability discovery itself never dispatches.
         "provider_access": "explicit gated shared jobs only",

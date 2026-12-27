@@ -510,6 +510,19 @@ def delete(c, uid, aid):
         or c.execute(
             "SELECT 1 FROM news_ingestion_documents WHERE audio_asset=?", (aid,)
         ).fetchone()
+        or c.execute("SELECT 1 FROM voice_analyses WHERE asset=?", (aid,)).fetchone()
+        or c.execute(
+            "SELECT 1 FROM comparison_lab_inputs WHERE asset=?", (aid,)
+        ).fetchone()
+        or c.execute(
+            "SELECT 1 FROM audio_refinement_inputs WHERE asset=?", (aid,)
+        ).fetchone()
+        or c.execute(
+            "SELECT 1 FROM audio_refinement_outputs WHERE asset=?", (aid,)
+        ).fetchone()
+        or c.execute(
+            "SELECT 1 FROM speech_verification_runs WHERE asset=?", (aid,)
+        ).fetchone()
         or row["source_type"] == "provider_generated"
     ):
         raise HTTPException(
