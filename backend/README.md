@@ -298,3 +298,7 @@ See [Transcription guide](../docs/TRANSCRIPTION.md) for durable Saaras chunk/bat
 ## Schema v12 — Editorial source and language production
 
 See [Story import](../docs/NEWSROOM_INGESTION.md), [Editorial intelligence](../docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](../docs/MULTILINGUAL_PRODUCTION.md). These use immutable story/source versions, reviewed claim evidence, and the shared provider ledger. Real access remains pending.
+
+## Schema v13 — Speech verification, DSP, comparisons and editing
+
+The [speech verification engine](../docs/SPEECH_VERIFICATION.md) shares real Studio and Saaras job provenance; actual provider acceptance remains pending. [Voice Anatomy](../docs/VOICE_ANATOMY.md), [comparison](../docs/VOICE_COMPARISON.md) and [audio refinement](../docs/AUDIO_REFINEMENT.md) process real owned recordings locally using NumPy/SciPy, FFmpeg and SoundFile. No live credits are needed for local acoustic analysis or editing. Preserve original assets and disclose modifications in editorial evidence.

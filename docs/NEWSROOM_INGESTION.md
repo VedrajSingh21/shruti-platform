@@ -37,3 +37,5 @@ Max reviewed narrative draft 16,000 characters and twenty segments of at most 2,
 - GET/POST /stories/{id}/notes — immutable notes pinned to source version
 
 New schema tables are additive to existing newsroom; schema version 12. Use private SQLite backups and normal existing authentication. API never returns API key, private model identifiers or credentials. No live provider request was made in development. Tests cover local formats, original-byte integrity, invalid/unreadable input, role isolation, revision restore, lifecycle/archive, real audio-library ingestion using isolated fixture PCM, SSRF rejection, accessible static HTML and Document AI contract with a mock transport. Live OCR/transcription/generation requires securely configured credentials, verified free credits and explicit user permission.
+
+Schema v13 adds a disclosure guard for processed or AI-generated recordings. The editor must explicitly identify their origin at source import; collaborators see the recording's derivative/generated disclosure, and the actual original is retained in its lineage. Do not use modified or generated speech as original interview evidence.
