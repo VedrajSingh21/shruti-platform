@@ -34,6 +34,9 @@ const emptyRatings=()=>({clarity:0,pronunciation:0,naturalness:0,listening_comfo
 
 function RecordingChooser({index,selection,onChange,disabled}:{index:number;selection:Selection|null;onChange:(s:Selection|null)=>void;disabled:boolean}){
   const {data}=useWorkspace();
+  const [referenceProfiles,setReferenceProfiles]=useState<{id:string;name:string}[]>([]);
+  useEffect(()=>{let active=true;api<{items:{id:string;name:string}[]}>("/profiles/reference?limit=100").then(r=>{if(active)setReferenceProfiles(r.items);}).catch(()=>{});return()=>{active=false;};},[]);
+  const profiles=[...referenceProfiles,...data.profiles.filter(p=>!referenceProfiles.some(r=>r.id===p.id))];
   const [rights,setRights]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const [transcriptData,setTranscriptData]=useState<{asset:string;items:TranscriptList[]}|null>(null);
   const assetId=selection?.asset.id;
@@ -54,7 +57,7 @@ function RecordingChooser({index,selection,onChange,disabled}:{index:number;sele
     <label className="text-xs block">Upload actual audio<input aria-label={"Upload recording "+char} className="block text-xs max-w-full" type="file" accept="audio/*,video/mp4,video/quicktime" disabled={disabled||busy||!rights} onChange={e=>{const f=e.target.files?.[0];if(f){setBusy(true);setError("");void upload(f).catch(x=>setError(x.message)).finally(()=>setBusy(false));}}}/></label>
     <LibraryMicrophone disabled={disabled||busy||!rights} maxSeconds={limits.max_duration_seconds||1200} maxBytes={limits.max_file_bytes||limits.max_upload_bytes||64*1024*1024} onSave={f=>upload(f,true)}/>
     <details className="text-xs space-y-2"><summary>Pick an actual Voice Profile recording</summary>
-      <select className="block w-full border rounded p-2" aria-label={"Voice profile "+char} value={profile} onChange={e=>{setProfile(e.target.value);setSamples(null);setSample("");}}><option value="">Choose saved voice profile</option>{data.profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <select className="block w-full border rounded p-2" aria-label={"Voice profile "+char} value={profile} onChange={e=>{setProfile(e.target.value);setSamples(null);setSample("");}}><option value="">Choose saved voice profile</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
       {samples&&<><select className="block border rounded p-2 max-w-full" aria-label={"Profile recording "+char} value={sample} onChange={e=>setSample(e.target.value)}><option value="">Choose exact recording</option>{samples.items.map(s=><option key={s.sample_id} value={s.sample_id}>{s.title} · {s.library_asset?"in library":"import actual legacy bytes"}</option>)}</select><Button variant="outline" size="sm" disabled={!sample||!rights||disabled||busy} onClick={async()=>{setBusy(true);setError("");try{const a=await api<LibraryAsset>("/comparison/profiles/"+profile+"/inputs",{sample_id:sample,workspace_id:await defaultAudioWorkspace(),rights_confirmed:true});await selectAsset(a,profile);}catch(e){setError(e instanceof Error?e.message:"Profile recording unavailable.");}finally{setBusy(false);}}}>Use exact profile recording</Button></>}
       <p>A profile average is not audio. Select a real stored recording from its references.</p>
     </details>
@@ -129,6 +132,7 @@ export function VoiceComparisonWorkspace(){
   const [slots,setSlots]=useState<(Selection|null)[]>([null,null]),[mode,setMode]=useState<Mode>("other"),[title,setTitle]=useState("Voice comparison"),[same,setSame]=useState(false),[report,setReport]=useState<Report|null>(null);
   const [history,setHistory]=useState<{id:string;title:string;created:string;input_count:number}[]>([]),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
   useEffect(()=>{let active=true;api<{items:typeof history}>("/comparison").then(r=>{if(active)setHistory(r.items);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
+  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("report");if(!id||!/^[a-f0-9]{32}$/.test(id))return;let active=true;api<Report>("/comparison/"+id).then(r=>{if(active)setReport(r);}).catch(e=>{if(active)setNotice(e.message);});return()=>{active=false;};},[]);
   async function refreshHistory(){setHistory((await api<{items:typeof history}>("/comparison")).items);}
   const chosen=slots.filter((x):x is Selection=>!!x);const distinct=new Set(chosen.map(x=>x.asset.id)).size===chosen.length;
   return <div className="space-y-4">

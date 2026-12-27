@@ -131,5 +131,7 @@ def detach(pid: str, body: LinkInput, request: Request, user=User):
 def delete(pid: str, body: DeleteInput, request: Request, user=User):
     with request.app.state.db.connect(write=True) as c:
         owned(c, user["id"], pid)
+        # Detach current Atlas associations; immutable dataset snapshots retain their historical project evidence.
+        c.execute("UPDATE atlas_datasets SET project_id=NULL,updated=? WHERE project_id=? AND owner=?", (now(), pid, user["id"]))
         c.execute("DELETE FROM projects WHERE id=? AND owner=?", (pid, user["id"]))
     return {"deleted": True, "resources_deleted": False}

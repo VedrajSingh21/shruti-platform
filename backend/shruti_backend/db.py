@@ -16,10 +16,12 @@ from .newsroom.editions_schema import EDITIONS_SCHEMA
 from .newsroom.ingestion_schema import INGESTION_SCHEMA
 from .newsroom.intelligence_schema import INTELLIGENCE_SCHEMA
 from .newsroom.schema import NEWSROOM_SCHEMA
+from .speech_atlas.schema import SPEECH_ATLAS_SCHEMA
 from .speech_verification.schema import SPEECH_VERIFICATION_SCHEMA
 from .studio.schema import STUDIO_SCHEMA
 from .transcription.schema import TRANSCRIPTION_SCHEMA
 from .voice_anatomy.schema import VOICE_ANATOMY_SCHEMA
+from .voice_profiles.schema import VOICE_PROFILES_SCHEMA
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT NOT NULL,
@@ -173,6 +175,8 @@ class Database:
                 + COMPARISON_LAB_SCHEMA
                 + AUDIO_REFINEMENT_SCHEMA
                 + SPEECH_VERIFICATION_SCHEMA
+                + VOICE_PROFILES_SCHEMA
+                + SPEECH_ATLAS_SCHEMA
             )
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")

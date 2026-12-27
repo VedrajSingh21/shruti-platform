@@ -44,8 +44,8 @@ def experiment(eid: str, request: Request, user=User):
         return experiment_detail(c, user["id"], eid)
 
 
-@router.get("/profiles/{pid}")
 def profile(pid: str, request: Request, user=User):
+    # Legacy helper; new profile router handles both record types.
     with request.app.state.db.connect() as c:
         row = c.execute(
             "SELECT report FROM profiles WHERE id=? AND owner=?", (pid, user["id"])

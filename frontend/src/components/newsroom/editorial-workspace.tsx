@@ -161,6 +161,8 @@ export function EditorialWorkspace() {
   };
   const run:Run=async task=>{if(busy)return;setBusy(true);setError("");try{await task();}catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}};
   useEffect(()=>{let active=true;readStories().then(r=>{if(active)setStories(r.items);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
+  useEffect(()=>{const q=new URLSearchParams(window.location.search),id=q.get("story");if(!id||! /^[a-f0-9]{32}$/.test(id))return;let active=true;
+    readStory(id).then(next=>{if(!active)return;setStory(next);setSelected(next.source.payload.segments[0].key);setLanguage(next.target_languages.find(l=>l!==next.source.payload.source_language)||next.target_languages[0]);setTab(q.get("tab")==="production"?"production":"review");setImporting(false);setPlan(null);setRelease("");}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
   function open(next:Story){setStory(next);setSelected(next.source.payload.segments[0].key);setLanguage(next.target_languages.find(l=>l!==next.source.payload.source_language)||next.target_languages[0]);setTab("review");setImporting(false);setPlan(null);setRelease("");}
   async function openImported(id:string){open(await readStory(id));setStories((await readStories()).items);}
   async function displayCorrections(){if(!story)return;const [c,s]=await Promise.all([api<{items:Correction[]}>(route(story.id)+"/corrections"),api<Source[]>(route(story.id)+"/sources")]);setCorrections(c.items);setSources(s);setProposals({});setTab("corrections");}

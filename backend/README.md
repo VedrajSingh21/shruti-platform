@@ -302,3 +302,7 @@ See [Story import](../docs/NEWSROOM_INGESTION.md), [Editorial intelligence](../d
 ## Schema v13 — Speech verification, DSP, comparisons and editing
 
 The [speech verification engine](../docs/SPEECH_VERIFICATION.md) shares real Studio and Saaras job provenance; actual provider acceptance remains pending. [Voice Anatomy](../docs/VOICE_ANATOMY.md), [comparison](../docs/VOICE_COMPARISON.md) and [audio refinement](../docs/AUDIO_REFINEMENT.md) process real owned recordings locally using NumPy/SciPy, FFmpeg and SoundFile. No live credits are needed for local acoustic analysis or editing. Preserve original assets and disclose modifications in editorial evidence.
+
+## Schema v14 — private voice references and Speech Atlas
+
+See [Voice Profiles](../docs/VOICE_PROFILES.md) and [Speech Atlas](../docs/SPEECH_ATLAS.md). Reference analyses, approved presets and dataset snapshots pin exact source asset or transcript versions. These tools do not clone voices, publish datasets, or call providers automatically. Back up the database before migrating.
