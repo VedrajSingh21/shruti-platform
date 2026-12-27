@@ -28,3 +28,15 @@ Prefix: `/api/v1/comparison`. Existing legacy POST /comparison remains unchanged
 | GET/POST /comparison/profiles/{id}/inputs | Concrete saved profile recording references; resolve/import an actual selected recording with rights confirmation |
 
 Source inputs cannot be deleted while retained as comparison evidence. Owners must have rights to each recording and transcript; no access to others' private inputs, previews or reports. Local database backups include the report and optional processed audio. All tests use isolated calibration PCM and mocked HTTP for fixture transcript creation, not production sample data or real provider acceptance. No provider requests or credits are consumed by the Comparison Lab.
+
+## Controlled naturalness listening (masked A/B)
+
+Create a private 24-hour invitation from two selected actual report inputs (up to two minutes each), choosing canonical mono or already prepared real measured loudness-matched playback. Confirm rights to share precisely those recordings and reveal selected source metadata after review. The invitation code is shown once to the owner for manual private delivery. A different authenticated account claims it; no anonymous access, external sharing or public release is performed by Shruti.
+
+The listener sees only A/B labels, the playback condition, opaque commitment and private audio streams. Randomization is cryptographically committed with a hidden nonce. No original title, asset identifier, edit condition, checksum, metrics or transcript is supplied before judgment. Both clips must have been served before the independent listener can lock their own ratings, observation and preference; actual listening is attested, not proven by HTTP access. Ratings are immutable; reveal enables verification of the randomized source mapping. A reviewer who knew the mapping early is labeled unblinded. Recognition by listening remains possible. This is not double blind, not a universal score, and not a statistical performance claim.
+
+Owners can refresh or revoke audio access; submitted private evidence remains. Current comparison JSON exports include these separate masked-study judgments, source mapping, checksum and eligibility. Historical numbered observation revisions do not include later masked sessions. No claim is made that a separate account proves true reviewer independence.
+
+Routes (authenticated): POST /comparison/{id}/blind-sessions, GET /comparison/{id}/blind-sessions, POST /comparison/{id}/blind-sessions/{session}/revoke, POST /comparison/blind/claim, GET /comparison/blind/{session}, GET/HEAD /comparison/blind/{session}/audio/{A|B}, POST /comparison/blind/{session}/submit.
+
+See [private controlled study runbook](NATURALNESS_STUDY.md) for design, budget, and limitations.

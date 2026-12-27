@@ -43,3 +43,12 @@ All routes under /api/v1/beta-lab require authenticated workspace ownership:
 
 Tests use isolated temporary databases, artificial PCM and mocked HTTP solely to exercise actual code paths. No live provider requests were made. Genuine acceptance requires authorized provider access, verified free credits, approved inputs and independent listening evidence. Run python -m unittest discover -s tests -p test_beta_lab.py -v from backend.
 
+
+## Acoustic analysis linked to actual paired generation
+
+When both actual assembled recordings for a selected pair and repeat exist, choose **Measure acoustic pair locally**. The result pins both exact trial IDs, source/analysis checksums, original transcript revisions where available, and actual voice analysis/comparison evidence. A repeat with identical output bytes is reported as identical, not as an independent perceptual comparison. No provider call is made. Missing transcript data stays missing. The real Comparison Lab report offers separate private masked-order A/B listening invitations. Current Beta Lab exports retain the acoustic result with the paired semantic evidence; no automatic naturalness claim is generated.
+
+- POST /runs/{id}/acoustic with exact pair_key and repeat
+- GET /runs/{id}/acoustic
+
+See [controlled naturalness study](NATURALNESS_STUDY.md).

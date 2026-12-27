@@ -17,7 +17,7 @@ from scipy import fft, signal
 
 from ..audio_library.media import options, probe
 
-VERSION = "voice-anatomy-dsp-1"
+VERSION = "voice-anatomy-dsp-2"
 FS = 16000
 MAX_COLUMNS = 700
 MAX_PITCH = 2400
@@ -336,6 +336,34 @@ def spectral_features(samples):
     )
 
 
+def distribution(values, prefix, unit):
+    """Describe measured events without inferring naturalness or physiology."""
+    x=np.asarray([v for v in values if v is not None and np.isfinite(v)],dtype=np.float64)
+    return {
+        f"{prefix}_p10_{unit}": rounded(np.percentile(x,10)) if len(x) else None,
+        f"{prefix}_median_{unit}": rounded(np.median(x)) if len(x) else None,
+        f"{prefix}_p90_{unit}": rounded(np.percentile(x,90)) if len(x) else None,
+        # Variability requires more than one observed region. Population SD:
+        # descriptive dispersion of this recording, not a statistical estimate.
+        f"{prefix}_sd_{unit}": rounded(np.std(x)) if len(x)>1 else None,
+    }
+
+
+def region_variation(events, duration_ms):
+    pauses=[e for e in events if e["kind"]=="silence" and e["duration_ms"]>=120]
+    breaths=[e for e in events if e["kind"]=="candidate_breath"]
+    return {
+        **distribution([e["duration_ms"] for e in pauses],"pause_duration","ms"),
+        **distribution([e["duration_ms"] for e in breaths],"breath_candidate_duration","ms"),
+        **distribution([e["rms_dbfs"] for e in breaths],"breath_candidate_rms","dbfs"),
+        **distribution([b["start_ms"]-a["start_ms"] for a,b in itertools.pairwise(breaths)],
+                       "breath_candidate_spacing","ms"),
+        "pause_fraction": rounded(sum(e["duration_ms"] for e in pauses)/duration_ms,5),
+        "breath_candidate_count_per_minute": rounded(60000*len(breaths)/duration_ms),
+        "event_variation_scope": "Descriptive full measured timeline; pauses include boundary silence, breaths are unvalidated candidates, insufficient observations remain null. Not a naturalness score.",
+    }
+
+
 def regions(samples, pitch):
     width = 320  # exact 20 ms energy blocks
     n = math.ceil(len(samples) / width)
@@ -426,6 +454,7 @@ def regions(samples, pitch):
         e["duration_ms"] for e in events if e["kind"] == "candidate_breath"
     )
     breath_count = sum(e["kind"] == "candidate_breath" for e in events)
+    variation = region_variation(events, len(samples)*1000/FS)
     truncated = len(events) > 5000
     if truncated:
         events = sorted(
@@ -439,7 +468,7 @@ def regions(samples, pitch):
         energy,
         rounded(active_floor, 6),
         truncated,
-        (pause_count, pause_total, breath_count, breath_total),
+        (pause_count, pause_total, breath_count, breath_total, variation),
     )
 
 
@@ -484,10 +513,13 @@ def features(settings, original, analysis, meta, transcript):
         "pitch_max_hz": rounded(p.max(), 1) if len(p) else None,
         "voiced_pitch_samples": len(p),
         "pitch_frames": len(pitch),
+        "pitch_sd_hz": rounded(np.std(p),1) if len(p)>1 else None,
+        "voiced_pitch_fraction": rounded(len(p)/len(pitch),5) if pitch else None,
         "pause_count": int(region_stats[0]),
         "pause_duration_ms": round(float(region_stats[1]), 3),
         "breath_candidate_count": int(region_stats[2]),
         "breath_candidate_duration_ms": round(float(region_stats[3]), 3),
+        **region_stats[4],
         "speaking_rate_wpm": rounded(count * 60000 / duration, 2)
         if count is not None
         else None,

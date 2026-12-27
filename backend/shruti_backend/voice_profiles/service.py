@@ -320,6 +320,17 @@ def analyze(db, settings, uid, pid):
         "pitch_median_hz",
         "pitch_p10_hz",
         "pitch_p90_hz",
+        "pitch_sd_hz",
+        "pause_duration_median_ms",
+        "pause_duration_sd_ms",
+        "pause_fraction",
+        "breath_candidate_duration_median_ms",
+        "breath_candidate_duration_sd_ms",
+        "breath_candidate_spacing_median_ms",
+        "breath_candidate_spacing_sd_ms",
+        "breath_candidate_rms_median_dbfs",
+        "breath_candidate_rms_sd_dbfs",
+        "breath_candidate_count_per_minute",
         "rms_dbfs",
         "integrated_lufs",
         "loudness_range_lu",
@@ -331,7 +342,7 @@ def analyze(db, settings, uid, pid):
     )
     events = [e for a in results for e in a["events"]]
     breaths = [e for e in events if e["kind"] == "candidate_breath"]
-    pauses = [e for e in events if e["kind"] == "silence"]
+    pauses = [e for e in events if e["kind"] == "silence" and e["duration_ms"] >= 120]
     reference_rate = float(np.median([r["sample_rate"] for r in refs]))
     recommendations = [
         {
@@ -377,7 +388,7 @@ def analyze(db, settings, uid, pid):
         "speaking_rate_coverage": sum(
             s["speaking_rate_wpm"] is not None for s in summaries
         ),
-        "notes": "Distributions are across recordings and displayed detected events, not a speaker identity model. Breath candidates are experimental. Null measurements are not substituted.",
+        "notes": "Recording distributions include descriptive full-timeline v2 variation; pooled event distributions are across retained displayed detections and may be truncated. Not a speaker identity model. Breath candidates are experimental. Null measurements are not substituted.",
     }
     with db.connect() as c:
         c.execute("BEGIN IMMEDIATE")

@@ -16,7 +16,7 @@ from ..speech_verification.normalization import (
     serial,
 )
 
-ALGORITHM = "voice-comparison-v1"
+ALGORITHM = "voice-comparison-v2"
 METRICS = {
     "duration_ms": "ms",
     "sample_rate": "Hz",
@@ -38,6 +38,14 @@ METRICS = {
     "breath_candidate_count": "regions",
     "breath_candidate_duration_ms": "ms",
     "mean_breath_candidate_duration_ms": "ms",
+    "pause_fraction": "fraction",
+    "breath_candidate_count_per_minute": "regions/min",
+    "pitch_sd_hz": "Hz",
+    "voiced_pitch_fraction": "fraction",
+    **{f"{prefix}_{quantile}_{unit}": ("dBFS" if unit=="dbfs" else unit) for prefix, unit in (
+        ("pause_duration", "ms"), ("breath_candidate_duration", "ms"),
+        ("breath_candidate_spacing", "ms"), ("breath_candidate_rms", "dbfs")
+    ) for quantile in ("p10","median","p90","sd")},
     "clipping_sample_count": "samples",
     "clipping_fraction": "fraction",
     "spectral_centroid_hz": "Hz",

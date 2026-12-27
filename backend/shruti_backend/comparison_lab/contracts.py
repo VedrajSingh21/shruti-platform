@@ -85,3 +85,29 @@ class ProfileImport(Strict):
     sample_id: Id
     workspace_id: Id
     rights_confirmed: Literal[True]
+
+
+class BlindInvite(Strict):
+    asset_ids: list[Id] = Field(min_length=2, max_length=2)
+    playback: Literal["analysis", "loudness_matched"] = "analysis"
+    confirms_rights_to_share: Literal[True]
+
+    @model_validator(mode="after")
+    def distinct_pair(self):
+        if len(set(self.asset_ids)) != 2:
+            raise ValueError("Select two distinct actual recordings.")
+        return self
+
+
+class BlindClaim(Strict):
+    code: str = Field(min_length=20,max_length=100)
+    accepts_private_audio: Literal[True]
+
+
+class BlindReview(Strict):
+    ratings: dict[Literal["A","B"], Ratings]
+    preferred_clip: Literal["A","B","equal","uncertain"]
+    notes: str = Field(min_length=1,max_length=3000)
+    confirms_actual_listening: Literal[True]
+    attests_independence: Literal[True]
+    saw_source_mapping_early: bool

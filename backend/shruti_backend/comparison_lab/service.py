@@ -432,6 +432,8 @@ def detail(db, uid, cid, revision=None):
     with db.connect() as c:
         r, p = base_report(c, uid, cid)
         events = checked_events(c, uid, cid, revision)
+        from .blind import owner_history
+        blind_sessions = owner_history(c,uid,cid,(r,p)) if revision is None else []
         previews = []
         for preview in c.execute(
             "SELECT id,ordinal,metadata,metadata_sha,size,checksum FROM comparison_lab_previews WHERE comparison=? AND owner=? ORDER BY ordinal",
@@ -468,6 +470,7 @@ def detail(db, uid, cid, revision=None):
             for x in events
         ],
         "processed_auditions": previews,
+        "blind_listening_sessions": blind_sessions,
     }
 
 

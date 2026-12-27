@@ -104,6 +104,10 @@ class VoiceAnatomyTest(unittest.TestCase):
         self.assertAlmostEqual(x["summary"]["pitch_median_hz"], 180, delta=4)
         self.assertAlmostEqual(y["summary"]["pitch_median_hz"], 330, delta=5)
         self.assertGreater(x["summary"]["pause_duration_ms"], 100)
+        self.assertGreater(x["summary"]["pause_duration_median_ms"],100)
+        self.assertIsNone(x["summary"]["pause_duration_sd_ms"])
+        self.assertIsNone(y["summary"]["pause_duration_median_ms"])
+        self.assertIsNone(y["summary"]["breath_candidate_duration_sd_ms"])
         self.assertGreater(x["summary"]["peak_dbfs"], y["summary"]["peak_dbfs"])
         self.assertIsNotNone(x["summary"]["integrated_lufs"])
         self.assertNotEqual(x["spectrogram"]["db"], y["spectrogram"]["db"])
@@ -299,3 +303,16 @@ class VoiceAnatomyTest(unittest.TestCase):
         signal = rng.normal(0, 0.15, 16000).astype(np.float32)
         result = pitch_track(signal, 320)
         self.assertLess(sum(p["hz"] is not None for p in result), 3)
+
+    def test_descriptive_variation_is_measured_not_a_naturalness_score(self):
+        # Calibrated fixture only: two known different silent intervals.
+        a=self.put(wav(np.concatenate([sine(180),np.zeros(3200,dtype="<i2"),sine(180),
+                           np.zeros(9600,dtype="<i2"),sine(180)])))
+        r=self.analyze(a)["summary"]
+        self.assertEqual(r["pause_count"],2)
+        self.assertAlmostEqual(r["pause_duration_median_ms"],400,delta=30)
+        self.assertAlmostEqual(r["pause_duration_sd_ms"],200,delta=30)
+        self.assertGreater(r["pause_fraction"],0.15)
+        self.assertLess(r["pause_fraction"],0.25)
+        self.assertNotIn("naturalness_score",r)
+        self.assertIn("unvalidated candidates",r["event_variation_scope"])

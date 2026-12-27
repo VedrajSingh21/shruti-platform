@@ -31,4 +31,12 @@ CREATE TABLE IF NOT EXISTS comparison_lab_previews(
  UNIQUE(comparison,ordinal),
  FOREIGN KEY(comparison,owner) REFERENCES comparison_lab_reports(id,owner)
 );
+CREATE TABLE IF NOT EXISTS comparison_blind_sessions(
+ id TEXT PRIMARY KEY, comparison TEXT NOT NULL, owner TEXT NOT NULL,
+ token_digest TEXT NOT NULL UNIQUE, reviewer TEXT REFERENCES users(id), expires INTEGER NOT NULL,
+ revoked INTEGER NOT NULL DEFAULT 0, manifest TEXT NOT NULL, manifest_sha TEXT NOT NULL,
+ served_a TEXT, served_b TEXT, review TEXT, review_sha TEXT, submitted TEXT, created TEXT NOT NULL,
+ FOREIGN KEY(comparison,owner) REFERENCES comparison_lab_reports(id,owner)
+);
+CREATE INDEX IF NOT EXISTS comparison_blind_owner ON comparison_blind_sessions(owner,comparison,created,id);
 """

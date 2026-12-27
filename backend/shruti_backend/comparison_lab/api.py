@@ -1,12 +1,14 @@
 """Real library comparison API. Legacy comparison routes remain unchanged."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from ..auth import require_user
 from ..db import digest, dumps
-from . import audition, service
-from .contracts import Annotation, Id, Loudness, ProfileImport, Review, Run
+from . import audition, blind, service
+from .contracts import Annotation, BlindClaim, BlindInvite, BlindReview, Id, Loudness, ProfileImport, Review, Run
 
 router = APIRouter(prefix="/api/v1/comparison", tags=["Voice Comparison Lab"])
 User = Depends(require_user)
@@ -77,6 +79,43 @@ def run(body: Run, request: Request, user=User):
     return service.snapshot(
         request.app.state.db, request.app.state.settings, user["id"], body
     )
+
+
+@router.post("/blind/claim")
+def claim_blind(body: BlindClaim, request: Request, user=User):
+    return blind.claim(request.app.state.db, user["id"], body)
+
+
+@router.get("/blind/{iid}")
+def blind_detail(iid: Id, request: Request, user=User):
+    return blind.detail(request.app.state.db, user["id"], iid)
+
+
+@router.head("/blind/{iid}/audio/{slot}", include_in_schema=False)
+@router.get("/blind/{iid}/audio/{slot}")
+def blind_audio(iid: Id, slot: Literal["A", "B"], request: Request, user=User):
+    return blind.playback(request.app.state.db, user["id"], iid, slot, request)
+
+
+@router.post("/blind/{iid}/submit")
+def submit_blind(iid: Id, body: BlindReview, request: Request, user=User):
+    return blind.submit(request.app.state.db, user["id"], iid, body)
+
+
+@router.post("/{cid}/blind-sessions", status_code=201)
+def create_blind(cid: Id, body: BlindInvite, request: Request, user=User):
+    return blind.create(request.app.state.db, user["id"], cid, body)
+
+
+@router.get("/{cid}/blind-sessions")
+def blind_sessions(cid: Id, request: Request, user=User):
+    with request.app.state.db.connect() as c:
+        return {"items": blind.owner_history(c, user["id"], cid)}
+
+
+@router.post("/{cid}/blind-sessions/{iid}/revoke")
+def revoke_blind(cid: Id, iid: Id, request: Request, user=User):
+    return blind.revoke(request.app.state.db, user["id"], cid, iid)
 
 
 @router.get("/{cid}")
