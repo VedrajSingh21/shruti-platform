@@ -3,6 +3,7 @@ on: [push, pull_request]
 jobs:
   verify:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -63,6 +64,7 @@ jobs:
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
         run: |
+          python scripts/test_smoke_ports.py
           python scripts/smoke_routes.py
           python scripts/smoke_workspace.py
           python scripts/smoke_production.py

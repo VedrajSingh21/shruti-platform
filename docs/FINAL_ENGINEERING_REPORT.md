@@ -81,7 +81,7 @@ runbook. See [frontend audit](FRONTEND_AUDIT.md) for route dispositions and
   link, byte-identical download, generated authenticated Python and Bash cURL
   commands executed against the local API, provider approval gate, mobile layout.
 - CI: Windows/Ubuntu workflow results are recorded on the final pull request;
-  the local results above do not pre-assert CI success. The initial CI drift check exposed unpinned FastAPI/Pydantic versions (CI resolved newer versions than the local schema generator); release-tested dependencies are now pinned and the schema check remains strict.
+  the local results above do not pre-assert CI success. The initial CI drift check exposed unpinned FastAPI/Pydantic versions (CI resolved newer versions than the local schema generator); release-tested dependencies are now pinned and the schema check remains strict. The following Linux run passed schema drift and the 29-route browser suite, then encountered a false port-busy detection from TCP TIME_WAIT before the next disposable suite. The harness now distinguishes active listeners from closed reusable ports, without weakening isolation. Windows/Ubuntu jobs are allowed to finish independently.
 
 All checks use isolated databases or read-only local readiness and no external provider requests. A separate
 disposable import of user-provided project positioning text returned HTTP 201

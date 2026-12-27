@@ -113,3 +113,5 @@ regression passed real TXT ingestion, source-candidate review, exact editorial
 revision/approval and release-denial controls, byte-range download, real fixture
 microphone capture, actual DSP, private validation jobs, local agent and export.
 These tests consumed zero Sarvam requests or credits.
+
+The smoke launcher rejects live listeners and uses reusable local binds on POSIX so sequential disposable tests do not mistake closed TCP connections in TIME_WAIT for an existing server.

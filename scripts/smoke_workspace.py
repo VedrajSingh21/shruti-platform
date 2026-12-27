@@ -29,9 +29,21 @@ HEADERS = {"Origin": BASE, "X-Shruti-Request": "1"}
 
 
 def check_port(port):
+    address = ("127.0.0.1", port)
+    # A completed smoke leaves TCP connections in TIME_WAIT. A reusable
+    # POSIX bind, like Uvicorn/Next use, must distinguish those from a real
+    # active listener. Never reuse an existing application or its database.
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        if probe.connect_ex(address) == 0:
+            raise SystemExit(f"Port {port} is in use. Stop the existing server first.")
     with socket.socket() as sock:
+        if os.name == "posix":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        elif hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         try:
-            sock.bind(("127.0.0.1", port))
+            sock.bind(address)
         except OSError:
             raise SystemExit(f"Port {port} is in use. Stop the existing server first.") from None
 
