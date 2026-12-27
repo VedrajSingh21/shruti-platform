@@ -158,6 +158,12 @@ def combine(c, row):
                 if "language_probability" in data
                 else None,
                 "receipt": json.loads(job["receipt"]) if job["receipt"] else None,
+                "timing_adjustments": [
+                    {"field": field, "index": i, **item["timing_adjustment"]}
+                    for field in ("segments", "words")
+                    for i, item in enumerate(data.get(field, []))
+                    if "timing_adjustment" in item
+                ],
             }
         )
         w = [
@@ -184,7 +190,11 @@ def combine(c, row):
             )
         elif data.get("segments"):
             cues.extend(
-                cue(e["text"], offset(e["start"], start), offset(e["end"], start))
+                cue(
+                    e["text"], offset(e["start"], start), offset(e["end"], start),
+                    provenance="provider_segment_boundary_clamped"
+                    if e.get("timing_adjustment") else "provider_segment",
+                )
                 for e in data["segments"]
             )
         elif w:
@@ -245,7 +255,7 @@ def combine(c, row):
             "source_language_selection": cfg["language"],
             "provider_parts": responses,
             "transport": "batch" if cfg["batch"] else "rest_chunks",
-            "timing_scope": "Actual returned provider timestamps; word cues use returned word boundaries. Missing timings remain null.",
+            "timing_scope": "Actual provider timestamps; word cues use returned boundaries. Tiny EOF rounding adjustments are explicitly recorded with the original value. Missing timings remain null.",
             "detected_languages": sorted(set(detected)),
         },
     }

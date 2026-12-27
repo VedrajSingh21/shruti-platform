@@ -50,7 +50,7 @@ from .editions_contracts import (
     Verify,
     VoicePlan,
 )
-from .verification import exact_span, script_screen, transcript_screen
+from .verification import edition_transcript_screen, exact_span, script_screen
 
 router = APIRouter(prefix="/api/v1/newsroom", tags=["Multilingual news production"])
 User = Depends(require_user)
@@ -456,11 +456,22 @@ def verification_view(c, row, gid, rid):
             for s in revision(c, row, link["version"])["payload"]["segments"]
             for k, v in s["bindings"].items()
         }
+        source = svc.get_source(c, row["story"], row["source_version"])
+        if source["checksum"] != row["source_checksum"]:
+            fail(409, "Edition verification source checksum mismatch.")
+        claims = {
+            claim["key"]: claim
+            for segment in source["payload"]["segments"]
+            for claim in segment["claims"]
+        }
+        spoken_script = " ".join(part["input"]["text"] for part in g["parts"])
         view.update(
             {
                 "transcript": rev["text"],
                 "transcript_checksum": rev["checksum"],
-                "speech_screen": transcript_screen({"bindings": bindings}, rev["text"]),
+                "speech_screen": edition_transcript_screen(
+                    spoken_script, bindings, claims, rev["text"]
+                ),
             }
         )
     return view
@@ -1009,12 +1020,13 @@ def verify_plan(eid: str, body: VerificationPlan, request: Request, user=User):
                 asset_id=g["assembled_asset"],
                 language=row["language"],
                 mode="verbatim",
-                timestamp_granularity="segment",
+                timestamp_granularity="word",
             ),
         )
         return {
             "requests": len(bounds),
             "duration_ms": asr.frame_ms(bounds[-1][1]),
+            "timestamp_granularity": "word",
             "remaining_local_request_slots": max(
                 0, request.app.state.settings.foundation_call_cap - reserved_calls(c)
             ),
@@ -1050,7 +1062,7 @@ def verify(eid: str, body: Verify, request: Request, user=User):
                 asset_id=ar["id"],
                 language=row["language"],
                 mode="verbatim",
-                timestamp_granularity="segment",
+                timestamp_granularity="word",
                 idempotency_key="edition:"
                 + eid
                 + ":"

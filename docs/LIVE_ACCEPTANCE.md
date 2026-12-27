@@ -1,12 +1,14 @@
 # Live Sarvam acceptance — operator-only, staged and budget conscious
 
 **Status, Dec 27:** [Direct Windows acceptance](DIRECT_PROVIDER_ACCEPTANCE.md)
-verified actual Studio public-model speech generation with two voices, Saaras
-transcription and subtitle exports, a Sarvam Translate draft and a 105B response
-through the live server adapters. This is a separate bounded QA database, not a
-human-approved newsroom release. Operator credentials stayed in the ignored
-local configuration on Windows; no key is configured in the cloud checkout.
-Direct Document AI, private preview and independent human review remain pending.
+verified public-model Studio generation with two voices, Saaras subtitles,
+Document AI OCR, Translate and 105B through Shruti's actual services. An
+end-to-end fictional newsroom workflow completed a source correction, new
+translation, new narration and contextual number screening of the actual
+word-timed transcript. The private release remained blocked for independent
+listening review. An authorized private human reference was analyzed; no
+independent acoustic preference was recorded. Credentials stayed in the ignored
+local Windows configuration. The private preview remains unverified.
 
 
 The current [official FAQ](https://www.sarvam.ai/year-end-hackathon/faq) puts the
@@ -114,9 +116,9 @@ uncertainty. Actual media and confidential configuration remain private.
 Only report live results that have genuinely been obtained. See the full
 [65-workflow register](FINAL_ACCEPTANCE_MATRIX.md).
 
-**Current blockers:** The direct Document AI adapter and full live multilingual
-newsroom release flow remain unverified. Public-model direct speech, ASR,
-translation and reasoning succeeded. Do not use the restricted preview until
-applicable rates and exact entitlement are verified. A genuine independent human
-review remains essential. The authorized private Windows environment must be
-available for any further live work; do not transfer its key into chat or Git.
+**Current blockers:** Verified preview entitlement and applicable REST rates,
+genuine independent editorial and masked listening reviews, and a current
+approved release package remain required. The direct OCR and contextual
+newsroom workflow through the corrected recording have been exercised with real
+provider results, and the earlier failed segment response was kept failed rather
+than replayed. No private beta or universal speech quality claim is established.
