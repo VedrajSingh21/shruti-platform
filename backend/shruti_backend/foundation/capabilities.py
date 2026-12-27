@@ -155,6 +155,7 @@ BASE = {
                 "languages": LANGUAGES,
                 "max_input_characters": 12000,
                 "max_output_tokens": 1024,
+                "reasoning_effort": "none",
             }
         },
         "documentation": "https://docs.sarvam.ai/api/token-factory/models/sarvam-105b",

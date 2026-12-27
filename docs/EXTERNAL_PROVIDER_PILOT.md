@@ -28,8 +28,10 @@ tests and six local browser suites.
 - The existing contextual screening algorithm was run on the exact observed
   transcript strings; the expected numerical claim matched in both. Other
   wording differences are not adjudicated speech errors.
-- One actual translation request returned a provider internal-server error.
-  It was not retried, replaced with a fixture, or reported as a translation.
+- Two distinct short formal translation requests returned provider internal-server errors. Neither was blindly retried, replaced with a fixture, or reported as a translation.
+- A one-page image-only fictional PDF was read by official Document Intelligence: one of one pages completed, with the expected book count in the extracted Markdown.
+- A short Sarvam 105B extraction with thinking enabled reached its output-token bound without a final answer. A distinct explicitly non-thinking request completed with a valid JSON claim and exact source excerpt. This motivated an explicit non-thinking setting in Shruti’s bounded model adapter; direct live adapter acceptance remains pending.
+- Factual technical feedback was submitted through Indus; the service confirmed delivery. No beta performance claim was made.
 
 The pilot remained within the authorized credit ceiling, and no payment or
 upgrade was made. Exact inputs, provider outputs, private account-specific
