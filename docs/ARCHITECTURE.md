@@ -63,3 +63,7 @@ Story source ingestion, editorial intelligence and multilingual edition orchestr
 ## Schema v13: speech evidence and local audio tools
 
 [Speech verification](SPEECH_VERIFICATION.md) pins exact generation, script, source, audio and original transcript evidence, separating automated screens from listening verdicts. [Voice Anatomy](VOICE_ANATOMY.md) and [Comparison Lab](VOICE_COMPARISON.md) use bounded computed features, and [refinement](AUDIO_REFINEMENT.md) commits new asset versions with immutable operations and disclosure. The shared provider budget remains a local reservation cap, not a credit balance.
+
+## Schema v14: consented profiles and versioned Atlas
+
+Voice reference profiles aggregate local acoustic analyses from documented, authorized recording references. Production presets are restricted to supported server-configured options; applying a preset does not generate audio. Speech Atlas indexes owned records, references shared library bytes and pins exact transcript versions in private dataset manifests. Archived or revoked references cannot be reused. Asset deletion protects reference and snapshot evidence. See [Voice Profiles](VOICE_PROFILES.md) and [Speech Atlas](SPEECH_ATLAS.md).
