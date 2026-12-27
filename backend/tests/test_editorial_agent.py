@@ -14,7 +14,9 @@ from shruti_backend.config import Settings
 from shruti_backend.foundation import jobs
 from shruti_backend.foundation.providers import SarvamAdapter
 from shruti_backend.main import create_app
+from shruti_backend.newsroom import editions
 from shruti_backend.studio.materialize import reconcile_one
+from shruti_backend.transcription import service as asr_service
 from shruti_backend.transcription.materialize import reconcile_one as asr_reconcile
 from test_platform import tone
 from test_studio import fixture_wav
@@ -479,6 +481,8 @@ class EditorialAgentTest(unittest.TestCase):
                     200, json={"audios": [base64.b64encode(fixture_wav()).decode()]}
                 )
             if r.url.path == "/speech-to-text":
+                self.assertIn(b'name="timestamp_granularity"', r.content)
+                self.assertIn(b"\r\n\r\nword\r\n", r.content)
                 return httpx.Response(
                     200,
                     json={
@@ -528,15 +532,66 @@ class EditorialAgentTest(unittest.TestCase):
         self.assertTrue(self.process(handler))
         while reconcile_one(self.db, self.settings):
             pass
-        v = self.ok(
-            self.approve(
-                self.op(
-                    "verify_script",
-                    {"edition_id": eid, "generation_id": gid},
-                    session_id,
-                ),
-                True,
+        direct_plan = self.ok(
+            self.post(
+                "/newsroom/editions/" + eid + "/verification-plan",
+                {"generation_id": gid},
             )
+        )
+        self.assertEqual(direct_plan["timestamp_granularity"], "word")
+        args = {"edition_id": eid, "generation_id": gid}
+        shared_plan = editions.edition_verification_plan
+
+        def legacy_plan(c, settings, user, row, story, source, gid):
+            rev, plan, _, _ = shared_plan(c, settings, user, row, story, source, gid)
+            plan = plan.model_copy(update={"timestamp_granularity": "segment"})
+            _, bounds, _, sha = asr_service.plan(c, settings, user, plan)
+            return rev, plan, bounds, sha
+
+        # A stale pending approval from an earlier algorithm must not enqueue ASR.
+        with patch.object(editions, "edition_verification_plan", legacy_plan):
+            old = self.op("verify_script", args, session_id)
+        self.assertEqual(self.approve(old, True).status_code, 409)
+        self.assertEqual(
+            self.ok(self.get("/newsroom/editions/" + eid))["generations"][0][
+                "verifications"
+            ],
+            [],
+        )
+        # Simulate a change after the approval recheck but before dispatch.
+        changed = self.op("verify_script", args, session_id)
+        calls = 0
+
+        def drifting_plan(*args):
+            nonlocal calls
+            calls += 1
+            return shared_plan(*args) if calls == 1 else legacy_plan(*args)
+
+        with patch.object(editions, "edition_verification_plan", drifting_plan):
+            blocked = self.ok(self.approve(changed, True))
+        self.assertEqual(blocked["status"], "failed")
+        self.assertEqual(blocked["jobs"], [])
+        self.assertIn("409", blocked["error"])
+
+        op = self.op("verify_script", args, session_id)
+        self.assertEqual(op["proposal"]["pinned"]["timestamp_granularity"], "word")
+        self.assertEqual(op["proposal"]["provider_requests"], direct_plan["requests"])
+        self.assertEqual(self.approve(op).status_code, 422)
+        v = self.ok(self.approve(op, True))
+        self.assertEqual(self.ok(self.approve(op, True))["jobs"], v["jobs"])
+        with self.db.connect() as c:
+            saved = c.execute(
+                "SELECT r.fingerprint, r.configuration FROM transcription_requests r "
+                "JOIN news_edition_verifications n ON n.request=r.id WHERE n.generation=?",
+                (gid,),
+            ).fetchall()
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(
+            saved[0]["fingerprint"],
+            op["proposal"]["pinned"]["transcription_plan_checksum"],
+        )
+        self.assertEqual(
+            json.loads(saved[0]["configuration"])["timestamp_granularity"], "word"
         )
         self.assertEqual(v["status"], "completed", v)
         self.assertTrue(self.process(handler))

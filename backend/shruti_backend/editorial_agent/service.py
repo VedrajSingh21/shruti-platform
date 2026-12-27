@@ -299,26 +299,15 @@ def prepare(c, settings, user, s, call, instruction):
     elif t == "verify_script" and isinstance(a, C.EditionVerification):
         edition_scope(c, s, a.edition_id)
         row, story, src, _ = editions.edition(c, s["owner"], a.edition_id, write=True)
-        link, g = editions.generation(c, row, a.generation_id)
-        rev = editions.revision(c, row)
-        if not rev or rev["version"] != link["version"]:
-            fail(409, "Generation belongs to an earlier edition revision.")
-        editions.valid_approval(c, row, story, src, rev)
-        if g["status"] != "completed" or not g["assembled_asset"]:
-            fail(409, "Complete generation before verification.")
-        p = pin_audio(c, s, g["assembled_asset"])
-        _, bounds, _, sha = asr.plan(
-            c,
-            settings,
-            user,
-            AC.Plan(
-                asset_id=g["assembled_asset"],
-                language=row["language"],
-                mode="verbatim",
-                timestamp_granularity="segment",
-            ),
+        rev, asr_plan, bounds, sha = editions.edition_verification_plan(
+            c, settings, user, row, story, src, a.generation_id
         )
-        p |= {"transcription_plan_checksum": sha, "revision_checksum": rev["checksum"]}
+        p = pin_audio(c, s, asr_plan.asset_id)
+        p |= {
+            "transcription_plan_checksum": sha,
+            "revision_checksum": rev["checksum"],
+            "timestamp_granularity": asr_plan.timestamp_granularity,
+        }
         requests = len(bounds)
     elif t == "verify_script":
         scoped(c, s, "studio_generations", a.generation_id)
@@ -649,14 +638,19 @@ def execute(request, user, s, p, op_id, instruction):
             q["job_status"],
         )
     if t == "verify_script" and isinstance(a, C.EditionVerification):
-        return edition_result(
-            editions.verify(
-                a.edition_id,
-                EC.Verify(generation_id=a.generation_id, **consent),
-                request,
-                user,
+        with db.connect(write=True) as c:
+            edition_scope(c, session(c, uid, s["id"]), a.edition_id)
+            return edition_result(
+                editions.start_verification(
+                    c,
+                    settings,
+                    user,
+                    a.edition_id,
+                    EC.Verify(generation_id=a.generation_id, **consent),
+                    expected_plan_checksum=p["pinned"]["transcription_plan_checksum"],
+                    expected_revision_checksum=p["pinned"]["revision_checksum"],
+                )
             )
-        )
     if t == "materialize_edition":
         return edition_result(editions.save_provider_draft(a.edition_id, request, user))
     if t == "prepare_report" and a.kind == "comparison":
