@@ -1,5 +1,7 @@
 # Production exports and private editorial packages (Task 16)
 
+**Actual acceptance update:** genuine stored provider-backed and private acoustic PDF reports were rendered and validated with embedded evidence/checksums. The live fictional newsroom release remains blocked pending independent approval; validated fixture ZIPs are not evidence of a genuine approved production package. See [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md).
+
 Open **Reports → Production exports** at `/reports/production`, or use the production package link from an owned story. Exported bytes are created locally; no live provider call or paid integration is required. This extends the earlier newsroom release manifest API and does not replace its historical endpoints or authorize publication.
 
 ## Private resource export

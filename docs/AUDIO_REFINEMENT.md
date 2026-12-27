@@ -1,5 +1,7 @@
 # Private, non-destructive audio refinement (Task 11)
 
+**Actual acceptance update:** a real synthesized recording was transformed locally with a technical gain adjustment and the original retained checksum-verified. No selected breath defect or perceptual benefit was established; a private original-versus-derivative listening invitation remains unclaimed. See [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md).
+
 Open **Refinement Editor** from an Audio Library recording, a Voice Studio generated clip, or a selected Voice Anatomy region. The input remains an immutable reference. Preview writes temporary actual WAV bytes, then discards the server temporary files; save explicitly creates new library assets and an immutable operation record. The original file and original byte checksum never change.
 
 The editor starts with no sample recordings. Select an authorized private library asset and use its measured waveform and actual playback. Select in milliseconds; a Voice Anatomy link can preselect a region. **Play selected region** and listen first before editing a quiet pause or candidate breath. A candidate breath is not a medically inferred breath, nor evidence that a voice is AI-generated. Breath width means elapsed time in milliseconds. Breath intensity means gain in decibels.

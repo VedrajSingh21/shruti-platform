@@ -1,5 +1,7 @@
 # Speech Atlas — Task 13
 
+**Actual acceptance update:** a private versioned dataset now references actual public-model recordings and an authorized reference. Missing transcripts were reported rather than fabricated; no private dataset or recording has been published. See [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md).
+
 Speech Atlas at `/hub/datasets` is a private resource index and a versioned
 dataset workspace. It is separate from the earlier PCM research dataset surface
 (`/hub/datasets/legacy`); no existing dataset rows are rewritten.
