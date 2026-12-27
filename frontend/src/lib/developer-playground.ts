@@ -133,21 +133,25 @@ export function examples(req:Prepared) {
   return {curl,python:python.join("\n")};
 }
 export type ResultLink={label:string;url:string};
-const roots:Record<string,string>={job:"/jobs/",audio:"/audio/",script:"/studio/scripts/",generation:"/studio/generations/",transcription:"/transcription/jobs/",transcript:"/transcripts/",story:"/newsroom/stories/",edition:"/newsroom/editions/",analysis:"/anatomy/analyses/",comparison:"/comparison/",verification:"/verification/",suite:"/beta-lab/suites/",beta:"/beta-lab/runs/",export:"/exports/",release:"/releases/"};
-export function resultLinks(op:Operation,value:unknown):ResultLink[]{
+const roots:Record<string,string>={agent_session:"/agent/sessions/",dataset:"/hub/datasets/",job:"/jobs/",audio:"/audio/",script:"/studio/scripts/",generation:"/studio/generations/",transcription:"/transcription/jobs/",transcript:"/transcripts/",story:"/newsroom/stories/",edition:"/newsroom/editions/",analysis:"/anatomy/analyses/",comparison:"/comparison/",verification:"/verification/",suite:"/beta-lab/suites/",beta:"/beta-lab/runs/",export:"/exports/",release:"/releases/"};
+export function resultLinks(op:Operation,value:unknown,requestPath?:string):ResultLink[]{
   const links:ResultLink[]=[];
   const add=(kind:string,id:unknown,suffix="",label=kind)=>{
-    if(isId(id)&&roots[kind]&&links.length<100){
+    if(isId(id)&&Object.hasOwn(roots,kind)&&links.length<100){
       const url="/api/v1"+roots[kind]+id+suffix;
       if(!links.some(x=>x.url===url))links.push({label:label+" · "+id,url});
     }
   };
+  // Build links from validated backend IDs and a fixed resource allowlist,
+  // never from model-authored URLs or private provider response strings.
+  const artifactKinds:Record<string,string>={language_edition:"edition",provider_job:"job",beta_run:"beta",release_plan:"story",verification_report:"verification"};
   const scan=(v:unknown,kind:string|null)=>{
     if(Array.isArray(v)){v.forEach(x=>scan(x,kind));return;}
     if(!v||typeof v!=="object")return;
     const r=v as Record<string,unknown>;
     if(kind&&isId(r.id)){
       add(kind,r.id);
+      if(kind==="agent_session")add(kind,r.id,"/operations","Agent operation history");
       if(kind==="audio")add(kind,r.id,"/download","Download audio");
       if(kind==="comparison")add(kind,r.id,"/export","Comparison export");
       if(kind==="verification")add(kind,r.id,"/report","Verification report");
@@ -162,9 +166,31 @@ export function resultLinks(op:Operation,value:unknown):ResultLink[]{
     if(r.job_id)add("job",r.job_id);
     if(r.job)scan(r.job,"job");
     if(r.artifact)scan(r.artifact,"export");
+    if(kind==="agent_session"&&r.operations)scan(r.operations,"agent_plan");
+    if(kind==="agent_plan"){
+      if(r.operations)scan(r.operations,"agent_plan");
+      if(Array.isArray(r.jobs))scan(r.jobs,"job");
+      if(r.output&&typeof r.output==="object"){
+        const output=r.output as Record<string,unknown>;
+        if(Array.isArray(output.job_ids))output.job_ids.forEach(id=>add("job",id));
+        if(Array.isArray(output.artifacts))output.artifacts.forEach(a=>{
+          if(!a||typeof a!=="object")return;
+          const artifact=a as Record<string,unknown>;
+          if(typeof artifact.kind!=="string")return;
+          const resource=Object.hasOwn(artifactKinds,artifact.kind)?artifactKinds[artifact.kind]:artifact.kind;
+          if(Object.hasOwn(roots,resource))add(resource,artifact.id,artifact.kind==="verification_report"?"/report":"");
+          if(resource==="audio")add("audio",artifact.id,"/download","Download audio");
+        });
+      }
+    }
     if(r.parts)scan(r.parts,null);
     if(r.trials)scan(r.trials,null);
   };
   scan(value,op.result);
+  if((op.result==="agent_session"||op.result==="agent_plan")&&value&&typeof value==="object"){
+    const sid=requestPath?.match(/^\/api\/v1\/agent\/sessions\/([a-f0-9]{32})(?:\/|$)/)?.[1];
+    if(sid){add("agent_session",sid);add("agent_session",sid,"/operations","Agent operation history");}
+    links.push({label:"Open Editorial Agent to review and approve exact proposals",url:"/hub/editorial-agent"});
+  }
   return links;
 }

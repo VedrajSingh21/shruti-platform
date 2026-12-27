@@ -93,13 +93,42 @@ def browser_flow(args):
         page.get_by_role("button",name="Send request").click()
         expect(page.get_by_text("HTTP 404",exact=False)).to_be_visible()
         assert json.loads(page.get_by_test_id("playground-response").inner_text())["error"]["code"]=="not_found"
+        # The agent catalog opens scoped drafts only. Verify persisted history
+        # and the dedicated approval link, without approving or dispatching.
+        page.get_by_role("button",name="POST Create editorial agent session",exact=False).click()
+        page.get_by_label("JSON request body",exact=False).fill(json.dumps({"workspace_id":wid,"title":"Playground draft fixture"}))
+        page.get_by_role("button",name="Send request").click()
+        expect(page.get_by_text("HTTP 201",exact=False)).to_be_visible()
+        sid=json.loads(page.get_by_test_id("playground-response").inner_text())["id"]
+        page.get_by_role("button",name="POST Draft editorial agent operation",exact=False).click()
+        page.get_by_label("sid · path · required").fill(sid)
+        page.get_by_label("JSON request body",exact=False).fill(json.dumps({"instruction":"Find recordings in my workspace","calls":[{"tool":"find_audio_assets","arguments":{}}]}))
+        page.get_by_role("button",name="Send request").click()
+        expect(page.get_by_text("HTTP 201",exact=False)).to_be_visible()
+        ops=json.loads(page.get_by_test_id("playground-response").inner_text())["operations"]
+        assert ops and ops[0]["status"]=="awaiting_approval" and ops[0]["output"] is None
+        expect(page.get_by_role("link",name="Open Editorial Agent to review and approve exact proposals")).to_be_visible()
+        page.get_by_role("button",name="GET Editorial agent operation history",exact=False).click()
+        page.get_by_label("sid · path · required").fill(sid)
+        page.get_by_role("button",name="Send request").click()
+        expect(page.get_by_text("HTTP 200",exact=False)).to_be_visible()
+        assert json.loads(page.get_by_test_id("playground-response").inner_text())["items"][0]["id"]==ops[0]["id"]
+        # Real private export from the exact audio source; no speech provider.
+        page.get_by_role("button",name="POST Create private artifact",exact=False).click()
+        page.get_by_label("JSON request body",exact=False).fill(json.dumps({"kind":"audio","resource_id":aid,"format":"original"}))
+        page.get_by_role("button",name="Send request").click()
+        expect(page.get_by_text("HTTP 201",exact=False)).to_be_visible()
+        eid=json.loads(page.get_by_test_id("playground-response").inner_text())["id"]
+        href=page.get_by_role("link",name="Download artifact · "+eid).get_attribute("href")
+        r=context.request.get(base+href)
+        assert r.ok and r.body()==raw
         page.get_by_role("button",name="POST Generate speech",exact=False).click()
         expect(page.get_by_role("button",name="Send request")).to_be_disabled()
         page.set_viewport_size({"width":390,"height":844})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
         assert not errors, errors
         browser.close()
-    print("PASS: real Playground HTTP status, actual fixture upload/checksum download, generated Python/cURL, 404, provider approval gate, mobile layout.")
+    print("PASS: real Playground HTTP status, actual fixture upload/checksum download, generated Python/cURL, 404, scoped agent draft/history, private export, provider approval gate, mobile layout.")
 
 
 if __name__ == "__main__":

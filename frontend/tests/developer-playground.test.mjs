@@ -59,3 +59,51 @@ test("Only actual returned identifiers become resource links",()=>{
     "/api/v1/jobs/"+job,
   ]);
 });
+
+test("Agent requests create drafts and observe jobs, never bypass exact approvals",()=>{
+  const op=operation("POST","/agent/sessions/{sid}/messages");
+  assert.ok(op);
+  assert.equal(op.provider,false);
+  assert.equal(operation("POST","/agent/operations/{oid}/approve"),undefined);
+  assert.equal(operation("POST","/agent/operations/{oid}/cancel"),undefined);
+  assert.equal(operation("POST","/newsroom/stories/{sid}/production-releases"),undefined);
+  const body=JSON.stringify({instruction:"Find audio assets",planner:"local",calls:[{tool:"find_audio_assets",arguments:{}}]});
+  const req=prepare(op,{...input,params:{sid:id},body});
+  assert.deepEqual(JSON.parse(options(req).body),JSON.parse(body));
+  assert.equal(req.path,"/api/v1/agent/sessions/"+id+"/messages");
+  const job="b".repeat(32), asset="c".repeat(32), oid="d".repeat(32);
+  const links=resultLinks(op,{operations:[{id:oid,output:{job_ids:[job],artifacts:[
+    {kind:"audio",id:asset,url:"https://untrusted.invalid"},
+    {kind:"__proto__",id:asset,url:"https://untrusted.invalid"}
+  ]}}]},req.path);
+  assert.deepEqual(links.map(x=>x.url),[
+    "/api/v1/jobs/"+job,
+    "/api/v1/audio/"+asset,
+    "/api/v1/audio/"+asset+"/download",
+    "/api/v1/agent/sessions/"+id,
+    "/api/v1/agent/sessions/"+id+"/operations",
+    "/hub/editorial-agent",
+  ]);
+});
+
+test("Edition jobs keep provider gates, export creation uses real OpenAPI fields",()=>{
+  for(const path of ["/newsroom/editions/{eid}/generate","/newsroom/editions/{eid}/verify"]){
+    const op=operation("POST",path);
+    assert.equal(op.provider,true);
+    assert.equal(JSON.parse(initialBody(op)).permits_provider_processing,false);
+    assert.throws(()=>prepare(op,{...input,params:{eid:id}}),/Review the plan/);
+    assert.throws(()=>prepare(op,{...input,params:{eid:id},providerConfirmed:true}),/attestation fields/);
+  }
+  const op=operation("POST","/exports");
+  assert.ok(op);
+  const body=JSON.stringify({kind:"audio",resource_id:id,format:"original"});
+  const req=prepare(op,{...input,body});
+  assert.equal(req.path,"/api/v1/exports");
+  assert.deepEqual(JSON.parse(options(req).body),JSON.parse(body));
+  const links=resultLinks(op,{id,download_url:"https://untrusted.invalid"});
+  assert.deepEqual(links.map(x=>x.url),["/api/v1/exports/"+id,"/api/v1/exports/"+id+"/download"]);
+  assert.ok(operation("GET","/reports"));
+  assert.ok(operation("GET","/jobs"));
+  assert.ok(operation("GET","/usage"));
+  assert.ok(operation("POST","/newsroom/stories/{sid}/production-release-plan"));
+});
