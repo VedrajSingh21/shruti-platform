@@ -36,7 +36,7 @@ export function VoiceStudio(){
   const savingRef=useRef(false), lastSaved=useRef(""), scriptRef=useRef<Script|null>(null), keyRef=useRef({fingerprint:"",key:""});
   const spec=caps?.models[draft.model];
   const fingerprint=JSON.stringify({draft,selected,voiceBatch});
-  const valid=Boolean(spec && draft.title.trim() && draft.segments.length && draft.segments.every(p=>p.text.trim()&&voicesFor(spec,p.language).includes(p.voice)) && draft.glossary.every(x=>x.term.trim()&&x.spoken.trim()) && draft.segments.reduce((n,p)=>n+p.text.length,0)<=30000);
+  const valid=Boolean(spec && spec.sample_rates.includes(draft.sample_rate) && draft.title.trim() && draft.segments.length && draft.segments.every(p=>p.text.trim()&&spec.languages.includes(p.language)&&voicesFor(spec,p.language).includes(p.voice)&&(["pace","pitch","loudness"] as const).every(k=>Number.isFinite(p[k])&&p[k]>=spec[k][0]&&p[k]<=spec[k][1])) && draft.glossary.every(x=>x.term.trim()&&x.spoken.trim()) && draft.segments.reduce((n,p)=>n+p.text.length,0)<=30000);
   const reload=useCallback(async()=>{
     const r=await api<{items:Listing[]}>("/studio/scripts");setList(r.items);
   },[]);

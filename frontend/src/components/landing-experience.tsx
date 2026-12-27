@@ -50,11 +50,11 @@ export function LandingExperience() {
             <p className="mt-4 leading-relaxed text-[#C5BDB0]">Keep the source, the recording and the human decision together. Automated transcripts are clues, not final verdicts.</p>
           </div>
           <div className="space-y-3 rounded-xl border border-[#48463E] p-5 sm:p-7">
-            <div className="flex items-center justify-between gap-2"><span className="text-xs uppercase tracking-wider text-[#C5BDB0]">Illustrative source correction</span><span className="rounded-full bg-[#E4B343]/15 px-2.5 py-1 text-xs text-[#E4B343]">Review needed</span></div>
-            <p className="font-serif-editorial text-2xl">Municipal transport update</p>
-            <div className="flex items-center gap-4 border-y border-[#48463E] py-4"><span className="text-[#C5BDB0] line-through">150 buses</span><ArrowRight className="h-4 w-4 text-[#E4B343]"/><span className="text-2xl font-semibold text-[#E4B343]">175 buses</span></div>
-            {["Hindi","English","Marathi"].map(language=><div key={language} className="flex items-center gap-3 border-b border-[#48463E] pb-2 text-sm"><AudioWaveform className="h-4 w-4 text-[#E4B343]"/><span className="flex-1">{language}</span><span className="text-xs text-[#C5BDB0]">Recheck affected segment</span></div>)}
-            <p className="text-xs text-[#C5BDB0]">Fictional example, not a measured model failure.</p>
+            <div className="flex items-center justify-between gap-2"><span className="text-xs uppercase tracking-wider text-[#C5BDB0]">Editorial correction workflow</span><span className="rounded-full bg-[#E4B343]/15 px-2.5 py-1 text-xs text-[#E4B343]">Traceable review</span></div>
+            <p className="font-serif-editorial text-2xl">When a source changes</p>
+            <div className="flex items-center gap-4 border-y border-[#48463E] py-4"><span className="text-[#C5BDB0]">Prior source revision</span><ArrowRight className="h-4 w-4 text-[#E4B343]"/><span className="text-lg font-semibold text-[#E4B343]">New revision</span></div>
+            {["Review changed source claims","Revise affected language scripts","Verify new audio before release"].map(step=><div key={step} className="flex items-center gap-3 border-b border-[#48463E] pb-2 text-sm"><AudioWaveform className="h-4 w-4 text-[#E4B343]"/><span className="flex-1">{step}</span></div>)}
+            <p className="text-xs text-[#C5BDB0]">Process illustration only. Actual story, recordings and decisions appear in your private newsroom.</p>
           </div>
         </div>
       </section>

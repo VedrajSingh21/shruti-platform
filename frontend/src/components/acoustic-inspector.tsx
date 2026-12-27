@@ -47,6 +47,7 @@ export function AcousticInspector() {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       try{sourceRef.current?.stop();}catch{}
+      void audioCtxRef.current?.close().catch(()=>{});
     };
   }, []);
 
@@ -73,6 +74,7 @@ export function AcousticInspector() {
       src.connect(ctx.destination);
       const offsetSec = startMs / 1000;
       const durSec = Math.max(0.05, (targetEnd - startMs) / 1000);
+      void ctx.resume().catch(e=>{setIsPlaying(false);setServerError(e instanceof Error?e.message:"Playback unavailable.");});
       src.start(0, offsetSec, durSec);
       sourceRef.current = src;
       setIsPlaying(true);
@@ -108,12 +110,13 @@ export function AcousticInspector() {
     const file=e.target.files?.[0];e.target.value="";if(!file)return;
     if(!window.confirm("I have permission to store and analyze the original recording privately."))return;
     setUploading(true);setServerError("");
-    try{const wid=await defaultAudioWorkspace();const result=await uploadAudio([file],wid,sourceType);await selectLibrary(result.items[0]);}
+    try{const wid=await defaultAudioWorkspace();const result=await uploadAudio([file],wid,sourceType);if(!result.items.length)throw Error(result.errors.map(e=>e.detail).join("; ")||"No audio saved.");await selectLibrary(result.items[0]);}
     catch(e){setServerError(e instanceof Error?e.message:"Upload failed.");}
     finally{setUploading(false);}
   };
   const loadSaved=async(id:string)=>{
-    if(!id)return;stopPlayback();setServerError("");
+    stopPlayback();setServerError("");setAudioBuffer(null);setAnalysis(EMPTY_ACOUSTIC);
+    if(!id)return;
     try{
       const a=await api<AcousticAnalysisResult>("/anatomy/samples/"+id);
       const blob=await fetch("/api/v1/anatomy/samples/"+id+"/wav",{cache:"no-store"});
@@ -161,16 +164,13 @@ export function AcousticInspector() {
     if (!pts.length) return "";
     const maxP = 240;
     const minP = 70;
-    return pts
-      .map((val, idx) => {
-        const x = (idx / Math.max(1, pts.length - 1)) * 1000;
-        const y =
-          val <= 0
-            ? 110
-            : 110 - ((Math.min(maxP, Math.max(minP, val)) - minP) / (maxP - minP)) * 95;
-        return `${idx === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
+    let voiced=false;
+    return pts.map((val,idx)=>{
+      if(val<=0||!Number.isFinite(val)){voiced=false;return "";}
+      const x=(idx/Math.max(1,pts.length-1))*1000;
+      const y=110-((Math.min(maxP,Math.max(minP,val))-minP)/(maxP-minP))*95;
+      const command=voiced?"L":"M";voiced=true;return `${command}${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
   }, [analysis.pitchContourHz]);
 
   const energyPath = useMemo(() => {
@@ -201,8 +201,7 @@ export function AcousticInspector() {
               </Badge>
             </div>
             <p className="font-mono-num text-xs text-[#5C594F]">
-              {analysis.modelOrSpeaker} • {formatDurationMs(analysis.durationMs)} •{" "}
-              {analysis.sampleRateHz} Hz • {analysis.channels}ch
+              {audioBuffer?`${analysis.modelOrSpeaker} • ${formatDurationMs(analysis.durationMs)} • ${analysis.sampleRateHz} Hz • ${analysis.channels}ch`:"No measured metadata yet."}
             </p>
           </div>
 
@@ -229,6 +228,7 @@ export function AcousticInspector() {
             <Button
               variant="primary"
               size="sm"
+              disabled={!audioBuffer||uploading}
               onClick={() => (isPlaying ? stopPlayback() : playSegment(0))}
             >
               {isPlaying ? (
@@ -394,7 +394,7 @@ export function AcousticInspector() {
               {analysis.waveformPeaks.map((peak, idx) => {
                 const x = (idx / analysis.waveformPeaks.length) * 1000;
                 const barW = Math.max(2, 1000 / analysis.waveformPeaks.length - 2);
-                const h = Math.max(4, peak * 150);
+                const h = Math.max(0, peak * 150);
                 return (
                   <rect
                     key={idx}
