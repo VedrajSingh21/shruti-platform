@@ -123,10 +123,28 @@ def browser_flow(args):
         assert not failed_widths, failed_widths
         # These are actual private test assets and drafts only. Generation stays disabled.
         expect(page.get_by_role("button", name="Queue generation")).to_be_disabled()
+        # Long recording labels in the nested Comparison grid and the native
+        # Anatomy file control must fit even at the narrowest tested width.
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            for path, label in [("/labs/anatomy", "Choose recording to inspect"),
+                                ("/labs/comparison", "Library recording A")]:
+                page.goto(smoke.BASE + path, wait_until="domcontentloaded")
+                control = page.get_by_role("combobox", name=label, exact=True)
+                expect(control.get_by_role("option", name=asset_title, exact=False)).to_have_count(1)
+                control.select_option(asset["id"])
+                page.get_by_role("button", name="Use recording", exact=True).first.click()
+                if path.endswith("anatomy"):
+                    expect(page.get_by_text("Selected: " + asset_title, exact=False)).to_be_visible()
+                    expect(page.get_by_label("Upload recording", exact=True)).to_be_visible()
+                else:
+                    expect(page.get_by_label("Selected recording A", exact=True)).to_be_visible()
+                page.wait_for_load_state("networkidle", timeout=15000)
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), (path, width)
         assert not errors, errors
         assert not failed_http, failed_http
         browser.close()
-    print(f"PASS: {len(routes)} frontend routes, no failed same-origin API requests or missing route links; 9 empty mobile entry points plus populated Library and Studio with long saved names; empty workspaces contain no fabricated recordings or listening scores.")
+    print(f"PASS: {len(routes)} frontend routes, no failed same-origin API requests or missing route links; 9 empty mobile entry points plus populated Library, Studio, Anatomy and Comparison with long saved names; empty workspaces contain no fabricated recordings or listening scores.")
 
 
 if __name__ == "__main__":

@@ -45,6 +45,43 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 | **Developer API Playground** | Execute curated, authorized real REST contracts; inspect statuses, operation IDs and stored artifacts; generate exact cURL/Python snippets without revealing provider credentials. |
 | **Production exports** | Convert actual owned recordings, export stored reports and subtitle renditions, assemble checksum-bound private editorial release ZIPs, and retain superseded releases. |
 
+## Actual workspace screenshots
+
+Captured at 1440 × 960 from the locally built application in an isolated Windows Chrome QA environment. These are screenshots of the running UI, not mockups. Only fictional/generated-only evidence and empty workspace UI are shown. No personal accounts, private reference speech, confidential preview configuration, or reviewer invitations are included.
+
+[![Shruti homepage and guided entry points](docs/screenshots/homepage.png)](docs/screenshots/homepage.png)
+
+### Fictional stored evidence — real local processing
+
+| Newsroom correction desk | Voice Anatomy |
+| --- | --- |
+| [![Fictional 150-to-175 book source revision](docs/screenshots/newsroom-fictional-correction.png)](docs/screenshots/newsroom-fictional-correction.png) | [![Measured acoustic characteristics of fictional generated narration](docs/screenshots/anatomy-generated-fictional.png)](docs/screenshots/anatomy-generated-fictional.png) |
+| The actual saved fictional source revision changed 150 to 175 books; the current edition has 1/1 audio linked and transcript-screened but 0/1 independent reviews. This is not release approval. | Actual DSP computed from the revised fictional public-model narration. The experimental candidate breath counts are measurements for inspection, not speech quality or AI-origin proof. |
+
+[![Actual measured comparison of the two fictional generated source revisions](docs/screenshots/comparison-generated-fictional.png)](docs/screenshots/comparison-generated-fictional.png)
+
+**Comparison Lab:** actual local metrics from the original and corrected fictional public-model narrations. These recordings have different source wording, not matched-text perceptual alternatives. The numeric differences are not a listening verdict or an improvement claim.
+
+<details>
+<summary>Explore the empty workspace screens</summary>
+
+The following UI views are intentionally empty entry points; they do not depict a successful provider operation, beta result, completed report, or approval.
+
+| Newsroom empty state | Voice Studio script editor |
+| --- | --- |
+| [![Newsroom start with source](docs/screenshots/newsroom-empty.png)](docs/screenshots/newsroom-empty.png) | [![Voice Studio blank script editor](docs/screenshots/studio.png)](docs/screenshots/studio.png) |
+| **Speech Verification form** | **Voice Anatomy recording picker** |
+| [![Speech Verification input form](docs/screenshots/verification.png)](docs/screenshots/verification.png) | [![Voice Anatomy empty recording workspace](docs/screenshots/anatomy.png)](docs/screenshots/anatomy.png) |
+| **Comparison Lab inputs** | **Beta Testing Lab suite draft** |
+| [![Comparison Lab empty recording inputs](docs/screenshots/comparison.png)](docs/screenshots/comparison.png) | [![Beta Testing Lab live-disabled draft builder](docs/screenshots/beta-lab.png)](docs/screenshots/beta-lab.png) |
+| **Reports Center entry point** | |
+| [![Reports Center navigation](docs/screenshots/reports.png)](docs/screenshots/reports.png) | |
+
+</details>
+
+See the [responsive browser audit](docs/MOBILE_VIEWPORT_AUDIT.md) for the six-viewport QA scope and the narrow-screen fixes.
+
+
 ## Start locally
 
 Requires Python 3.11+ (CI uses 3.12), Node.js 24, npm, FFmpeg and FFprobe. From the repository root on Windows:
