@@ -1,5 +1,7 @@
 # Task 10 — Voice Comparison Lab
 
+**Actual acceptance update:** two public-model same-script recordings were compared using measured signal features. A private consented reference was also compared, with content/recording-condition differences not controlled. Separate masked invitations were prepared; no independent preference verdict or naturalness improvement was established. See [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md).
+
 Open **Comparison Lab**, select two to four distinct recordings from the private Audio Library, upload permitted files or record a microphone reference, or open a saved Voice Profile and select one of its actual recording references. The profile average itself is not audio. Existing versions and generated/edited recordings are ordinary library input assets; the original bytes are retained. The earlier research comparison view remains under the legacy comparison route.
 
 - Choose a comparison mode and title; each input can pin an existing original or human-corrected transcript revision belonging to that exact recording. No automatic provider requests.

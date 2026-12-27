@@ -38,9 +38,9 @@ All are authenticated, owner/workspace-scoped, with existing same-origin write c
 | GET /generations, GET /generations/{id} | History with real jobs and asset IDs |
 | POST /generations/{id}/retry-storage | Local-only retry of completed provider bytes |
 
-## Two-voice live acceptance test (not yet validated)
+## Two-voice live acceptance (public model verified; private preview pending)
 
-Tests exercise the actual HTTP adapter through isolated mocked responses and media decoding. **They do not establish live Sarvam access or real voice quality.** Live credentials, free credits and no billing must be verified by the operator. No live requests or real-provider audio were used for the implementation tests.
+Tests exercise the actual HTTP adapter through isolated mocked responses and media decoding. **They do not establish live Sarvam access or real voice quality.** Live credentials, free credits and no billing must be verified by the operator. No live requests or real-provider audio were used for the implementation tests. Subsequent direct QA through Shruti generated two distinct public-model WAVs with the same authored fictional script and verified original downloads. See [actual acceptance evidence](DIRECT_PROVIDER_ACCEPTANCE.md). Do not repeat these calls just to demonstrate the already-passed public path; private-preview entitlement and pricing remain unverified.
 
 Stop the existing servers, pull the code, and make an online SQLite backup before schema v10 migration. In the repository root on Windows:
 

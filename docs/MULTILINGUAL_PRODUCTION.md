@@ -1,5 +1,7 @@
 # Task 07 — Multilingual news production
 
+**Actual acceptance update:** one authored fictional source went through direct English-to-Hindi Translate, approved QA drafts, public-model narration and word-timed Saaras contextual screening for both source revisions (150 and 175). Changing the approved source invalidated the prior edition; exact old artifacts remain retained. A separately authorized provider response failed timing validation and was recorded failed before a distinct reviewed plan completed. Independent fluent review and final release remain pending. See [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md).
+
 Open an actual newsroom story, approve its current source checksum and choose **Production**. The shared provider infrastructure and Voice Studio/Transcription jobs remain the only dispatch paths; the production page starts empty.
 
 ## Workflow

@@ -1,5 +1,7 @@
 # Task 12 · Voice reference profiles
 
+**Actual acceptance update:** a private consented human reference profile was created and measured using actual recordings. A limited reference sample does not establish speaker identity, voice cloning or quality. Private recordings and person-specific measurements are not published. See [direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md).
+
 Voice reference profiles measure actual authorized original recordings. They do not identify, impersonate or clone speakers. Profiles are private to the authenticated account and hold exact library asset/workspace/checksum/version references. A profile may contain up to 20 active recordings. The library stores every original; no production example audio is inserted.
 
 ## Workflow
