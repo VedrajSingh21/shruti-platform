@@ -376,16 +376,19 @@ def create_app(settings=None):
                 or not request.app.state.shared_worker.thread.is_alive()
             ):
                 return JSONResponse({"status": "unavailable"}, 503)
-            return {
-                "status": "ready",
-                "database": "ready",
-                "local_worker": "ready",
-                "shared_worker": "ready",
-                "media_decoder": "ready"
-                if media_available(settings)
-                else "unavailable",
-                "schema_version": SCHEMA_VERSION,
-            }
+            decoder = media_available(settings)
+            return JSONResponse(
+                {
+                    "status": "ready" if decoder else "degraded",
+                    "database": "ready",
+                    "local_worker": "ready",
+                    "shared_worker": "ready",
+                    "media_decoder": "ready" if decoder else "unavailable",
+                    "schema_version": SCHEMA_VERSION,
+                    "provider_access_verified": False,
+                },
+                status_code=200 if decoder else 503,
+            )
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)
 

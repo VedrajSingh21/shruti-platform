@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 
 from shruti_backend.config import load_dotenv
+from shruti_backend.audio_library.media import available as media_available
+from shruti_backend.config import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = ROOT / "frontend"
@@ -31,8 +33,14 @@ def main():
     env = os.environ.copy()
     env.setdefault("SHRUTI_APP_ORIGIN", "http://localhost:3000")
     env.setdefault("SHRUTI_DATABASE", str(ROOT / "private" / "shruti.sqlite3"))
+    if env["SHRUTI_APP_ORIGIN"].rstrip("/") != "http://localhost:3000":
+        raise SystemExit("This launcher is private loopback only: set SHRUTI_APP_ORIGIN=http://localhost:3000.")
     if args.local_account:
         env["SHRUTI_LOCAL_AUTH"] = "1"
+    if not media_available(Settings.load()):
+        raise SystemExit("Install FFmpeg and FFprobe, then run backend/preflight.py.")
+    if args.production and not (FRONTEND_DIR / ".next" / "BUILD_ID").is_file():
+        raise SystemExit("Run npm --prefix frontend run build before --production.")
     if not shutil.which("npm"):
         raise SystemExit("Install Node.js 24 and npm first.")
     if not (FRONTEND_DIR / "node_modules").is_dir():
