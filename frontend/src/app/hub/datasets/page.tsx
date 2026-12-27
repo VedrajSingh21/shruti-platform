@@ -4,6 +4,8 @@ import { SpeechAtlasWorkspace } from "@/components/speech-atlas-workspace";
 export default function SpeechAtlasPage(){
   return <AppShell><div className="space-y-4">
     <nav className="flex flex-wrap gap-4 text-xs text-[#75492F]" aria-label="Private speech resources">
+      <Link className="underline" href="/hub/projects">Projects &amp; validation</Link>
+      <Link className="underline" href="/hub/agent">Local research agent</Link>
       <Link className="underline" href="/hub/profiles">Voice profiles</Link>
       <Link className="underline" href="/hub/benchmarks">Benchmarks</Link>
       <Link className="underline" href="/hub/experiments">Experiments</Link>

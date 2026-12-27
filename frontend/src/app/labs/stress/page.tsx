@@ -22,8 +22,8 @@ type StressTab = "indian" | "breath" | "repeat" | "longform";
 
 export default function VoiceStressLabPage() {
   const [tab, setTab] = useState<StressTab>("indian");
-  const {data:catalog}=useCatalog();
-  const {data:workspace,refresh}=useWorkspace();
+  const {data:catalog,error:catalogError}=useCatalog();
+  const {data:workspace,error:workspaceError,refresh}=useWorkspace();
   const cases=catalog.cases;
   const [transcripts,setTranscripts]=useState<Record<string,string>>({});
   const [selected,setSelected]=useState<string[]>([]);
@@ -56,20 +56,22 @@ export default function VoiceStressLabPage() {
         <SectionHeader
           eyebrow="Pillar 03 • Controlled Testing"
           title="Voice Stress Lab"
-          description="Systematically test Sarvam’s latest TTS model on Indian-format critical data, breath variability, long-form drift, and 5x repeat confirmation."
+          description="Prepare written benchmark drafts, inspect recordings for acoustic variability and open custom controlled tests in the Beta Testing Lab."
           actions={
             <Button
               variant="primary"
               size="sm"
+              disabled={!cases.length||Boolean(workspaceError||catalogError)}
               onClick={runSuite}
             >
               <Play className="h-3.5 w-3.5" />
-              Prepare Reliability Suite
+              Save benchmark draft (no synthesis)
             </Button>
           }
         />
 
-        {runNotice && <StatusNotice title="Benchmark Queue">{runNotice}</StatusNotice>}
+        {(catalogError||workspaceError)&&<p role="alert" className="text-xs text-[#986443]">{catalogError||workspaceError}</p>}
+        {runNotice && <StatusNotice title="Request result">{runNotice}</StatusNotice>}
 
         <Card className="p-4 space-y-2"><LibraryPicker label="Select library recording for Stress Lab" onSelect={async a=>{const r=await inspectLibrary(a.id);setSelected(p=>p.includes(r.id)?p:[...p,r.id]);refresh();}}/><p className="text-xs text-[#5C594F]">Select two or more saved recordings for acoustic variability analysis.</p><div className="flex flex-wrap gap-3 text-xs">{workspace.samples.map(a=><label key={a.id}><input type="checkbox" checked={selected.includes(a.id)} onChange={e=>setSelected(p=>e.target.checked?[...p,a.id]:p.filter(x=>x!==a.id))}/> {a.title}</label>)}</div><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runSeries}>Analyze selected recordings</Button><Button variant="outline" size="sm" disabled={selected.length<2} onClick={runLongform}>Analyze ordered long-form chunks</Button></Card>
         <HumanControl samples={workspace.samples} cases={cases}/>
@@ -118,28 +120,23 @@ export default function VoiceStressLabPage() {
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <MetricTile
-                label="Suite Status"
-                value="Ready"
-                subtext="Baseline & controlled variants"
+                label="Written protocol"
+                value={catalogError?"Unavailable":cases.length?"Draft":"Loading…"}
+                subtext="No measured speech findings"
                 accent="myna"
               />
               <MetricTile
-                label="Sample Cases Shown"
+                label="Written test cases"
                 value={`${cases.length}`}
-                subtext="Representative failure modes"
+                subtext="Fictional protocol inputs"
               />
               <MetricTile
-                label="Flagged / Failed"
-                value={`${cases.filter((c) => c.variantStatus === "flagged" || c.variantStatus === "fail").length}`}
-                subtext="Awaiting listening check"
+                label="Provider results"
+                value="Not evaluated here"
+                subtext="Use Beta Testing Lab for actual recordings"
                 accent="gold"
               />
-              <MetricTile
-                label="Human Verified"
-                value={`${cases.filter((c) => c.humanVerified).length}/${cases.length}`}
-                subtext="Saaras is advisory only"
-                accent="pass"
-              />
+              <MetricTile label="Listening results" value="See experiments" subtext="Human-reviewed stored evidence only"/>
             </div>
 
             <Card className="p-4">
@@ -158,9 +155,9 @@ export default function VoiceStressLabPage() {
                       <th className="py-2 pr-3 font-medium">ID</th>
                       <th className="py-2 pr-3 font-medium">Category</th>
                       <th className="py-2 pr-3 font-medium">Input & Expected</th>
-                      <th className="py-2 pr-3 font-medium">Saaras Signal</th>
-                      <th className="py-2 pr-3 font-medium">Variant</th>
-                      <th className="py-2 text-right font-medium">Human Review</th>
+                      <th className="py-2 pr-3 font-medium">Written transcript input</th>
+                      <th className="py-2 pr-3 font-medium">Protocol state</th>
+                      <th className="py-2 text-right font-medium">Written screening</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EBE4D7]">
@@ -180,21 +177,11 @@ export default function VoiceStressLabPage() {
                           <input aria-label={"Fictional transcript "+c.id} placeholder="Enter fictional transcript" value={transcripts[c.id]||""} onChange={e=>setTranscripts(p=>({...p,[c.id]:e.target.value}))} className="w-full rounded border border-[#DED5C5] p-2"/>
                         </td>
                         <td className="py-3 pr-3">
-                          <Badge
-                            variant={
-                              c.variantStatus === "pass"
-                                ? "pass"
-                                : c.variantStatus === "flagged" || c.variantStatus === "pending"
-                                ? "warn"
-                                : "fail"
-                            }
-                          >
-                            {c.variantStatus ?? "pending"}
-                          </Badge>
+                          <Badge variant="neutral">Not evaluated</Badge>
                         </td>
                         <td className="py-3 text-right">
                           <Button
-                            variant={c.humanVerified ? "outline" : "secondary"}
+                            variant="secondary"
                             size="sm"
                             onClick={() => screenText(c.id)} disabled={!transcripts[c.id]?.trim()}
                           >
@@ -220,8 +207,7 @@ export default function VoiceStressLabPage() {
               </h2>
             </div>
             <p className="text-xs text-[#5C594F]">
-              Evaluates audible breathing and pause placement across short sentences,
-              long multi-clause sentences, ellipses, and expressive conditions.
+              Proposed design: compare actual selected recordings above for pause duration and exploratory breath candidates. This panel is methodology, not results or a separate executable test.
             </p>
             <div className="grid gap-3 sm:grid-cols-3">
               {[
@@ -261,8 +247,8 @@ export default function VoiceStressLabPage() {
               regression is confirmed only when baseline fails ≤ 1/5 and variant
               fails ≥ 3/5.
             </p>
-            <div className="rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-4 font-mono-num text-xs text-[#292923]">
-              Threshold Rule: baseline_fails &lt;= 1 AND variant_fails &gt;= 3 →
+            <Link href="/labs/beta" className="text-sm underline text-[#75492F]">Plan actual repeat trials in Beta Testing Lab</Link><div className="rounded-lg border border-[#EBE4D7] bg-[#FFFFFF] p-4 font-mono-num text-xs text-[#292923]">
+              Protocol rule (not a finding): baseline_fails &lt;= 1 AND variant_fails &gt;= 3 →
               Confirmed Operational Regression (raw counts always reported)
             </div>
           </Card>
@@ -274,8 +260,7 @@ export default function VoiceStressLabPage() {
               Long-Form Voice Consistency (&gt;90s Passages)
             </h2>
             <p className="text-xs text-[#5C594F]">
-              Tracks windowed pitch drift (F0), speaking rate changes, repetitive
-              pauses, and pronunciation stability across multi-paragraph synthesis.
+              Use the ordered recording analysis above to measure per-chunk pitch and energy drift and pause patterns. Pronunciation stability requires separate transcript and listening evidence.
             </p>
           </Card>
         )}

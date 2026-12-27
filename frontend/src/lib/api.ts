@@ -20,8 +20,13 @@ export async function api<T>(path:string, body?:unknown, signal?:AbortSignal, me
   }
   options.headers=headers;
   const r=await fetch("/api/v1"+path,options);
-  const result=await r.json().catch(()=>({detail:"Start the Shruti backend on port 8000."}));
-  if(!r.ok)throw new Error(typeof result.detail==="string"?result.detail:"Request failed.");
+  let result:unknown;
+  try{result=await r.json();}catch{throw Error(`Server returned a non-JSON response (HTTP ${r.status}). Check the Shruti backend connection.`);}
+  if(!r.ok){
+    const detail=result&&typeof result==="object"&&"detail" in result?result.detail:undefined;
+    const errors=Array.isArray(detail)?detail.map(d=>d&&typeof d==="object"&&typeof d.msg==="string"?d.msg:"").filter(Boolean).join("; "):"";
+    throw Error(typeof detail==="string"?detail:errors||`Request failed (HTTP ${r.status}).`);
+  }
   return result as T;
 }
 export function useWorkspace(){

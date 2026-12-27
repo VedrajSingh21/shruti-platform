@@ -79,8 +79,8 @@ function Waveform({asset,span,onSeek}:{asset:Input;span:[number,number];onSeek:(
   const visible=peaks.map((p,i)=>({p,t:(i+.5)*ms/peaks.length})).filter(x=>x.t>=span[0]&&x.t<=span[1]);
   const width=Math.max(1,span[1]-span[0]);
   return <div className="space-y-1">
-    <svg role="img" aria-label="Waveform from actual analysis recording" viewBox="0 0 800 84" preserveAspectRatio="none" className="w-full h-20 bg-[#fff] border rounded" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();onSeek(Math.max(0,Math.min(ms,span[0]+(e.clientX-r.x)/r.width*width)));}}><line x1="0" x2="800" y1="42" y2="42" stroke="#DED5C5"/>{visible.map(({p,t},i)=><line key={i} stroke="#986443" strokeWidth={1.4} x1={(t-span[0])/width*800} x2={(t-span[0])/width*800} y1={42-40*p.min} y2={42-40*p.max}/>)}</svg>
-    <p className="text-xs text-[#625A50]">{peaks.length? "Actual audio bins · "+secs(span[0])+"–"+secs(span[1])+" s":"Loading actual waveform…"}</p>{error&&<p role="alert" className="text-xs">{error}</p>}
+    {peaks.length>0&&<svg role="img" aria-label="Waveform from actual analysis recording" viewBox="0 0 800 84" preserveAspectRatio="none" className="w-full h-20 bg-[#fff] border rounded" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();onSeek(Math.max(0,Math.min(ms,span[0]+(e.clientX-r.x)/r.width*width)));}}><line x1="0" x2="800" y1="42" y2="42" stroke="#DED5C5"/>{visible.map(({p,t},i)=><line key={i} stroke="#986443" strokeWidth={1.4} x1={(t-span[0])/width*800} x2={(t-span[0])/width*800} y1={42-40*p.min} y2={42-40*p.max}/>)}</svg>}
+    <p className="text-xs text-[#625A50]">{peaks.length? "Actual audio bins · "+secs(span[0])+"–"+secs(span[1])+" s":error?"Waveform unavailable":"Loading actual waveform…"}</p>{error&&<p role="alert" className="text-xs">{error}</p>}
   </div>;
 }
 

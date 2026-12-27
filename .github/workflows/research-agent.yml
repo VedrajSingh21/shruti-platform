@@ -16,6 +16,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      SHRUTI_SKIP_DOTENV: '1'
+      SHRUTI_ENABLE_LIVE: '0'
+      SHRUTI_FOUNDATION_ENABLE: '0'
+      SHRUTI_FOUNDATION_FREE_CREDITS_CONFIRMED: '0'
+      SHRUTI_FOUNDATION_MAX_REQUESTS: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

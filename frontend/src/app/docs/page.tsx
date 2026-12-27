@@ -3,13 +3,9 @@ import { AppShell } from "@/components/app-shell";
 import { Badge, Card, SectionHeader } from "@/components/ui/primitives";
 
 const CLI_COMMANDS = [
-  { cmd: "shruti inspect audio.wav", desc: "Extract pitch, pauses, candidate breaths, and quality checks." },
-  { cmd: "shruti dataset validate ./dataset", desc: "Run integrity, checksum, transcript, and sample-rate checks." },
-  { cmd: "shruti profile create ./recordings", desc: "Build a reusable acoustic reference profile JSON." },
-  { cmd: "shruti benchmark run indian-speech-v1", desc: "Execute the 66-sentence Indian Speech Reliability suite." },
-  { cmd: "shruti compare human.wav synthetic.wav", desc: "Compute side-by-side acoustic distributions." },
-  { cmd: "shruti report export experiment-id", desc: "Export reproducible JSON/CSV/Markdown evidence." },
-  { cmd: "shruti experiment reproduce experiment-id", desc: "Re-run a stored experiment with pinned metadata." },
+  { cmd: "python backend/launch.py --local-account", desc: "Start the existing local backend and frontend after installing dependencies." },
+  { cmd: "python backend/agent_cli.py --goal next_experiment", desc: "Prepare a private local research draft. A provider request is not made." },
+  { cmd: "python backend/backup.py private/shruti.sqlite3 private/shruti-backup.sqlite3", desc: "Create a database backup before an upgrade; stop the server first." },
 ];
 
 export default function DocsPage() {
@@ -25,13 +21,13 @@ export default function DocsPage() {
         <Card className="p-5 space-y-3">
           <h2 className="font-serif-editorial text-2xl font-semibold">Editorial quickstart</h2>
           <ol className="list-decimal space-y-2 pl-5 text-sm text-[#625A50]">
-            <li>Open the <Link className="underline text-[#75492F]" href="/dashboard">newsroom</Link> and load the fictional example or import an authorized story, one segment per line.</li>
+            <li>Open the <Link className="underline text-[#75492F]" href="/dashboard">newsroom</Link> and import a document or enter your own authorized story. Separate paragraphs with blank lines.</li>
             <li>Define critical source claims, confirm the exact source version, then save and explicitly approve each language script with its claim renderings.</li>
-            <li>Attach an authorized PCM WAV recording, screen its actual transcript, listen and record a human verdict. An ASR mismatch is not a confirmed failure.</li>
+            <li>Attach a real recording from your library, or generate a supported edition when authorized provider access is configured. Screen its actual transcript, listen and record a human verdict. An ASR mismatch is not a confirmed failure.</li>
             <li>Revise a source segment to mark all linked editions stale. Update each script and recording before reapproval.</li>
             <li>Export the evidence JSON or save an approved private release package. Story revisions and recordings are saved in the private backend.</li>
           </ol>
-          <p className="text-xs text-[#625A50]">Automatic translation and single-segment synthesis await provider integration; narration drafts are local only. The existing controlled synthesis and research tools remain available separately.</p>
+          <p className="text-xs text-[#625A50]">Translation, speech generation, transcription and OCR require server-side configuration, explicit authorization and verified free credits. Configuration alone is not proof of provider access. No performance results are claimed without evidence.</p>
         </Card>
 
         <div className="grid gap-5 lg:grid-cols-2">
@@ -67,10 +63,11 @@ export default function DocsPage() {
           </Card>
 
           <Card className="p-5 space-y-3">
-            <Badge variant="gold">Developer CLI (Planned)</Badge>
+            <Badge variant="gold">Implemented local commands</Badge>
             <h2 className="text-base font-semibold text-[#292923]">
-              Command-Line Interface Reference
+              Local operator commands
             </h2>
+            <p className="text-xs text-[#625A50]">Run from the repository root using the project virtual environment. The public <code>shruti</code> CLI is not installed by this project.</p><Link href="/api-playground" className="text-sm underline text-[#75492F]">Open Developer API Playground and real request examples</Link>
             <div className="space-y-2">
               {CLI_COMMANDS.map((item) => (
                 <div

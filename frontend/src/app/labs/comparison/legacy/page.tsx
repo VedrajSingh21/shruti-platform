@@ -17,12 +17,13 @@ import { LibraryPicker } from "@/components/library-picker";
 export default function ComparisonLabPage() {
   const [blindMode, setBlindMode] = useState(false);
   const [ratings, setRatings] = useState({
-    naturalness: 4,
-    pronunciation: 4,
-    rhythm: 3,
-    breathing: 3,
-    pauses: 4,
+    naturalness: 0,
+    pronunciation: 0,
+    rhythm: 0,
+    breathing: 0,
+    pauses: 0,
   });
+  const resetRatings=()=>setRatings({naturalness:0,pronunciation:0,rhythm:0,breathing:0,pauses:0});
   const [notes, setNotes] = useState("");
   const [savedToast, setSavedToast] = useState(false);
 
@@ -39,7 +40,7 @@ export default function ComparisonLabPage() {
   },[left,right]);
   const ready=!!left&&!!right&&left!==right&&human.id===left&&ai.id===right;
   const save=async()=>{
-    if(!ready||!window.confirm("Confirm you listened to both real recordings and these are your own subjective observations."))return;
+    if(!ready||Object.values(ratings).some(v=>!v)||!window.confirm("Confirm you listened to both real recordings and these are your own subjective observations."))return;
     try{await api("/comparison",{left_id:left,right_id:right,ratings,notes,listened:true});setSavedToast(true);setNotice("");}
     catch(e){setNotice(e instanceof Error?e.message:"Unable to save assessment.");}
   };
@@ -79,10 +80,10 @@ export default function ComparisonLabPage() {
         </StatusNotice>
 
         <Card className="p-4 flex flex-wrap items-center gap-3 text-xs">
-          <select aria-label="First saved recording" value={left} onChange={e=>{setLeft(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording A</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
-          <select aria-label="Second saved recording" value={right} onChange={e=>{setRight(e.target.value);setSavedToast(false);}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording B</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
-          <LibraryPicker label="Library recording A" onSelect={async a=>{const report=await inspectLibrary(a.id);setHuman(report);setLeft(report.id);setSavedToast(false);refresh();}}/>
-          <LibraryPicker label="Library recording B" queryParam="assetB" onSelect={async a=>{const report=await inspectLibrary(a.id);setAi(report);setRight(report.id);setSavedToast(false);refresh();}}/>
+          <select aria-label="First saved recording" value={left} onChange={e=>{setLeft(e.target.value);setSavedToast(false);resetRatings();}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording A</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+          <select aria-label="Second saved recording" value={right} onChange={e=>{setRight(e.target.value);setSavedToast(false);resetRatings();}} className="rounded-lg border border-[#C8BCAB] bg-[#FFFFFF] px-3 py-2"><option value="">Select recording B</option>{data.samples.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select>
+          <LibraryPicker label="Library recording A" onSelect={async a=>{const report=await inspectLibrary(a.id);setHuman(report);setLeft(report.id);setSavedToast(false);resetRatings();refresh();}}/>
+          <LibraryPicker label="Library recording B" queryParam="assetB" onSelect={async a=>{const report=await inspectLibrary(a.id);setAi(report);setRight(report.id);setSavedToast(false);resetRatings();refresh();}}/>
           <span className="text-[#5C594F]">{ready?"Measured recordings":"Select two distinct actual recordings."}</span>
           {(notice||error)&&<p role="status" className="text-[#986443]">{notice||error}</p>}
         </Card>
@@ -181,19 +182,12 @@ export default function ComparisonLabPage() {
                   <div className="flex justify-between">
                     <span className="text-[#5C594F]">{label}</span>
                     <span className="font-mono-num font-semibold text-[#292923]">
-                      {ratings[key]}/5
+                      {ratings[key]?`${ratings[key]}/5`:"Not rated"}
                     </span>
                   </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={5}
-                    value={ratings[key]}
-                    onChange={(e) =>
-                      setRatings((prev) => ({ ...prev, [key]: Number(e.target.value) }))
-                    }
-                    className="w-full accent-[#986443]"
-                  />
+                  <select aria-label={label} value={ratings[key]} onChange={e=>setRatings(prev=>({...prev,[key]:Number(e.target.value)}))} className="w-full rounded border border-[#DED5C5] p-1">
+                    <option value={0}>Not rated</option>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
+                  </select>
                 </div>
               ))}
             </div>
@@ -211,7 +205,7 @@ export default function ComparisonLabPage() {
               size="sm"
               className="w-full"
               onClick={save}
-              disabled={!ready}
+              disabled={!ready||Object.values(ratings).some(v=>!v)}
             >
               Save Listening Assessment
             </Button>
