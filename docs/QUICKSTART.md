@@ -44,18 +44,18 @@ Stop the launcher and any separately started servers first. Preserve your local 
 ```powershell
 git status
 git pull --ff-only
-# If an existing private database predates schema v11, back it up before launching:
-# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v11.sqlite3
+# If an existing private database predates schema v12, back it up before launching:
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v12.sqlite3
 npm --prefix frontend ci --legacy-peer-deps
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v9 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
+If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v12 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
 ## Configuration
 
-The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE` defaults to `private/shruti.sqlite3` at the repository root when launched this way. The [environment template](../backend/.env.example) only documents variable names; it is not loaded automatically.
+The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE` defaults to `private/shruti.sqlite3` at the repository root when launched this way. The [environment template](../backend/.env.example) documents variable names; copy the needed names into a private repository-root `.env`, which is ignored by Git and loaded by the backend. An already configured process environment takes precedence. Never put private keys into frontend variables.
 
 - Email/password, Google and GitHub are the only sign-in options. Hosted sign-in requires separate email OTP. Configure real SMTP and OAuth apps for the exact origin using [authentication deployment](../backend/README.md#authentication-deployment). Local fixture mode is solely for private loopback development; no real SMTP or OAuth is needed for offline research. CI uses mocked OAuth and SMTP.
 - Real Sarvam research is optional and disabled by default. Follow [the research protocol](RESEARCH.md). Never put a key in browser code, `NEXT_PUBLIC_*`, Git, screenshots, or a chat message.

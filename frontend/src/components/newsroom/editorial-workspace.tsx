@@ -2,38 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, AudioWaveform, Check, ChevronRight, Download, FileText, History, Languages, Mic, Plus, ShieldCheck, Upload, AlertCircle } from "lucide-react";
+import { AudioWaveform, Check, ChevronRight, Download, FileText, History, Languages, Mic, Plus, ShieldCheck, Upload, AlertCircle } from "lucide-react";
 import { AttachedLibrary,LibraryPicker } from "@/components/library-picker";
 import { defaultAudioWorkspace,uploadAudio,inspectLibrary,type LibraryAsset } from "@/lib/audio-library";
 import { AppShell } from "@/components/app-shell";
 import { downloadJson } from "@/lib/research-workspace";
 import { api } from "@/lib/api";
 import { LANGUAGES, type Language } from "@/lib/editorial";
-import { type Story, type Segment, type Variant, type Asset, type Summary, type Source, type Correction, type ReleasePlan, type Proposal, route, readStories, readStory, readAsset, audioUrl, label, statusLabel, claimLines, parseClaims, cleanSegments, exampleInput, exampleScript } from "@/lib/newsroom-api";
+import { type Story, type Segment, type Variant, type Asset, type Summary, type Source, type Correction, type ReleasePlan, type Proposal, route, readStories, readStory, readAsset, audioUrl, label, statusLabel, claimLines, parseClaims, cleanSegments } from "@/lib/newsroom-api";
 import styles from "./editorial.module.css";
+import { StoryImportTools, StorySourceTools } from "./story-import-tools";
+import { EditorialIntelligence } from "./editorial-intelligence";
+import { MultilingualProduction } from "./multilingual-production";
 
 function State({status}:{status:string}) {
   const kind=(status==="Approved"||status==="Source confirmed")?"good":["Outdated","Discrepancy","Integrity problem"].includes(status)?"bad":["Needs review","Uncertain","Needs script review"].includes(status)?"warn":"neutral";
   return <span className={styles.state} data-kind={kind}>{status}</span>;
 }
 type Run = (task:()=>Promise<void>)=>Promise<void>;
-function ImportPanel({onImport,onClose,busy}:{onImport:(title:string,text:string,language:Language)=>void;onClose:()=>void;busy:boolean}) {
-  const [title,setTitle]=useState("");
-  const [text,setText]=useState("");
-  const [language,setLanguage]=useState<Language>("en-IN");
-  const [authorized,setAuthorized]=useState(false);
-  return <section className={styles.panel} aria-labelledby="import-title">
-    <div className={styles.panelHead}><div><h2 id="import-title">Import an approved story</h2><p>Separate each independently reviewable segment with a new line.</p></div><button className={styles.secondary} onClick={onClose}>Cancel</button></div>
-    <form className={styles.stack} onSubmit={e=>{e.preventDefault();if(title.trim()&&text.trim()&&authorized)onImport(title,text,language);}}>
-      <label>Headline<input required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Story headline"/></label>
-      <label>Original language<select value={language} onChange={e=>setLanguage(e.target.value as Language)}>{LANGUAGES.map(l=><option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
-      <label>Source text<textarea required rows={7} maxLength={12000} value={text} onChange={e=>setText(e.target.value)} placeholder="Paste authorized story text here…"/></label>
-      <label className={styles.check}><input type="checkbox" required checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/> I have permission to use this material and will review all language editions.</label>
-      <button className={styles.primary} type="submit" disabled={busy||!title.trim()||!text.trim()||!authorized}>Create story <ArrowRight size={16}/></button>
-    </form>
-  </section>;
-}
-
 function SourceEditor({story,segment,run,refresh,busy}:{story:Story;segment:Segment;run:Run;refresh:()=>Promise<void>;busy:boolean}) {
   const source=story.source;
   const [facts,setFacts]=useState(claimLines(segment.claims));
@@ -41,7 +27,7 @@ function SourceEditor({story,segment,run,refresh,busy}:{story:Story;segment:Segm
   const [text,setText]=useState(segment.text);
   const [confirm,setConfirm]=useState(false);
   const [candidates,setCandidates]=useState<string[]|null>(null);
-  const readonly=story.role==="reviewer";
+  const readonly=story.role==="reviewer"||Boolean(story.archived);
   async function save(updated:Segment,reason:string){
     await api(route(story.id)+"/sources",{title:source.payload.title,expected_version:source.version,reason,rights_confirmed:true,segments:cleanSegments(source.payload.segments.map(s=>s.key===segment.key?updated:s))});
     await refresh();
@@ -61,7 +47,7 @@ function SourceEditor({story,segment,run,refresh,busy}:{story:Story;segment:Segm
 }
 
 function EditionEditor({story,segment,language,variant,state,run,refresh,busy}:{story:Story;segment:Segment;language:Language;variant?:Variant;state:string;run:Run;refresh:()=>Promise<void>;busy:boolean}) {
-  const [draft,setDraft]=useState(variant?.payload.text||exampleScript(story,segment,language)||(story.source.payload.source_language===language?segment.text:""));
+  const [draft,setDraft]=useState(variant?.payload.text||(story.source.payload.source_language===language?segment.text:""));
   const [bindings,setBindings]=useState<Record<string,string>>(variant?.payload.bindings||{});
   const [asset,setAsset]=useState<Asset|null>(null);
   const [assetError,setAssetError]=useState("");
@@ -76,7 +62,7 @@ function EditionEditor({story,segment,language,variant,state,run,refresh,busy}:{
   const [generation,setGeneration]=useState("");
   const [voice,setVoice]=useState(variant?.payload.requested_delivery.voice_label||"Unconfigured voice");
   const [pace,setPace]=useState(variant?.payload.requested_delivery.pace||1);
-  const readonly=story.role==="reviewer";
+  const readonly=story.role==="reviewer"||Boolean(story.archived);
   const saved=Boolean(variant&&!variant.stale&&variant.payload.text===draft&&Object.keys(bindings).length===Object.keys(variant.payload.bindings).length&&Object.entries(bindings).every(([k,v])=>variant.payload.bindings[k]===v)&&voice===variant.payload.requested_delivery.voice_label&&pace===variant.payload.requested_delivery.pace);
   const approved=Boolean(saved&&variant?.script_approval&&story.source.approved);
   useEffect(()=>{
@@ -157,7 +143,7 @@ export function EditorialWorkspace() {
   const [importing,setImporting]=useState(false);
   const [selected,setSelected]=useState("s1");
   const [language,setLanguage]=useState<Language>("hi-IN");
-  const [tab,setTab]=useState<"review"|"corrections"|"report">("review");
+  const [tab,setTab]=useState<"review"|"sources"|"intelligence"|"production"|"corrections"|"report">("review");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [corrections,setCorrections]=useState<Correction[]>([]);
@@ -165,32 +151,34 @@ export function EditorialWorkspace() {
   const [plan,setPlan]=useState<ReleasePlan|null>(null);
   const [proposals,setProposals]=useState<Record<string,Proposal[]>>({});
   const [release,setRelease]=useState("");
-  const refresh=async()=>{if(story)setStory(await readStory(story.id));setPlan(null);setRelease("");};
+  const refresh=async()=>{
+    if(story){const next=await readStory(story.id);setStory(next);
+      if(!next.source.payload.segments.some(s=>s.key===selected))setSelected(next.source.payload.segments[0].key);
+      if(!next.target_languages.includes(language))setLanguage(next.target_languages[0]);}
+    setPlan(null);setRelease("");
+  };
   const run:Run=async task=>{if(busy)return;setBusy(true);setError("");try{await task();}catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);}};
   useEffect(()=>{let active=true;readStories().then(r=>{if(active)setStories(r.items);}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
   function open(next:Story){setStory(next);setSelected(next.source.payload.segments[0].key);setLanguage(next.target_languages.find(l=>l!==next.source.payload.source_language)||next.target_languages[0]);setTab("review");setImporting(false);setPlan(null);setRelease("");}
-  async function create(input:unknown){const r=await api<{id:string}>("/newsroom/stories",input);open(await readStory(r.id));setStories((await readStories()).items);}
+  async function openImported(id:string){open(await readStory(id));setStories((await readStories()).items);}
   async function displayCorrections(){if(!story)return;const [c,s]=await Promise.all([api<{items:Correction[]}>(route(story.id)+"/corrections"),api<Source[]>(route(story.id)+"/sources")]);setCorrections(c.items);setSources(s);setProposals({});setTab("corrections");}
   const segment=story?.source.payload.segments.find(s=>s.key===selected);
   const variant=story?.variants.find(v=>v.segment_key===selected&&v.language===language);
   const state=(key:string,lang:string)=>story?.language_status.find(e=>e.segment_key===key&&e.language===lang)?.state||"needs_script";
   const approved=story?.language_status.filter(s=>s.state==="approved").length||0;
   const stale=story?.language_status.filter(s=>s.state==="stale_source").length||0;
-  const fictional=story?.source.payload.title===exampleInput().title;
-  async function fictionalCorrection(){
-    if(!story)return; const segments=story.source.payload.segments.map(s=>s.key==="s1"?{...s,text:"Jaipur will introduce 175 electric buses.",claims:s.claims.map(c=>c.key==="s1_count"?{...c,value:"175",excerpt:"175"}:c)}:s);
-    await api(route(story.id)+"/sources",{title:story.source.payload.title,expected_version:story.source.version,reason:"Fictional demonstration: revised transport count",rights_confirmed:true,segments:cleanSegments(segments)});
-    await refresh();await displayCorrections();
-  }
   return <AppShell><div className={styles.workspace}>
-    <header className={styles.masthead}><div><p className={styles.eyebrow}>EDITORIAL WORKSPACE</p><h1>Newsroom<span>.</span></h1><p>Prepare, inspect and review multilingual news audio.</p></div><div className={styles.actions}>{story&&<button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{setStories((await readStories()).items);setStory(null);})}>Saved stories</button>}<button className={styles.secondary} disabled={busy} onClick={()=>void run(()=>create(exampleInput()))}>Load fictional example</button><button className={styles.primary} disabled={busy} onClick={()=>setImporting(true)}><Plus size={17}/> Import story</button></div></header>
-    <div className={styles.sessionNote}><ShieldCheck size={17}/><span>Private newsroom · Server-saved revisions and recordings. No automatic AI calls or external publication. Use sample or authorized content.</span></div>
+    <header className={styles.masthead}><div><p className={styles.eyebrow}>EDITORIAL WORKSPACE</p><h1>Newsroom<span>.</span></h1><p>Prepare, inspect and review multilingual news audio.</p></div><div className={styles.actions}>{story&&<button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{setStories((await readStories()).items);setStory(null);})}>Saved stories</button>}<button className={styles.primary} disabled={busy} onClick={()=>setImporting(true)}><Plus size={17}/> Import story</button></div></header>
+    <div className={styles.sessionNote}><ShieldCheck size={17}/><span>Private newsroom · Server-saved revisions and recordings. Explicitly authorized provider calls only; no external publication. Use authorized content.</span></div>
     {error&&<div role="alert" className={styles.warning}><AlertCircle size={17}/>{error} <button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{if(story)await refresh();else setStories((await readStories()).items);})}>Refresh</button></div>}
-    {importing&&<ImportPanel busy={busy} onImport={(title,text,source_language)=>void run(async()=>{const lines=text.split(/\n+/).map(s=>s.trim()).filter(Boolean);if(lines.length>20||lines.some(s=>s.length>2500))throw Error("Use up to 20 segments of 2,500 characters each.");await create({title,source_language,target_languages:LANGUAGES.map(l=>l.code),rights_confirmed:true,segments:lines.map((text,i)=>({key:"s"+(i+1),text,claims:[]}))});})} onClose={()=>setImporting(false)}/>}
-    {!story?<section className={styles.empty}><div className={styles.emptyIcon}><FileText size={35}/></div><h2>Start with the source.</h2><p>Import a story or explore the fictional Jaipur bulletin. Prepare versions, review recordings and see how a correction affects each edition.</p><div className={styles.actions}><button disabled={busy} className={styles.primary} onClick={()=>void run(()=>create(exampleInput()))}>Open example <ArrowRight size={16}/></button><button disabled={busy} className={styles.secondary} onClick={()=>setImporting(true)}>Import your story</button><Link className={styles.secondary} href="/signin">Sign in</Link></div>{stories.length>0&&<div className={styles.stack}><h3>Saved stories</h3>{stories.map(s=><button key={s.id} disabled={busy} className={styles.secondary} onClick={()=>void run(async()=>open(await readStory(s.id)))}>{s.title} <ChevronRight size={15}/></button>)}</div>}</section>:<>
-      <section className={styles.storyStrip}><div><p className={styles.eyebrow}>{fictional?"FICTIONAL DEMONSTRATION":"SAVED STORY"} · {story.role.toUpperCase()}</p><h2>{story.source.payload.title}</h2></div><div className={styles.metrics}><div><strong>{story.source.payload.segments.length}</strong><span>Source segments</span></div><div><strong>{approved}/{story.language_status.length}</strong><span>Audio approved</span></div><div><strong>{stale}</strong><span>Outdated editions</span></div></div></section>
+    {importing&&<StoryImportTools busy={busy} onClose={()=>setImporting(false)} onCreated={id=>run(()=>openImported(id))}/>}
+    {!story?<section className={styles.empty}><div className={styles.emptyIcon}><FileText size={35}/></div><h2>Start with the source.</h2><p>Import authorized reporting, prepare language editions, review recordings and see how revisions affect each edition.</p><div className={styles.actions}><button disabled={busy} className={styles.secondary} onClick={()=>setImporting(true)}>Import your story</button><Link className={styles.secondary} href="/signin">Sign in</Link></div>{stories.length>0&&<div className={styles.stack}><h3>Saved stories</h3>{stories.map(s=><button key={s.id} disabled={busy} className={styles.secondary} onClick={()=>void run(async()=>open(await readStory(s.id)))}>{s.title} <ChevronRight size={15}/></button>)}</div>}</section>:<>
+      <section className={styles.storyStrip}><div><p className={styles.eyebrow}>{story.archived?"ARCHIVED STORY":"SAVED STORY"} · {story.role.toUpperCase()}</p><h2>{story.source.payload.title}</h2></div><div className={styles.metrics}><div><strong>{story.source.payload.segments.length}</strong><span>Source segments</span></div><div><strong>{approved}/{story.language_status.length}</strong><span>Audio approved</span></div><div><strong>{stale}</strong><span>Outdated editions</span></div></div></section>
       <AttachedLibrary key={story.id+":"+story.variants.map(v=>v.latest_asset_id).join(":")} kind="story" target={story.id}/>
-      <nav className={styles.tabs} aria-label="Editorial views">{([{id:"review",label:"Story & audio",icon:Languages},{id:"corrections",label:"Corrections",icon:History},{id:"report",label:"Evidence",icon:ShieldCheck}] as const).map(({id,label,icon:Icon})=><button disabled={busy} key={id} aria-pressed={tab===id} onClick={()=>id==="corrections"?void run(displayCorrections):setTab(id)}><Icon size={17}/>{label}{id==="corrections"&&stale>0&&<span className={styles.count}>{stale}</span>}</button>)}</nav>
+      <nav className={styles.tabs} aria-label="Editorial views">{([{id:"review",label:"Story & audio",icon:Languages},{id:"sources",label:"Sources",icon:FileText},{id:"intelligence",label:"Intelligence",icon:ShieldCheck},{id:"production",label:"Language production",icon:AudioWaveform},{id:"corrections",label:"Corrections",icon:History},{id:"report",label:"Evidence",icon:ShieldCheck}] as const).map(({id,label,icon:Icon})=><button disabled={busy} key={id} aria-pressed={tab===id} onClick={()=>id==="corrections"?void run(displayCorrections):setTab(id)}><Icon size={17}/>{label}{id==="corrections"&&stale>0&&<span className={styles.count}>{stale}</span>}</button>)}</nav>
+      {tab==="sources"&&<StorySourceTools key={story.id+":"+story.source.version} storyId={story.id} version={story.source.version} readonly={story.role==="reviewer"} owner={story.role==="owner"} onChanged={refresh}/>}
+      {tab==="intelligence"&&<EditorialIntelligence key={story.id+":"+story.source.version} story={story} refresh={refresh} busy={busy}/>}
+      {tab==="production"&&<MultilingualProduction key={story.id+":"+story.source.version} storyId={story.id} sourceVersion={story.source.version} readonly={story.role!=="owner"||Boolean(story.archived)} onChanged={refresh}/>}
       {tab==="review"&&segment&&<div className={styles.reviewGrid}>
         <aside className={styles.segmentList}><h2>Story segments</h2>{story.source.payload.segments.map(s=><button disabled={busy} key={s.key} aria-pressed={selected===s.key} onClick={()=>setSelected(s.key)}><span>{s.key.toUpperCase()} · REV {story.source.version}</span><strong>{s.text}</strong><small>{story.source.approved?"Claims confirmed":"Needs source review"}</small></button>)}<Link href="/labs/anatomy" className={styles.textAction}><AudioWaveform size={16}/> Acoustic inspector <ChevronRight size={15}/></Link></aside>
         <div className={styles.editorColumn}><SourceEditor key={story.id+":"+segment.key+":"+story.source.version+":"+story.source.approved} story={story} segment={segment} run={run} refresh={refresh} busy={busy}/>
@@ -199,12 +187,12 @@ export function EditorialWorkspace() {
         </div>
         <aside className={styles.inspector}><div><p className={styles.eyebrow}>EDITION STATUS</p><h2>Source to speech</h2><p>{segment.key.toUpperCase()} · revision {story.source.version}</p></div>{story.target_languages.map(l=><button disabled={busy} key={l} onClick={()=>setLanguage(l)}><span>{label(l)}</span><State status={statusLabel(state(segment.key,l))}/></button>)}<div className={styles.darkRule}/><p className={styles.eyebrow}>RESEARCH TOOLS</p><Link href="/studio">Controlled generation <ChevronRight size={16}/></Link><Link href="/labs/anatomy">Voice anatomy <ChevronRight size={16}/></Link><Link href="/labs/comparison">Compare recordings <ChevronRight size={16}/></Link><Link href="/labs/stress">Stress testing <ChevronRight size={16}/></Link></aside>
       </div>}
-      {tab==="corrections"&&<section className={styles.panel}><div className={styles.panelHead}><div><h2>Correction desk</h2><p>Changed source segments invalidate linked editions; unaffected exact recordings can be reused after source approval.</p></div>{fictional&&story.source.payload.segments[0].text.includes("150 electric buses")&&<button disabled={busy||story.role==="reviewer"} className={styles.primary} onClick={()=>void run(fictionalCorrection)}>Apply fictional 150 → 175 correction</button>}</div>
+      {tab==="corrections"&&<section className={styles.panel}><div className={styles.panelHead}><div><h2>Correction desk</h2><p>Changed source segments invalidate linked editions; unaffected exact recordings can be reused after source approval.</p></div></div>
         {!corrections.length&&<p className={styles.hint}>No source corrections. Edit a source segment to see the affected editions here.</p>}
-        {corrections.map(r=><article key={r.id} className={styles.correction}><p className={styles.eyebrow}>{r.segment_key.toUpperCase()} · REVISION {r.to_version}</p><p><del>{sources.find(s=>s.version===r.from_version)?.payload.segments.find(s=>s.key===r.segment_key)?.text||"—"}</del></p><p><strong>{sources.find(s=>s.version===r.to_version)?.payload.segments.find(s=>s.key===r.segment_key)?.text||"—"}</strong></p><div className={styles.actions}>{story.target_languages.map(l=><button key={l} className={styles.secondary} disabled={busy||!story.source.payload.segments.some(s=>s.key===r.segment_key)} onClick={()=>{setSelected(r.segment_key);setLanguage(l);setTab("review");}}>{label(l)} <State status={statusLabel(state(r.segment_key,l))}/></button>)}</div>{r.is_latest_revision&&story.source.approved&&<><button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{const result=await api<{items:Proposal[]}>(route(story.id)+"/corrections/"+r.id+"/proposals");setProposals(old=>({...old,[r.id]:result.items}));})}>Inspect correction drafts</button>{proposals[r.id]?.map(p=><div className={styles.stack} key={p.language}><p className={styles.hint}>{label(p.language)} · {p.status.replaceAll("_"," ")} {p.reason||""}</p>{p.proposal&&p.approval_checksum&&<><p>{p.proposal.script.text}</p><button className={styles.secondary} disabled={busy||story.role==="reviewer"} onClick={()=>void run(async()=>{await api(route(story.id)+"/corrections/"+r.id+"/apply",{language:p.language,approval_checksum:p.approval_checksum,confirm_local_draft_only:true});await refresh();setSelected(r.segment_key);setLanguage(p.language);setTab("review");})}>Save exact correction draft (requires review)</button></>}</div>)}</>}</article>)}
+        {corrections.map(r=><article key={r.id} className={styles.correction}><p className={styles.eyebrow}>{r.segment_key.toUpperCase()} · REVISION {r.to_version}</p><p><del>{sources.find(s=>s.version===r.from_version)?.payload.segments.find(s=>s.key===r.segment_key)?.text||"—"}</del></p><p><strong>{sources.find(s=>s.version===r.to_version)?.payload.segments.find(s=>s.key===r.segment_key)?.text||"—"}</strong></p><div className={styles.actions}>{story.target_languages.map(l=><button key={l} className={styles.secondary} disabled={busy||!story.source.payload.segments.some(s=>s.key===r.segment_key)} onClick={()=>{setSelected(r.segment_key);setLanguage(l);setTab("review");}}>{label(l)} <State status={statusLabel(state(r.segment_key,l))}/></button>)}</div>{r.is_latest_revision&&story.source.approved&&<><button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{const result=await api<{items:Proposal[]}>(route(story.id)+"/corrections/"+r.id+"/proposals");setProposals(old=>({...old,[r.id]:result.items}));})}>Inspect correction drafts</button>{proposals[r.id]?.map(p=><div className={styles.stack} key={p.language}><p className={styles.hint}>{label(p.language)} · {p.status.replaceAll("_"," ")} {p.reason||""}</p>{p.proposal&&p.approval_checksum&&<><p>{p.proposal.script.text}</p><button className={styles.secondary} disabled={busy||story.role==="reviewer"||story.archived} onClick={()=>void run(async()=>{await api(route(story.id)+"/corrections/"+r.id+"/apply",{language:p.language,approval_checksum:p.approval_checksum,confirm_local_draft_only:true});await refresh();setSelected(r.segment_key);setLanguage(p.language);setTab("review");})}>Save exact correction draft (requires review)</button></>}</div>)}</>}</article>)}
       </section>}
       {tab==="report"&&<section className={styles.panel}><div className={styles.panelHead}><div><h2>Editorial evidence</h2><p>Export stored source revisions, hashes, decisions and correction history. Private release requires every edition&apos;s current approvals.</p></div><button disabled={busy} className={styles.primary} onClick={()=>void run(async()=>{const [detail,history,c]=await Promise.all([readStory(story.id),api(route(story.id)+"/sources"),api(route(story.id)+"/corrections")]);const assets=await Promise.all(detail.variants.filter(v=>v.latest_asset_id).map(v=>api(route(story.id)+"/assets/"+v.latest_asset_id)));downloadJson({scope:"Private editorial evidence; not independent fact-checking or publication.",detail,history,corrections:c,assets},"shruti-editorial-evidence.json");})}><Download size={16}/> Export JSON</button></div><div className={styles.tableWrap}><table><thead><tr><th>Segment</th><th>Language</th><th>Source revision</th><th>Review state</th><th>Recording</th></tr></thead><tbody>{story.language_status.map(e=><tr key={e.segment_key+e.language}><td>{e.segment_key.toUpperCase()}</td><td>{label(e.language)}</td><td>{story.variants.find(v=>v.id===e.variant_id)?.source_version||"—"}</td><td><State status={statusLabel(e.state)}/></td><td>{e.asset_id?"Stored":"—"}</td></tr>)}</tbody></table></div>
-        {story.role!=="reviewer"&&<div className={styles.stack}><button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{setPlan(await api<ReleasePlan>(route(story.id)+"/release-plan"));setRelease("");})}>Check private release readiness</button>{plan&&<p className={styles.hint}>{plan.ready?"All current editions verified; review and save a private versioned package.":plan.blockers.map(b=>[b.segment_key,b.language,statusLabel(b.state)].filter(Boolean).join(" · ")).join("; ")}</p>}{plan?.ready&&<button className={styles.primary} disabled={busy} onClick={()=>void run(async()=>{if(!window.confirm("Save this exact reviewed package privately? No external publication occurs."))return;const r=await api<{id:string}>(route(story.id)+"/releases",{approval_checksum:plan.approval_checksum,confirm:true});setRelease(r.id);setStory(await readStory(story.id));})}>Save private release</button>}{release&&<p className={styles.hint}>Private release saved.</p>}</div>}
+        {story.role!=="reviewer"&&!story.archived&&<div className={styles.stack}><button className={styles.secondary} disabled={busy} onClick={()=>void run(async()=>{setPlan(await api<ReleasePlan>(route(story.id)+"/release-plan"));setRelease("");})}>Check private release readiness</button>{plan&&<p className={styles.hint}>{plan.ready?"All current editions verified; review and save a private versioned package.":plan.blockers.map(b=>[b.segment_key,b.language,statusLabel(b.state)].filter(Boolean).join(" · ")).join("; ")}</p>}{plan?.ready&&<button className={styles.primary} disabled={busy} onClick={()=>void run(async()=>{if(!window.confirm("Save this exact reviewed package privately? No external publication occurs."))return;const r=await api<{id:string}>(route(story.id)+"/releases",{approval_checksum:plan.approval_checksum,confirm:true});setRelease(r.id);setStory(await readStory(story.id));})}>Save private release</button>}{release&&<p className={styles.hint}>Private release saved.</p>}</div>}
         {story.releases.map(r=><div key={r.id} className={styles.actions}><State status={r.source_outdated?"Outdated":"Release saved"}/><a className={styles.secondary} href={"/api/v1"+route(story.id)+"/releases/"+r.id+"/export"}>Manifest rev {r.source_version}</a>{!r.source_outdated&&story.role!=="reviewer"&&story.target_languages.map(l=><a key={l} className={styles.secondary} href={"/api/v1"+route(story.id)+"/releases/"+r.id+"/audio/"+l}>{label(l)} WAV</a>)}</div>)}
       </section>}
     </>}

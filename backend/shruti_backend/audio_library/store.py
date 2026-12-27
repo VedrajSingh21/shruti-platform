@@ -504,7 +504,12 @@ def delete(c, uid, aid):
         or c.execute(
             "SELECT 1 FROM library_shared_bridge WHERE asset=?", (aid,)
         ).fetchone()
-        or c.execute("SELECT 1 FROM transcription_requests WHERE source_asset=?", (aid,)).fetchone()
+        or c.execute(
+            "SELECT 1 FROM transcription_requests WHERE source_asset=?", (aid,)
+        ).fetchone()
+        or c.execute(
+            "SELECT 1 FROM news_ingestion_documents WHERE audio_asset=?", (aid,)
+        ).fetchone()
         or row["source_type"] == "provider_generated"
     ):
         raise HTTPException(

@@ -8,7 +8,7 @@
 
 A private, local-first **AI voice editorial production and verification workspace** for regional and digital newsrooms. Every language. Every voice. The same facts.
 
-**Generate with Sarvam. Verify and publish with Shruti.** (Private release workflow implemented; live newsroom generation is the next integration.)
+**Generate with Sarvam. Verify and publish with Shruti.** (Private release workflow implemented; live provider acceptance remains pending.)
 
 [![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
 [![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
@@ -27,7 +27,7 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 
 | Workspace | What you can do |
 | --- | --- |
-| **Newsroom** | Import authorized sources, define claims, manually prepare and approve language scripts, attach actual WAVs, screen transcripts, review and release privately. Correction intelligence prepares narrowly scoped numeric drafts. |
+| **Newsroom** | Import authorized documents and recordings, manage source revisions, review evidence-linked claim suggestions, prepare and review multilingual production drafts, attach actual audio and release privately. Provider-backed results require configured access and verified free credits. |
 | **Voice Studio** | Persistent multilingual scripts, per-paragraph voices, generation manifests, glossary, actual provider audio and local assembly; live two-voice acceptance remains pending. |
 | **Transcription & subtitles** | Real Saaras jobs, language detection, timestamp-preserving revisions, cue playback and TXT/JSON/SRT/WebVTT export; live validation pending. |
 | **Voice Anatomy** | Inspect rights-attested PCM WAVs: waveform, pitch, energy, spectrogram, pause candidates and local Signal triage. Listen to saved regions. |
@@ -104,7 +104,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v11 adds [Transcription and subtitles](docs/TRANSCRIPTION.md); schema v10 adds versioned production Voice Studio and recoverable narration assembly ([guide](docs/VOICE_STUDIO.md)); schema v9 hardens job replay protection and audio integrity; schema v8 adds the streaming private audio library; schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v12 adds [Story import](docs/NEWSROOM_INGESTION.md), [Editorial intelligence](docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](docs/MULTILINGUAL_PRODUCTION.md); schema v11 adds [Transcription and subtitles](docs/TRANSCRIPTION.md); schema v10 adds versioned production Voice Studio and recoverable narration assembly ([guide](docs/VOICE_STUDIO.md)); schema v9 hardens job replay protection and audio integrity; schema v8 adds the streaming private audio library; schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 

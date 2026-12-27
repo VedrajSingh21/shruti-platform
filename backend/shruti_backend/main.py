@@ -31,6 +31,9 @@ from .jobs import router as jobs_router
 from .live import router as live_router
 from .longform import router as longform_router
 from .newsroom.api import router as newsroom_router
+from .newsroom.editions import router as editions_router
+from .newsroom.ingestion import router as newsroom_ingestion_router
+from .newsroom.intelligence import router as intelligence_router
 from .projects import router as projects_router
 from .research import router as research_router
 from .studio.api import router as studio_router
@@ -82,15 +85,20 @@ class RequestBoundary:
                 cap = 2 * 1024 * 1024  # bounded transcript/cue edits
             if scope["path"].startswith("/api/v1/studio/scripts"):
                 cap = 256 * 1024  # bounded UTF-8 scripts, including multilingual JSON
+            if scope["path"].startswith("/api/v1/newsroom/"):
+                cap = (
+                    256 * 1024
+                )  # bounded multilingual source, edition and claim drafts
+            document_upload = scope["path"] == "/api/v1/newsroom/imports/documents"
             library_upload = scope["path"] in (
                 "/api/v1/audio/upload",
                 "/api/v1/audio/recordings",
             )
-            if library_upload:
+            if library_upload or document_upload:
                 if not current_user(Request(scope)):
                     return await JSONResponse(
                         {
-                            "detail": "Sign in to upload private audio.",
+                            "detail": "Sign in to upload private media or documents.",
                             "error": {
                                 "code": "authentication_required",
                                 "status": 401,
@@ -113,11 +121,13 @@ class RequestBoundary:
                     * 1024
                     + 1024 * 1024
                 )
+                if document_upload:
+                    cap = 8 * 1024 * 1024 + 64 * 1024
                 length = headers.get(b"content-length", b"")
                 if length.isdigit() and len(length) < 20 and int(length) > cap:
                     return await JSONResponse(
                         {
-                            "detail": "Request exceeds audio batch size limit.",
+                            "detail": "Request exceeds upload size limit.",
                             "error": {
                                 "code": "size_limit",
                                 "status": 413,
@@ -134,7 +144,7 @@ class RequestBoundary:
                 if not upload_slot:
                     return await JSONResponse(
                         {
-                            "detail": "Audio upload server busy.",
+                            "detail": "Upload server busy.",
                             "error": {
                                 "code": "rate_limited",
                                 "status": 429,
@@ -318,6 +328,9 @@ def create_app(settings=None):
     app.include_router(evidence_router)
     app.include_router(agent_router)
     app.include_router(newsroom_router)
+    app.include_router(newsroom_ingestion_router)
+    app.include_router(editions_router)
+    app.include_router(intelligence_router)
     app.include_router(shared_router)
     app.include_router(audio_library_router)
     app.include_router(studio_router)
@@ -341,7 +354,7 @@ def create_app(settings=None):
                 "media_decoder": "ready"
                 if media_available(settings)
                 else "unavailable",
-                "schema_version": 11,
+                "schema_version": 12,
             }
         except Exception:  # noqa: BLE001 - readiness must never expose internals
             return JSONResponse({"status": "unavailable"}, 503)

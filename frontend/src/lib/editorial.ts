@@ -2,6 +2,14 @@ export const LANGUAGES = [
   { code: "hi-IN", label: "Hindi", native: "हिन्दी" },
   { code: "en-IN", label: "English", native: "English" },
   { code: "mr-IN", label: "Marathi", native: "मराठी" },
+  { code: "bn-IN", label: "Bengali", native: "বাংলা" },
+  { code: "gu-IN", label: "Gujarati", native: "ગુજરાતી" },
+  { code: "kn-IN", label: "Kannada", native: "ಕನ್ನಡ" },
+  { code: "ml-IN", label: "Malayalam", native: "മലയാളം" },
+  { code: "od-IN", label: "Odia", native: "ଓଡ଼ିଆ" },
+  { code: "pa-IN", label: "Punjabi", native: "ਪੰਜਾਬੀ" },
+  { code: "ta-IN", label: "Tamil", native: "தமிழ்" },
+  { code: "te-IN", label: "Telugu", native: "తెలుగు" },
 ] as const;
 export type Language = typeof LANGUAGES[number]["code"];
 export type Verdict = "pending" | "match" | "mismatch" | "uncertain";
@@ -21,14 +29,6 @@ export const emptyEdition = (source: Source, language: Language, script = ""): E
 export function makeStory(title: string, text: string, sourceLanguage: Language, fictional: boolean): Story {
   const segments = text.split(/\n+/).map(s=>s.trim()).filter(Boolean).map((text,index)=>({id:"S"+(index+1),text,revision:1,facts:"",confirmed:false}));
   return { title:title.trim(), sourceLanguage, fictional, segments, editions:segments.flatMap(s=>LANGUAGES.map(l=>emptyEdition(s,l.code,l.code===sourceLanguage?s.text:""))), revisions:[] };
-}
-export function sampleStory(): Story {
-  const story=makeStory("Jaipur municipal transport update","Jaipur will introduce 150 electric buses.\nThe project budget is ₹75 crore.\nThe first phase is scheduled for 4 March 2027.","en-IN",true);
-  const translations:Record<string,Record<string,string>> = {
-    "hi-IN":{"S1":"जयपुर में 150 इलेक्ट्रिक बसें शुरू की जाएँगी।","S2":"परियोजना का बजट 75 करोड़ रुपये है।","S3":"पहला चरण 4 मार्च 2027 को शुरू होना निर्धारित है।"},
-    "mr-IN":{"S1":"जयपूरमध्ये 150 इलेक्ट्रिक बस सुरू करण्यात येणार आहेत.","S2":"प्रकल्पाचे अंदाजपत्रक 75 कोटी रुपये आहे.","S3":"पहिला टप्पा 4 मार्च 2027 रोजी सुरू होणार आहे."},
-  };
-  return {...story,segments:story.segments.map((s,i)=>({...s,facts:["150 electric buses","₹75 crore","4 March 2027"][i]})),editions:story.editions.map(e=>({...e,script:translations[e.language]?.[e.sourceId]??e.script}))};
 }
 export function revise(story:Story,id:string,text:string,at:string):Story {
   const previous=story.segments.find(s=>s.id===id);

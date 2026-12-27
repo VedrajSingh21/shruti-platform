@@ -10,6 +10,9 @@ from datetime import UTC, datetime
 
 from .audio_library.schema import AUDIO_LIBRARY_SCHEMA
 from .foundation.schema import FOUNDATION_SCHEMA, SCHEMA_VERSION
+from .newsroom.editions_schema import EDITIONS_SCHEMA
+from .newsroom.ingestion_schema import INGESTION_SCHEMA
+from .newsroom.intelligence_schema import INTELLIGENCE_SCHEMA
 from .newsroom.schema import NEWSROOM_SCHEMA
 from .studio.schema import STUDIO_SCHEMA
 from .transcription.schema import TRANSCRIPTION_SCHEMA
@@ -159,6 +162,9 @@ class Database:
                 + AUDIO_LIBRARY_SCHEMA
                 + STUDIO_SCHEMA
                 + TRANSCRIPTION_SCHEMA
+                + INGESTION_SCHEMA
+                + INTELLIGENCE_SCHEMA
+                + EDITIONS_SCHEMA
             )
             if "served_at" not in {
                 r["name"] for r in c.execute("PRAGMA table_info(listening_trials)")

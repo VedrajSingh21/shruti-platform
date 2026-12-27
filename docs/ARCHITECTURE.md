@@ -55,3 +55,7 @@ Immutable script revisions and paragraph manifests reference existing shared job
 ## Schema v11: Transcription
 
 Versioned requests bind exact Audio Library samples to shared Saaras jobs. Provider results retain their original timings and provenance; the local worker creates immutable transcript/cue versions and exports. [Transcription](TRANSCRIPTION.md).
+
+## Schema v12: complete editorial production foundation
+
+Story source ingestion, editorial intelligence and multilingual edition orchestration extend the existing immutable newsroom ledger, with original source documents, traceable evidence, draft-only provider outputs and explicit editor review. They reuse the shared provider reservation ledger and Audio Library, Studio and Transcription; a generated or translated draft is not evidence of truth or an approved release. [Story import](NEWSROOM_INGESTION.md), [Editorial intelligence](EDITORIAL_INTELLIGENCE.md), [Multilingual production](MULTILINGUAL_PRODUCTION.md).

@@ -1,6 +1,6 @@
-# Private newsroom API (v6)
+# Private newsroom API (v12)
 
-Prefix: `/api/v1/newsroom`. All story operations require the existing authenticated session; writes use same-origin request checks. Private SQLite persistence is additive from schema v5. Stop the app and back up the database before migration. No live provider calls, public publishing, independent truth verification or automatic external recall.
+Prefix: `/api/v1/newsroom`. All story operations require the existing authenticated session; writes use same-origin request checks. Private SQLite persistence is additive from schema v5. Stop the app and back up the database before migration. No automatic provider calls, public publishing, independent truth verification or automatic external recall. Tasks 05–07 extend the same prefix with [source ingestion](NEWSROOM_INGESTION.md), [editorial intelligence](EDITORIAL_INTELLIGENCE.md) and [multilingual production](MULTILINGUAL_PRODUCTION.md). Live provider acceptance remains unverified and requires explicitly authorized credits.
 
 | Route (relative to prefix) | Purpose |
 |---|---|
