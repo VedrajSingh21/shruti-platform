@@ -120,7 +120,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     expected = schema_bytes()
     if args.check:
-        if not TARGET.exists() or TARGET.read_bytes() != expected:
+        if not TARGET.exists() or TARGET.read_text(encoding="utf-8") != expected.decode("utf-8"):
+            # Text comparison normalizes Windows checkout CRLF, not schema differences.
             raise SystemExit("Developer schema drifted. Regenerate: python scripts/export_developer_schema.py")
         print("Developer schema matches FastAPI OpenAPI.")
     else:

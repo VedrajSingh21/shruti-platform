@@ -80,6 +80,8 @@ Use HTTPS for non-loopback deployment and verify the server origin before supply
 
 ## Schema maintenance and verification
 
+Install the release-tested versions in `backend/requirements.txt` before generating the contract. FastAPI and Pydantic version changes can alter the generated OpenAPI shape even when route source is unchanged. Upgrade deliberately, regenerate, inspect the schema diff and rerun contract tests. The drift check normalizes platform line endings only.
+
 From the repository root in the backend Python environment:
 
 ```sh
