@@ -39,7 +39,7 @@ export default function BenchmarksPage() {
               </div>
               <div className="border-t border-[#EBE4D7] pt-3">
                 <Link
-                  href="/labs/stress"
+                  href={bm.slug==="breath-variability-v1"||bm.slug==="pause-behavior-v1"?"/labs/stress#breath":bm.slug==="long-form-consistency-v1"?"/labs/stress#longform":bm.slug==="repeated-generation-v1"?"/labs/stress#repeat":"/labs/stress"}
                   className="text-xs font-medium text-[#986443] hover:underline"
                 >
                   Open in Voice Stress Lab →
