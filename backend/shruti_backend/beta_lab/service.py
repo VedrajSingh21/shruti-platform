@@ -22,7 +22,10 @@ from ..transcription import service as asr, versions
 from ..transcription.contracts import Plan as ASRPlan, Submit as ASRSubmit
 from .contracts import Case, Suite
 
-PROTOCOL = "shruti-paired-beta-v1"
+PROTOCOL = "shruti-paired-beta-v2"
+ASR_MODEL = "saaras:v4"
+ASR_MODE = "verbatim"
+ASR_TIMING = "word"
 ACTIVE = ("generating", "transcribing")
 MAX_MANIFEST = 1024 * 1024
 MAX_RUNS = 100
@@ -214,6 +217,8 @@ def plan_run(c,settings,user,suite_id,body):
         prior=owned_run(c,uid,body.prior_run_id)
         if prior["suite_id"]!=suite_id or prior["phase"]!="screening" or prior["status"] not in ("completed","partial"):
             fail(422,"Choose a finished screening run from the same immutable suite.")
+        if not current_protocol(checked(prior["manifest"],prior["checksum"])):
+            fail(409,"Prior screening used an earlier recognition plan; create a fresh screening.")
         if prior["config_pin"]!=config_pin(settings,data["model"]):
             fail(409,"Provider configuration changed since screening; create a new screening plan.")
         previous=view(c,uid,prior["id"])
@@ -250,6 +255,10 @@ def plan_run(c,settings,user,suite_id,body):
                     "known_spoken_values":control["known_spoken_values"]})
     if not trials or (prior_pairs is not None and {t["pair_key"] for t in trials}!=prior_pairs):
         fail(422,"No applicable selected trial pairs, or confirmation selection incomplete.")
+    supervised = body.supervised or data["model"] == "configured-preview"
+    if supervised and (body.concurrency != 1 or body.max_asr_parts_per_trial != 1
+                       or any(len(t["entries"]) > 1 for t in trials)):
+        fail(422,"Supervised runs require one active trial, one TTS request per recording, and one ASR request per trial.")
     max_calls=sum(len(t["entries"])+body.max_asr_parts_per_trial for t in trials)
     manifest={"protocol":PROTOCOL,"suite_id":suite_id,"suite_checksum":row["checksum"],"workspace_id":row["workspace"],
               "phase":body.phase,"prior_run_id":body.prior_run_id,"repeat_count":body.repeat_count,
@@ -258,7 +267,8 @@ def plan_run(c,settings,user,suite_id,body):
               "asr_requests_upper_bound":len(trials)*body.max_asr_parts_per_trial,
               "model":data["model"],"language":data["language"],"sample_rate":data["sample_rate"],
               "provider_configuration_pin":config_pin(settings,data["model"]),
-              "asr_model":"saaras:v4","asr_mode":"verbatim","asr_timestamp_granularity":"segment",
+              "asr_model":ASR_MODEL,"asr_mode":ASR_MODE,"asr_timestamp_granularity":ASR_TIMING,
+              "supervised":supervised,
               "trials":trials,"confirmation_rule":"Five fresh pairs; variant >=3 incorrect and baseline <=1 incorrect, all five pairs independently listened and conclusive. Raw counts only."}
     raw=dumps(manifest)
     if max_calls>MAX_REQUESTS or len(raw.encode())>MAX_MANIFEST:
@@ -274,10 +284,27 @@ def plan_run(c,settings,user,suite_id,body):
     return view(c,uid,rid)
 
 
+def current_protocol(manifest):
+    return (
+        manifest.get("protocol") == PROTOCOL
+        and manifest.get("asr_model") == ASR_MODEL
+        and manifest.get("asr_mode") == ASR_MODE
+        and manifest.get("asr_timestamp_granularity") == ASR_TIMING
+        and isinstance(manifest.get("supervised"), bool)
+        and (manifest.get("model")!="configured-preview" or manifest["supervised"])
+        and (not manifest["supervised"] or (
+            manifest.get("concurrency")==1 and manifest.get("max_asr_parts_per_trial")==1
+            and all(len(t["entries"])<=1 for t in manifest.get("trials",[]))
+        ))
+    )
+
+
 def approve(c,settings,user,rid,body):
     r=owned_run(c,user["id"],rid); m=checked(r["manifest"],r["checksum"])
     if body.manifest_checksum!=r["checksum"] or body.max_requests!=m["max_requests"]:
         fail(409,"Approval does not match the exact manifest and request ceiling.")
+    if not current_protocol(m):
+        fail(409,"Recognition plan changed; create and review a new manifest.")
     if r["status"]=="approved":
         return view(c,user["id"],rid)
     if r["status"]!="draft":
@@ -318,6 +345,12 @@ def complete_evidence(c,r,t,plan,transcript_id):
     asset=store.owned(c,r["owner"],t["audio_asset"],r["workspace"])
     if plan["side"]=="control" and asset["checksum"]!=plan["audio_sha"]:
         fail(409,"Human control bytes changed.")
+    m=checked(r["manifest"],r["checksum"])
+    configuration=json.loads(req["configuration"])
+    expected=ASRPlan(asset_id=t["audio_asset"],language=m["language"],
+                     mode=m["asr_mode"],timestamp_granularity=m["asr_timestamp_granularity"])
+    if configuration!=expected.model_dump(mode="json"):
+        fail(409,"Provider transcript configuration differs from reviewed manifest.")
     text=rev["text"]
     if plan.get("pilot_assertions"):
         report=pilot_screen(text,[Assertion.model_validate(a) for a in plan["pilot_assertions"]]).model_dump(mode="json")
@@ -355,7 +388,7 @@ def enqueue_generation(c,settings,user,r,t,p,m):
     title="Beta "+p["case_key"]
     d=draft(title,m["model"],m["language"],p["voice"],m["sample_rate"],p["condition"])
     entries=studio.plan(settings,studio.verify_draft(settings,d))
-    if entries!=p["entries"]:
+    if entries!=p["entries"] or (m["supervised"] and len(entries)!=1):
         fail(409,"Planned generation configuration changed.")
     before={x[0] for x in c.execute("SELECT id FROM shared_jobs WHERE owner=?",(user["id"],))}
     sc=studio.save(c,settings,user["id"],Script(workspace_id=r["workspace"],**d))
@@ -366,8 +399,10 @@ def enqueue_generation(c,settings,user,r,t,p,m):
 
 
 def enqueue_transcription(c,settings,user,r,t,m):
-    body=ASRSubmit(asset_id=t["audio_asset"],language=m["language"],mode="verbatim",
-        timestamp_granularity="segment",idempotency_key="beta-asr:"+t["id"],
+    if not current_protocol(m):
+        fail(409,"Recognition plan changed; create a new manifest.")
+    body=ASRSubmit(asset_id=t["audio_asset"],language=m["language"],mode=m["asr_mode"],
+        timestamp_granularity=m["asr_timestamp_granularity"],idempotency_key="beta-asr:"+t["id"],
         permits_provider_processing=True,confirms_free_credits_and_no_billing=True)
     _asset,bounds,*_=asr.plan(c,settings,user,ASRPlan.model_validate(body.model_dump(exclude={"idempotency_key","permits_provider_processing","confirms_free_credits_and_no_billing"})))
     if len(bounds)>m["max_asr_parts_per_trial"]:
@@ -378,14 +413,63 @@ def enqueue_transcription(c,settings,user,r,t,m):
     trial_update(c,t,transcription_id=a["id"],status="transcribing")
 
 
-def advance(c,settings,user,rid,*,return_changed=False):
+def supervised_step(c,r,m,rows):
+    """A checksum-bound single dispatch; reject stale/replayed step approvals."""
+    if r["status"]!="approved" or not current_protocol(m) or not m.get("supervised"):
+        return None
+    # Never allow another step while any provider job is active, including a
+    # different workspace. Historical uncertain results are not replayed.
+    if c.execute("SELECT 1 FROM shared_jobs WHERE status IN ('queued','running','cancellation_requested') LIMIT 1").fetchone():
+        return None
+    if any(t["status"] in ("failed","cancelled") for t in rows):
+        return None
+    for t in rows:
+        if t["status"]=="evaluated":
+            continue
+        p=m["trials"][t["ordinal"]]
+        if t["status"]=="pending":
+            operation="speech_recognition" if p["side"]=="control" else "speech_generation"
+        elif t["status"]=="generating" and t["audio_asset"] and not t["transcription_id"]:
+            operation="speech_recognition"
+        else:
+            return None  # Await actual materialization or review of failure.
+        if operation=="speech_recognition":
+            asset=store.owned(c,r["owner"],t["audio_asset"],r["workspace"])
+            data_input={"asset_id":asset["id"],"sha256":asset["checksum"],
+                        "analysis_sha256":asset["analysis_checksum"]}
+        else:
+            data_input={"sha256":digest(dumps(p["entries"]))}
+        data={"run_id":r["id"],"manifest_checksum":r["checksum"],
+              "trial_id":t["id"],"operation":operation,"requests":1,"input":data_input}
+        return {**data,"step_checksum":digest(dumps(data))}
+    return None
+
+
+def stop_stale_run(c,r,rows):
+    for t in rows:
+        if t["status"] not in ("pending",*ACTIVE):
+            continue
+        for jid in trial_jobs(c,t):
+            j=c.execute("SELECT status FROM shared_jobs WHERE id=?",(jid,)).fetchone()
+            if j and j["status"] in ("queued","running","cancellation_requested"):
+                cancel(c,r["owner"],jid)
+        trial_update(c,t,status="cancelled",error="Earlier recognition plan; create a new manifest. Retained evidence is unchanged.")
+    c.execute("UPDATE beta_runs SET status='partial' WHERE id=?",(r["id"],))
+
+
+def advance(c,settings,user,rid,*,return_changed=False,step=None):
     uid=user["id"]; r=owned_run(c,uid,rid);m=checked(r["manifest"],r["checksum"])
     def output(changed):
         return changed if return_changed else view(c,uid,rid)
     if r["status"]!="approved":
+        if step is not None:
+            fail(409,"Run is not approved for additional steps.")
         return output(False)
     # Refresh actual job statuses first, even after a local access gate changes.
     rows=trial_rows(c,rid)
+    if not current_protocol(m):
+        stop_stale_run(c,r,rows)
+        return output(True)
     for t in rows:
         p=m["trials"][t["ordinal"]]
         if p["trial_key"]!=t["trial_key"]:
@@ -412,14 +496,36 @@ def advance(c,settings,user,rid,*,return_changed=False):
     if not any(t["status"] in ("pending",*ACTIVE) for t in rows):
         c.execute("UPDATE beta_runs SET status=? WHERE id=?",("completed" if all(t["status"]=="evaluated" for t in rows) else "partial",rid))
         return output(True)
+    if m["supervised"] and any(t["status"]=="failed" for t in rows):
+        # An unsuccessful or uncertain earlier call is retained. Never proceed
+        # automatically to a new trial, or interpret failed ASR as a TTS error.
+        for t in rows:
+            if t["status"]=="pending":
+                trial_update(c,t,status="cancelled",error="Supervised run stopped after an unsuccessful step.")
+        c.execute("UPDATE beta_runs SET status='partial' WHERE id=?",(rid,))
+        return output(True)
+    if m["supervised"] and step is None:
+        return output(False)
+    approved_step=supervised_step(c,r,m,rows) if m["supervised"] else None
+    if step is not None and (
+        not approved_step or step.manifest_checksum!=r["checksum"]
+        or step.step_checksum!=approved_step["step_checksum"]
+    ):
+        fail(409,"Step is not current. Refresh the exact plan and reconcile previous usage.")
     # Never spend a credit under changed configuration, even for previously approved manifests.
     if not foundation_ready(settings,user) or r["config_pin"]!=m["provider_configuration_pin"] or r["config_pin"]!=config_pin(settings,m["model"]):
+        if step is not None:
+            fail(409,"Provider configuration or authorization changed; no new request was queued.")
         return output(False)
+    if step is not None and reserved_calls(c)+1>settings.foundation_call_cap:
+        fail(429,"No remaining local request slots.")
     active=sum(t["status"] in ACTIVE for t in rows)
     for t in rows:
         pending=t["status"]=="pending"
         asr_ready=(t["status"]=="generating" and t["audio_asset"] and not t["transcription_id"])
         if not asr_ready and not (pending and active<m["concurrency"]):
+            continue
+        if approved_step and t["id"]!=approved_step["trial_id"]:
             continue
         p=m["trials"][t["ordinal"]]
         c.execute("SAVEPOINT beta_step")
@@ -564,4 +670,5 @@ def view(c,uid,rid):
     return {"id":rid,"suite_id":r["suite_id"],"workspace_id":r["workspace"],"phase":r["phase"],"status":r["status"],
             "manifest_checksum":r["checksum"],"manifest":m,"max_requests":m["max_requests"],"approved_at":r["approved_at"],
             "created":r["created"],"trials":trials,"summary":summary(trials,r["phase"]),
-            "acoustic_reports":list_for_run(c,uid,rid)}
+            "acoustic_reports":list_for_run(c,uid,rid),
+            "next_supervised_step":supervised_step(c,r,m,trial_rows(c,rid))}

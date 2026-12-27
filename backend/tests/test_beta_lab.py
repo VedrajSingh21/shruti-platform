@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from shruti_backend.beta_lab import service as beta
 from shruti_backend.config import Settings
-from shruti_backend.db import Database
+from shruti_backend.db import Database, digest, dumps
 from shruti_backend.foundation import jobs
 from shruti_backend.foundation.providers import SarvamAdapter
 from shruti_backend.main import create_app
@@ -94,6 +94,8 @@ class BetaLabTest(unittest.TestCase):
             if req.url.path=="/text-to-speech":
                 return httpx.Response(200,json={"audios":[base64.b64encode(wav(len(self.calls))).decode()],"request_id":"fixture-generation"})
             if req.url.path=="/speech-to-text":
+                self.assertIn(b'name="timestamp_granularity"',req.content)
+                self.assertIn(b"\r\n\r\nword\r\n",req.content)
                 self.asr_count+=1
                 text="The count is 10 today." if self.asr_count%2 else "The count is 12 today."
                 return httpx.Response(200,json={"transcript":text,"language_code":"en-IN"})
@@ -224,3 +226,116 @@ class BetaLabTest(unittest.TestCase):
         with self.db.connect() as c:
             self.assertEqual(c.execute("SELECT status FROM beta_runs WHERE id=?",(p["id"],)).fetchone()[0],"partial")
         self.assertEqual(self.calls,[])
+
+
+    def test_supervised_exact_word_pair_with_restart_and_no_unapproved_dispatch(self):
+        suite=self.suite()
+        p=self.plan(suite["id"],supervised=True)
+        path="/beta-lab/runs/"+p["id"]
+        self.assertEqual(p["manifest"]["asr_timestamp_granularity"],"word")
+        self.assertEqual(p["max_requests"],4)
+        self.assertEqual(self.post("/beta-lab/suites/"+suite["id"]+"/plan",{"supervised":True,"concurrency":2}).status_code,422)
+        self.checked(self.post(path+"/approve",self.approval(p)))
+        self.assertFalse(beta.advance_one(self.db,self.settings))
+        self.assertIsNotNone(self.checked(self.get(path))["next_supervised_step"])
+        with self.db.connect() as c:
+            self.assertEqual(jobs.reserved_calls(c),0)
+        self.checked(self.post(path+"/advance",{}))
+        with self.db.connect() as c:
+            self.assertEqual(jobs.reserved_calls(c),0)
+
+        def handler(req):
+            self.calls.append(req.url.path)
+            if req.url.path=="/text-to-speech":
+                return httpx.Response(200,json={"audios":[base64.b64encode(wav(len(self.calls))).decode()]})
+            self.assertEqual(req.url.path,"/speech-to-text")
+            self.assertIn(b'name="timestamp_granularity"',req.content)
+            self.assertIn(b"\r\n\r\nword\r\n",req.content)
+            return httpx.Response(200,json={"transcript":"The count is 10 today.","language_code":"en-IN"})
+
+        for ordinal,operation in enumerate(("speech_generation","speech_recognition",
+                                             "speech_generation","speech_recognition"),1):
+            db=Database(self.settings.database)
+            state=self.checked(self.get(path))
+            step=state["next_supervised_step"]
+            self.assertEqual(step["operation"],operation)
+            self.assertEqual(step["requests"],1)
+            self.assertEqual(len(step["input"]["sha256"]),64)
+            if operation=="speech_recognition":
+                self.assertEqual(step["input"]["asset_id"],next(t["audio_asset"] for t in state["trials"] if t["id"]==step["trial_id"]))
+                self.assertEqual(len(step["input"]["analysis_sha256"]),64)
+            approval={"manifest_checksum":state["manifest_checksum"],"step_checksum":step["step_checksum"],
+                      "confirms_prior_usage_reconciled":True,"confirms_free_credits_and_no_billing":True,
+                      "permits_provider_processing":True}
+            self.assertEqual(self.post(path+"/step",approval,self.b).status_code,404)
+            self.assertEqual(self.post(path+"/step",{**approval,"step_checksum":"0"*64}).status_code,409)
+            self.assertEqual(self.post(path+"/step",{**approval,"confirms_prior_usage_reconciled":False}).status_code,422)
+            out=self.checked(self.post(path+"/step",approval))
+            self.assertIsNone(out["next_supervised_step"])
+            self.assertEqual(self.post(path+"/step",approval).status_code,409)
+            with db.connect() as c:
+                self.assertEqual(jobs.reserved_calls(c),ordinal)
+            self.assertTrue(jobs.process_one(db,self.settings,lambda x:SarvamAdapter(x,httpx.MockTransport(handler),sleep=lambda _:None)))
+            # Only local materialization is automatic; no next request from a
+            # worker tick or the earlier step token (including on restart).
+            for _ in range(20):
+                if reconcile_one(db,self.settings) or reconcile_asr(db,self.settings) or beta.advance_one(db,self.settings):
+                    continue
+                break
+            self.assertFalse(beta.advance_one(db,self.settings))
+            self.assertFalse(jobs.process_one(db,self.settings,lambda x:SarvamAdapter(x,httpx.MockTransport(handler),sleep=lambda _:None)))
+            self.assertEqual(len(self.calls),ordinal)
+            self.assertEqual(self.post(path+"/step",approval).status_code,409)
+            with db.connect() as c:
+                self.assertEqual(jobs.reserved_calls(c),ordinal)
+        result=self.checked(self.get(path))
+        self.assertEqual(result["status"],"completed")
+        self.assertEqual(self.calls,["/text-to-speech","/speech-to-text","/text-to-speech","/speech-to-text"])
+        self.assertTrue(all(t["evidence"]["asr_configuration"]["timestamp_granularity"]=="word" for t in result["trials"]))
+
+    def test_stale_segment_plan_cannot_be_approved_or_dispatch_queued_job(self):
+        suite=self.suite()
+        draft=self.plan(suite["id"],supervised=True)
+        def stale(run):
+            old=dict(run["manifest"])
+            old["protocol"]="shruti-paired-beta-v1"
+            old["asr_timestamp_granularity"]="segment"
+            body=dumps(old);checksum=digest(body)
+            with self.db.connect(write=True) as c:
+                c.execute("UPDATE beta_runs SET manifest=?,checksum=? WHERE id=?",(body,checksum,run["id"]))
+            return {**run,"manifest_checksum":checksum}
+        draft=stale(draft)
+        self.assertEqual(self.post("/beta-lab/runs/"+draft["id"]+"/approve",self.approval(draft)).status_code,409)
+        run=self.plan(suite["id"])
+        path="/beta-lab/runs/"+run["id"]
+        self.checked(self.post(path+"/approve",self.approval(run)))
+        self.assertTrue(beta.advance_one(self.db,self.settings))
+        stale(run)
+        self.assertTrue(beta.advance_one(self.db,self.settings))
+        self.assertEqual(self.checked(self.get(path))["status"],"partial")
+        with self.db.connect() as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM shared_jobs WHERE status='queued'").fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT count(*) FROM shared_jobs WHERE status='cancelled'").fetchone()[0],1)
+
+    def test_supervised_provider_failure_stops_remaining_steps(self):
+        p=self.plan(self.suite()["id"],supervised=True)
+        path="/beta-lab/runs/"+p["id"]
+        r=self.checked(self.post(path+"/approve",self.approval(p)))
+        step=r["next_supervised_step"]
+        self.checked(self.post(path+"/step",{"manifest_checksum":p["manifest_checksum"],"step_checksum":step["step_checksum"],
+                    "confirms_prior_usage_reconciled":True,"confirms_free_credits_and_no_billing":True,"permits_provider_processing":True}))
+        def fail_transport(req):
+            self.calls.append(req.url.path)
+            return httpx.Response(200,json={"audios":[]})
+        self.assertTrue(jobs.process_one(self.db,self.settings,lambda x:SarvamAdapter(x,httpx.MockTransport(fail_transport),sleep=lambda _:None)))
+        for _ in range(20):
+            if reconcile_one(self.db,self.settings) or beta.advance_one(self.db,self.settings):
+                continue
+            break
+        state=self.checked(self.get(path))
+        self.assertEqual(state["status"],"partial")
+        self.assertIsNone(state["next_supervised_step"])
+        self.assertEqual(self.calls,["/text-to-speech"])
+        self.assertFalse(beta.advance_one(self.db,self.settings))
+        with self.db.connect() as c:
+            self.assertEqual(c.execute("SELECT outcome_unknown FROM shared_jobs").fetchone()[0],1)

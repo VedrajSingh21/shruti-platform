@@ -111,6 +111,7 @@ class Plan(Strict):
     pair_keys: list[str] | None = Field(default=None,min_length=1,max_length=20)
     concurrency: int = Field(default=1,ge=1,le=3)
     max_asr_parts_per_trial: int = Field(default=1,ge=1,le=40)
+    supervised: bool = False
 
 
 class Approval(Strict):
@@ -120,6 +121,14 @@ class Approval(Strict):
     confirms_independent_fluent_text_review: Literal[True]
     permits_provider_processing: Literal[True]
     confirms_free_credits_and_no_billing: Literal[True]
+
+
+class StepApproval(Strict):
+    manifest_checksum: Sha
+    step_checksum: Sha
+    confirms_prior_usage_reconciled: Literal[True]
+    confirms_free_credits_and_no_billing: Literal[True]
+    permits_provider_processing: Literal[True]
 
 
 class Review(Strict):

@@ -1,4 +1,4 @@
-# Sarvam Beta Testing Lab (schema v15)
+# Sarvam Beta Testing Lab
 
 Shruti retains private, immutable test designs, actual durable provider jobs and audio, provider-original transcripts, contextual screening and independently attested human listening. It makes no claim about preview model performance or access. Private preview identifiers are represented only by configured aliases.
 
@@ -33,13 +33,31 @@ For evaluator controls, upload or record consented human speech in Audio Library
 6. On a finished screening run, select an eligible pair and plan five fresh confirmation repeats with the same model/speaker settings and suite. New approval required. Report eligible baseline–variant pairs both ways: baseline correct/variant incorrect, baseline incorrect/variant correct. Screened and independently listened counts are separate. The predeclared five-repeat rule is variant >=3 incorrect and baseline <=1 incorrect, with all five pairs independently listened and conclusive; otherwise confirmation is not evaluable. No significance claim. A corrected suite references the prior run checksum and exact pair, preserves expected information and starts a separately approved screening; custom pilot corrections should use an explicit typed-claim suite.
 7. Export JSON or a bounded ZIP with actual retained original media and transcript JSON revisions (up to 100 MiB of original audio, 20 MiB report metadata), checksums and raw outcomes. No placeholder audio, fabricated transcript or missing file is substituted. Workspace authorization applies to every read and export. Data is private and not published automatically.
 
+## Supervised first pilot (four calls maximum)
+
+The private preview must use supervised mode. The same mode is enabled by default in the Beta Lab UI for public-model plans; explicit opt-out remains available for public-model general tests. The primary track requires the actual organizer-authorized preview model; a public-model pair does not establish that acceptance. As of the last verified dashboard, signed account catalogue and organizer guide review, REST entitlement and the applicable private-preview REST rate are **unverified**. The listed HTTP streaming price does not establish REST pricing; the production adapter supports REST JSON WAV, not streaming, so do not substitute a streaming or public-model request.
+
+Only after entitlement, exact rate, balance, no-billing and independent fluent text review are verified, start a clean, backed-up private local session with:
+
+```powershell
+.\.venv\Scripts\python.exe backend\live_acceptance.py beta_screening --requests 4 --production
+```
+
+The launcher reads the ignored local configuration (or hidden inputs) and enables only speech generation/recognition, with four additional cumulative request slots. It rejects pending or unresolved provider dispatches; do not clear or replay a failed request merely to bypass this check. No live request occurs on launcher start. The operator must verify the conservative monetary/credit ceiling against the actual dashboard; the four request slots are not a monetary cap. Do not run other provider tools in this session.
+
+1. In Beta Lab choose the server's public-safe configured model and one entitled Hindi voice. Create **one** brief independently reviewed sentence with one baseline and one meaning-preserving variant, exact quantity binding and identical settings. Choose supervised, concurrency one, max one ASR part per trial, no human recording controls for this initial pilot. Freeze the exact two TTS + two ASR manifest and approve it only after genuine text review, verified rights and credits.
+2. Approval alone reserves no job. `next_supervised_step` displays the exact trial, operation, single request, and checksum. Check prior usage and price on Indus, then authorize that exact step. Wait for actual materialization. The durable worker reconciles but cannot enqueue the next supervised step automatically.
+3. Reconcile actual organization usage and credit balance after the first TTS, then authorize only the matching ASR step. Continue one exact approval at a time for variant TTS and variant ASR. No additional step is enabled while a shared job is queued/running/cancelling. If any operation fails or has an uncertain outcome, stop; the run becomes partial and preserves known evidence. Do not retry blindly. Audio over one ASR chunk is retained; no extra ASR request is authorized.
+4. Newly planned runs use verbatim word timestamps through the shared Saaras adapter. The exact settings are pinned and verified against persisted transcription configuration. Older segment-timing manifests cannot start new dispatch; previously stored completed evidence remains readable. Confirmation requires new screening under the current protocol.
+5. Measure the actual pair locally and separately obtain independent listening in Comparison Lab. The Beta Lab semantic listening endpoint is presently owner-scoped and directly records an attestation, not authenticated independent reviewer identity. It does not satisfy a genuine independent semantic review by itself. No human verdict or confirmed beta finding may be claimed without real listening evidence. Never fabricate a defect.
+
 ## API
 
 All routes under /api/v1/beta-lab require authenticated workspace ownership:
 
 - GET /configuration, GET /suites, POST /suites, POST /suites/csv, POST /suites/pilot
 - GET /suites/{id}, POST /suites/{id}/plan
-- GET /runs/{id}, POST /runs/{id}/approve, POST /runs/{id}/advance, POST /runs/{id}/cancel
+- GET /runs/{id}, POST /runs/{id}/approve, POST /runs/{id}/advance (local reconciliation for supervised runs), POST /runs/{id}/step (requires exact current step and manifest checksums plus fresh attestations), POST /runs/{id}/cancel
 - POST /runs/{id}/trials/{trial_id}/review, POST /runs/{id}/correction
 - GET /runs/{id}/report, GET /runs/{id}/export
 
