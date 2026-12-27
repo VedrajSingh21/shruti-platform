@@ -33,7 +33,7 @@ Uploads max 16 MiB, 60 seconds, 8–48 kHz mono/stereo integer PCM. 200 recordin
 
 ## Private provider settings (optional)
 
-Set exact organizer-authorized identifiers and key server-side, never in version control. Use a local shell/environment secret mechanism. Environment names are in `.env.example`; this file is a template, **not loaded automatically**.
+Set exact organizer-authorized identifiers and key server-side, never in version control. Use a local shell/environment secret mechanism. Environment names are in `.env.example`; this file is a template, **not loaded automatically**. The backend reads a separate Git-ignored repository-root `.env` if present; keep keys server-only.
 
 Set `SHRUTI_ENABLE_LIVE=1`, `SHRUTI_LIVE_OWNER=github:<numeric GitHub ID>` (or `local:<local email>`, or `account:<exact internal account ID>` from the signed-in session for Google OAuth), and the private TTS model, voice and key. The server only permits the explicitly enabled local origin; it reserves two TTS and two ASR calls per pair before execution and never retries. The default lifetime caps are two each. Confirm actual free hackathon credit and no billing liability before enabling or running. Current implementation supports reviewed fictional Hindi neutral pairs only.
 
@@ -273,7 +273,7 @@ The Research Agent's evidence ledger also exposes metadata-only diagnostic class
 
 ## Newsroom API (schema v6)
 
-See [the newsroom API and workflow](../docs/NEWSROOM_API.md) for exact source, editor approvals, versioned scripts, audio, review, corrections, invitations and private releases. The newsroom has no live provider calls; existing research controls remain separate.
+See [the newsroom API and workflow](../docs/NEWSROOM_API.md) for exact source, editor approvals, versioned scripts, audio, review, corrections, invitations and private releases. The initial ledger has no automatic provider calls; schema v12 adds explicitly gated edition and intelligence jobs. Existing research controls remain separate.
 
 ## Shared foundation (schema v7)
 
@@ -294,3 +294,7 @@ See [the production Voice Studio guide](../docs/VOICE_STUDIO.md) for scripts, ge
 ## Schema v11 — Transcription and subtitles
 
 See [Transcription guide](../docs/TRANSCRIPTION.md) for durable Saaras chunk/batch jobs, versioned transcripts and actual timestamp exports. Live Saaras access remains unverified.
+
+## Schema v12 — Editorial source and language production
+
+See [Story import](../docs/NEWSROOM_INGESTION.md), [Editorial intelligence](../docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](../docs/MULTILINGUAL_PRODUCTION.md). These use immutable story/source versions, reviewed claim evidence, and the shared provider ledger. Real access remains pending.
