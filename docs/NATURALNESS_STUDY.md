@@ -4,6 +4,8 @@ Status: **actual limited descriptive acoustic evidence; controlled perceptual st
 
 **Evidence update:** the [external public-model pilot](EXTERNAL_PROVIDER_PILOT.md) provided two real synthesized samples for local signal analysis. Later direct acceptance produced two actual public-model recordings and a private consented reference comparison, private measured reference profile and versioned dataset. The actual technical gain derivative retained its original; prepared anonymous listening copies have no independent preference verdict. The reference recording environment and content were not independently matched. Candidate breath detections remain experimental; no human breath annotation, validated quality score or improvement conclusion follows. [Direct acceptance](DIRECT_PROVIDER_ACCEPTANCE.md) records public-safe evidence. Reference audio, participant-specific details and private measurements are not published.
 
+**Later semantic screen:** a separately authorized real Saaras request transcribed the actual synthesized-speech technical gain derivative. Its provider-original transcript text matched the original exactly, with two returned cues in each, and a measured comparison and PDF report were retained privately. This is evidence of agreement under one ASR screen, not proof of identical meaning, independently confirmed preference or a justified delivery correction. The original-versus-derivative masked invitation remains unclaimed; no human listening verdict is recorded.
+
 ## Question and predeclared end points
 
 Does a carefully chosen, explicitly listened-to pause/breath-like region edit improve perceived listening comfort or naturalness **without changing approved journalistic information**?
