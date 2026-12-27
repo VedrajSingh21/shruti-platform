@@ -618,6 +618,73 @@ class NewsroomTest(unittest.TestCase):
         self.assertEqual(self.get("outsider", self.base + "/audit").status_code, 404)
         self.assertFalse(self.get("owner", self.base + "/release-plan").json()["ready"])
 
+    def test_schema12_archive_boundary_and_actual_v11_upgrade(self):
+        import sqlite3
+
+        initial = self.create()
+        self.grant("editor", "editor")
+        # This disposable fixture contains a real existing story and memberships.
+        # Remove only the new empty v12 tables to simulate the prior schema.
+        with sqlite3.connect(self.path) as c:
+            c.execute("PRAGMA foreign_keys=OFF")
+            tables = c.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'news_ingestion_%' OR name LIKE 'news_intel_%' OR name LIKE 'news_edition%')"
+            ).fetchall()
+            for (name,) in tables:
+                c.execute('DROP TABLE "' + name + '"')
+            c.execute("PRAGMA user_version=11")
+        Database(self.path)
+        with self.app.state.db.connect() as c:
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 12)
+            self.assertEqual(c.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertEqual(
+                c.execute("SELECT count(*) FROM news_sources").fetchone()[0], 1
+            )
+        self.assertEqual(
+            self.post(
+                "editor", self.base + "/archive", {"archived": True, "confirm": True}
+            ).status_code,
+            403,
+        )
+        self.assert_ok(
+            self.post(
+                "owner", self.base + "/archive", {"archived": True, "confirm": True}
+            )
+        )
+        self.assertTrue(self.get("editor", self.base).json()["archived"])
+        self.assertEqual(
+            self.post(
+                "owner",
+                self.base + "/sources/approve",
+                {
+                    "version": 1,
+                    "checksum": initial["source"]["checksum"],
+                    "confirms_approved_source_and_claims": True,
+                },
+            ).status_code,
+            409,
+        )
+        self.assertEqual(self.get("outsider", self.base).status_code, 404)
+        members = self.assert_ok(self.get("owner", self.base + "/members"))
+        editor_id = next(
+            m["user_id"] for m in members["members"] if m["role"] == "editor"
+        )
+        self.assert_ok(
+            self.post(
+                "owner",
+                self.base + "/members/" + editor_id + "/revoke",
+                {"confirm": True},
+            )
+        )
+        self.assertEqual(self.get("editor", self.base).status_code, 404)
+        self.assert_ok(
+            self.post(
+                "owner", self.base + "/archive", {"archived": False, "confirm": True}
+            )
+        )
+        self.assertFalse(self.get("owner", self.base).json()["archived"])
+        self.approve_source(initial["source"])
+
     def test_corrupt_bytes_block_release_and_schema6_migration(self):
         initial = self.create()
         self.approve_source(initial["source"])
@@ -629,7 +696,7 @@ class NewsroomTest(unittest.TestCase):
             c.execute("PRAGMA user_version=5")
         Database(self.path)
         with self.app.state.db.connect() as c:
-            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 11)
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], 12)
             self.assertEqual(
                 c.execute("SELECT count(*) FROM news_stories").fetchone()[0], 1
             )
