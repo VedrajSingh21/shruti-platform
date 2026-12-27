@@ -6,7 +6,7 @@ existing API service boundaries and versioned private records are preserved.
 
 ## Later actual browser route smoke
 
-A separate Windows QA smoke covered 29 desktop routes and 12 mobile routes (41 checks), all HTTP 200 with no API or page errors. This is not exhaustive input/control or accessibility testing. Populated Audio Library and Voice Studio originally overflowed a 390px mobile viewport. [PR #25](https://github.com/VedrajSingh21/shruti-platform/pull/25) constrains native controls and wrapping without hiding/removing functionality; an isolated local production build/retest recorded zero overflow in both at 390px. CI and merge remained pending at this audit. The added test uses locally generated fixture media only in its disposable test context. No live provider request was needed for these checks.
+A separate Windows QA smoke covered 29 desktop routes and 12 mobile routes (41 checks), all HTTP 200 with no API or page errors. This is not exhaustive input/control or accessibility testing. Populated Audio Library and Voice Studio originally overflowed a 390px mobile viewport. [PR #25](https://github.com/VedrajSingh21/shruti-platform/pull/25) constrains native controls and wrapping without hiding/removing functionality; an isolated local production build/retest recorded zero overflow in both at 390px. The PR subsequently merged at `27f6d26711cd4774e3a341e39175623781fb05e5` after [both platform CI jobs](https://github.com/VedrajSingh21/shruti-platform/actions/runs/52130661513) passed, including its populated-route regression in the Linux browser suite. The added test uses locally generated fixture media only in its disposable test context. No live provider request was needed for these checks.
 
 ## Changes
 

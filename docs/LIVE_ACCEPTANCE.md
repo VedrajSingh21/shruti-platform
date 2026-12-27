@@ -17,6 +17,8 @@ on Discord for final submission. Use the authorized participant's actual Luma
 email and keep the organizer's private preview documentation and identifiers
 out of public materials. Refer to **Sarvam's latest TTS model** publicly.
 
+For closing-day evidence packaging and submission, see the [hackathon checklist](HACKATHON_SUBMISSION_CHECKLIST.md). The public-model pair plan is prepared but unapproved/unexecuted. The current beta-specific prerequisites are confirmed eligibility, exact supported settings and applicable REST/streaming mode/rate, with independently verified free credits and no billing liability. Previously retained actual narration/ASR and source-correction artifacts should be reused; do not spend credits solely to repeat the already verified checks.
+
 ## Before any dispatch
 
 1. Connect the secure operator environment; keep the API key in the ignored

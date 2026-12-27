@@ -2,6 +2,8 @@
 
 Shruti is one private local workspace, not a hosted public upload service. The Next.js client owns presentation; FastAPI owns authentication, validation, analysis, provider access and data persistence.
 
+**Validated scope:** the shared provider paths are directly exercised for public TTS, ASR, Translate, 105B and Document AI; see [acceptance evidence](DIRECT_PROVIDER_ACCEPTANCE.md). The current production workflow binds generation and word-timed ASR to immutable source/script and exact job approval; the editorial agent reuses the same plan/dispatch contract. [PR #24](https://github.com/VedrajSingh21/shruti-platform/pull/24) completed this alignment in local tests and Windows/Linux CI. Human release authorization and hosted authentication remain separate boundaries. The private beta is not established by public-model acceptance.
+
 | Path | Responsibility |
 | --- | --- |
 | `frontend/src/app/` | App Router landing, dashboard, Studio, Hub, labs, reports and sign-in pages |
