@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, AudioWaveform, FileText, GitCompare, Languages, ShieldCheck, Headphones, BookOpen } from "lucide-react";
 import { TopNavbar } from "@/components/top-navbar";
 import { HeroBirdScene } from "@/components/hero-bird-scene";
+import { WorkflowStart } from "@/components/workflow-start";
 import { MynaLogo } from "@/components/myna-logo";
 
 const stages = [
@@ -25,20 +26,22 @@ export function LandingExperience() {
             <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-[#625A50]">Create multilingual news audio, review what is actually spoken, and keep every edition connected to the reporting behind it.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/dashboard" className="inline-flex items-center gap-3 rounded-lg bg-[#75492F] px-5 py-3.5 font-medium text-white hover:bg-[#633D28]">Open newsroom <ArrowRight className="h-4 w-4"/></Link>
-              <Link href="/#workflow" className="inline-flex items-center gap-2 rounded-lg border border-[#9C8E7E] px-5 py-3.5 font-medium hover:bg-[#EFE8DC]">See how it works</Link>
+              <Link href="/labs/anatomy" className="inline-flex items-center gap-2 rounded-lg border border-[#9C8E7E] px-5 py-3.5 font-medium hover:bg-[#EFE8DC]">Inspect recordings <AudioWaveform className="h-4 w-4"/></Link>
             </div>
           </div>
           <div className="lg:col-span-6"><HeroBirdScene /></div>
         </div>
       </section>
+      <div className="mx-auto max-w-[1440px] px-6 py-8 lg:px-14"><WorkflowStart/></div>
       <section id="workflow" className="border-b border-[#D8CEC0] bg-[#FFFDFA] scroll-mt-20">
         <div className="mx-auto max-w-[1440px] px-6 py-12 lg:px-14">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div><h2 className="font-serif-editorial text-4xl font-semibold tracking-tight">From reporting to listening.</h2><p className="mt-2 text-[#625A50]">One story, a connected editorial workflow.</p></div>
             <Link href="/dashboard" className="flex items-center gap-2 text-sm font-semibold text-[#75492F] hover:underline">Try the workspace <ArrowRight className="h-4 w-4"/></Link>
           </div>
-          <div className="grid gap-px overflow-hidden rounded-xl border border-[#D8CEC0] bg-[#D8CEC0] sm:grid-cols-2 lg:grid-cols-4">
-            {stages.map(({icon:Icon,title,text})=><article key={title} className="bg-[#FFFDFA] p-6"><Icon className="mb-8 h-7 w-7 text-[#986443]"/><h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm leading-relaxed text-[#625A50]">{text}</p></article>)}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <article className="rounded-xl border border-[#D8CEC0] bg-[#FFFDFA] p-6 space-y-4"><p className="text-xs font-semibold uppercase tracking-widest text-[#75492F]">Editorial correctness</p><h3 className="font-serif-editorial text-2xl font-semibold">Preserve what was reported.</h3><ol className="grid grid-cols-2 gap-3 text-sm text-[#625A50] sm:grid-cols-4">{stages.map(({icon:Icon,title,text})=><li key={title}><Icon aria-hidden="true" className="mb-3 h-6 w-6 text-[#986443]"/><strong className="block text-[#292923]">{title}</strong><p className="mt-1 text-xs">{text}</p></li>)}</ol><Link href="/dashboard" className="inline-flex gap-2 font-semibold text-[#75492F] underline">Open newsroom <ArrowRight className="h-4 w-4"/></Link></article>
+            <article className="rounded-xl border border-[#D8CEC0] bg-[#FFFDFA] p-6 space-y-4"><p className="text-xs font-semibold uppercase tracking-widest text-[#75492F]">Acoustic production</p><h3 className="font-serif-editorial text-2xl font-semibold">Listen deeper to the recording.</h3><ol className="grid grid-cols-2 gap-3 text-sm text-[#625A50] sm:grid-cols-4">{[{icon:AudioWaveform,title:"Inspect",text:"Measure waveform, pitch, loudness and pause candidates."},{icon:GitCompare,title:"Compare",text:"Compare exact stored recordings, not generated scores."},{icon:Headphones,title:"Refine & listen",text:"Choose an interval, preview an actual edit and listen."},{icon:ShieldCheck,title:"Verify & save",text:"Retain versions, annotations and review evidence."}].map(({icon:Icon,title,text})=><li key={title}><Icon aria-hidden="true" className="mb-3 h-6 w-6 text-[#986443]"/><strong className="block text-[#292923]">{title}</strong><p className="mt-1 text-xs">{text}</p></li>)}</ol><Link href="/labs/anatomy" className="inline-flex gap-2 font-semibold text-[#75492F] underline">Open Voice Anatomy <ArrowRight className="h-4 w-4"/></Link></article>
           </div>
         </div>
       </section>

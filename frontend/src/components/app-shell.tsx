@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowLeft,
+  ChevronDown,
   AudioWaveform,
   Headphones,
   BookOpen,
@@ -24,6 +26,7 @@ import {
 import { MynaLogo } from "./myna-logo";
 import { AccountControl } from "./account-control";
 import { cn } from "@/lib/utils";
+import {readStoryContext,storyReturn,withStoryContext,type StoryContext} from "@/lib/workflow-navigation";
 
 interface DockItem {
   label: string;
@@ -32,47 +35,21 @@ interface DockItem {
   matchPrefixes: string[];
 }
 
-const DOCK_ITEMS: DockItem[] = [
+const PRIMARY_ITEMS: DockItem[] = [
+  { label: "Newsroom", href: "/dashboard", icon: Newspaper, matchPrefixes: ["/dashboard"] },
+  { label: "Studio", href: "/studio", icon: Mic, matchPrefixes: ["/studio"] },
   { label: "Library", href: "/library", icon: Headphones, matchPrefixes: ["/library", "/transcription"] },
   { label: "Verify", href: "/verification", icon: ShieldCheck, matchPrefixes: ["/verification"] },
+];
+const ADVANCED_ITEMS: DockItem[] = [
+  { label: "Anatomy", href: "/labs/anatomy", icon: AudioWaveform, matchPrefixes: ["/labs/anatomy"] },
+  { label: "Compare", href: "/labs/comparison", icon: GitCompare, matchPrefixes: ["/labs/comparison"] },
   { label: "Refine", href: "/refinement", icon: Scissors, matchPrefixes: ["/refinement"] },
-  { label: "Newsroom", href: "/dashboard", icon: Newspaper, matchPrefixes: ["/dashboard", "/newsroom"] },
-  {
-    label: "Hub",
-    href: "/hub/datasets",
-    icon: Layers,
-    matchPrefixes: ["/hub"],
-  },
-  {
-    label: "Studio",
-    href: "/studio",
-    icon: Mic,
-    matchPrefixes: ["/studio"],
-  },
-  {
-    label: "Anatomy",
-    href: "/labs/anatomy",
-    icon: AudioWaveform,
-    matchPrefixes: ["/labs/anatomy"],
-  },
-  {
-    label: "Test",
-    href: "/labs/stress",
-    icon: FlaskConical,
-    matchPrefixes: ["/labs/stress", "/labs/beta"],
-  },
-  {
-    label: "Compare",
-    href: "/labs/comparison",
-    icon: GitCompare,
-    matchPrefixes: ["/labs/comparison"],
-  },
-  {
-    label: "Experiments",
-    href: "/hub/experiments",
-    icon: Share2,
-    matchPrefixes: ["/hub/experiments"],
-  },
+  { label: "Profiles", href: "/hub/profiles", icon: Headphones, matchPrefixes: ["/hub/profiles"] },
+  { label: "Atlas", href: "/hub/datasets", icon: Layers, matchPrefixes: ["/hub/datasets", "/hub/models", "/hub/benchmarks", "/hub/projects"] },
+  { label: "Beta Lab", href: "/labs/beta", icon: FlaskConical, matchPrefixes: ["/labs/stress", "/labs/beta"] },
+  { label: "Agent", href: "/hub/editorial-agent", icon: Share2, matchPrefixes: ["/hub/editorial-agent", "/hub/agent"] },
+  { label: "Experiments", href: "/hub/experiments", icon: Share2, matchPrefixes: ["/hub/experiments"] },
 ];
 
 const DOCK_BOTTOM: DockItem[] = [
@@ -141,6 +118,13 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [advancedOpen,setAdvancedOpen]=useState(()=>ADVANCED_ITEMS.some(item=>item.matchPrefixes.some(p=>pathname.startsWith(p))));
+  const [context,setContext]=useState<StoryContext|null>(null);
+  const reduced=useReducedMotion();
+  const dockTrigger=useRef<HTMLButtonElement>(null),closeDock=useRef<HTMLButtonElement>(null),dockDialog=useRef<HTMLDivElement>(null);
+  useEffect(()=>{const frame=requestAnimationFrame(()=>setContext(readStoryContext(new URLSearchParams(window.location.search))));return()=>cancelAnimationFrame(frame);},[pathname]);
+  useEffect(()=>{if(!mobileOpen)return;closeDock.current?.focus();const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape"){setMobileOpen(false);dockTrigger.current?.focus();}else if(event.key==="Tab"){const items=Array.from(dockDialog.current?.querySelectorAll<HTMLElement>("a[href],button")||[]),first=items[0],last=items.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}};document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey);},[mobileOpen]);
+  const navLink=(item:DockItem)=>{const Icon=item.icon,active=item.matchPrefixes.some(p=>pathname.startsWith(p));return <Link key={item.href} href={context&&!pathname.startsWith("/dashboard")?withStoryContext(item.href,context):item.href} aria-current={active?"page":undefined} aria-label={item.label} onClick={()=>setMobileOpen(false)} className={cn("relative flex w-full flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition-colors focus-visible:outline-[#E4B343]",active?"bg-[#2F2D27] text-[#E4B343]":"text-[#C5BDB0] hover:bg-[#2A2822] hover:text-[#F5F0E7]")}>{active&&<span aria-hidden="true" className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[#E4B343]"/>}<Icon aria-hidden="true" className="h-[18px] w-[18px]"/><span>{item.label}</span></Link>;};
   const ctx = getHeaderContext(pathname);
 
   const railContent = (
@@ -156,37 +140,11 @@ export function AppShell({
           <MynaLogo variant="dark" size={32} />
         </Link>
 
-        {/* Primary Rail */}
         <nav className="flex w-full flex-col items-center gap-1 px-1.5" aria-label="Workspace dock">
-          {DOCK_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/hub/experiments"
-                ? pathname.startsWith("/hub/experiments")
-                : item.href === "/hub/datasets"
-                ? pathname.startsWith("/hub") && !pathname.startsWith("/hub/experiments")
-                : item.matchPrefixes.some((p) => pathname.startsWith(p));
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "relative flex w-full flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition-colors",
-                  active
-                    ? "bg-[#2F2D27] text-[#E4B343]"
-                    : "text-[#C5BDB0] hover:bg-[#2A2822] hover:text-[#F5F0E7]"
-                )}
-              >
-                {active && (
-                  <span className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[#E4B343]" />
-                )}
-                <Icon className="h-[18px] w-[18px]" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+          {PRIMARY_ITEMS.map(navLink)}
+          <div className="my-2 h-px w-full bg-[#48463E]" aria-hidden="true"/>
+          <button type="button" aria-expanded={advancedOpen} onClick={()=>setAdvancedOpen(v=>!v)} className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium text-[#C5BDB0] hover:text-[#F5F0E7] focus-visible:outline-[#E4B343]"><Layers aria-hidden="true" className="h-[18px] w-[18px]"/><span>Advanced</span><ChevronDown aria-hidden="true" className={cn("h-3 w-3",advancedOpen&&"rotate-180")}/></button>
+          {advancedOpen&&<div className="flex w-full flex-col items-center gap-1" aria-label="Advanced tools">{ADVANCED_ITEMS.map(navLink)}</div>}
         </nav>
       </div>
 
@@ -230,9 +188,10 @@ export function AppShell({
             className="fixed inset-0 bg-[#201F1B]/45 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 w-[96px] bg-[#201F1B]">
+          <div ref={dockDialog} role="dialog" aria-modal="true" aria-label="Mobile workspace navigation" className="relative z-10 w-[96px] bg-[#201F1B]">
             <button
-              onClick={() => setMobileOpen(false)}
+              ref={closeDock}
+              onClick={() => {setMobileOpen(false);dockTrigger.current?.focus();}}
               className="absolute -right-10 top-3 rounded-lg bg-[#201F1B] p-2 text-[#F5F0E7]"
               aria-label="Close dock"
             >
@@ -250,6 +209,8 @@ export function AppShell({
           <div className="flex items-center gap-3">
             <button
               type="button"
+              ref={dockTrigger}
+              aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] text-[#292923] lg:hidden cursor-pointer"
               aria-label="Open dock"
@@ -275,7 +236,7 @@ export function AppShell({
               return (
                 <Link
                   key={tab.href}
-                  href={tab.href}
+                  href={context&&!pathname.startsWith("/dashboard")?withStoryContext(tab.href,context):tab.href}
                   className={cn(
                     "relative px-3 py-1.5 text-[13px] font-medium transition-colors",
                     active
@@ -296,10 +257,11 @@ export function AppShell({
           <div className="flex items-center gap-2.5">
             <Link
               href="/hub/datasets"
+              aria-label="Search private resources in Speech Atlas"
               className="hidden items-center gap-2 rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] px-3 py-1.5 text-xs text-[#70675C] hover:border-[#9C8E7E] sm:inline-flex"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Search SHRUTI...</span>
+              <span>Search resources</span>
             </Link>
             <a
               href="https://github.com/VedrajSingh21/shruti-platform"
@@ -320,11 +282,12 @@ export function AppShell({
         <div className="flex min-w-0 flex-1 flex-col xl:flex-row">
           <motion.main
             key={pathname}
-            initial={{ opacity: 0, y: 6 }}
+            initial={reduced?false:{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22 }}
+            transition={{ duration: reduced?0:0.22 }}
             className="min-w-0 flex-1 px-4 py-6 sm:px-8"
           >
+            {context&&!pathname.startsWith("/dashboard")&&<div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D8CEC0] bg-[#FFFDFA] p-3 text-xs"><Link className="inline-flex items-center gap-2 font-semibold text-[#75492F] underline" href={storyReturn(context)}><ArrowLeft aria-hidden="true" className="h-4 w-4"/> Return to the source story</Link><span className="text-[#625A50]">Tool actions do not change editorial approvals automatically.</span></div>}
             {children}
           </motion.main>
 

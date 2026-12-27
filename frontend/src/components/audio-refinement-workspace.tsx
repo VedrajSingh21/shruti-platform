@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {api} from "@/lib/api";
 import {audioURL,type LibraryAsset,duration} from "@/lib/audio-library";
+import {readStoryContext,withStoryContext,type StoryContext} from "@/lib/workflow-navigation";
 import {LibraryPicker} from "@/components/library-picker";
 import {Button,Card} from "@/components/ui/primitives";
 
@@ -36,6 +37,8 @@ const wholeOps:Operation[]=["join","speed","loudness_normalize"];
 function errorText(e:unknown){return e instanceof Error?e.message:"Request failed.";}
 
 export function AudioRefinementWorkspace({assetId,startMs,endMs}:{assetId?:string;startMs?:number;endMs?:number}={}){
+  const [context,setContext]=useState<StoryContext|null>(null);
+  useEffect(()=>{const frame=requestAnimationFrame(()=>setContext(readStoryContext(new URLSearchParams(window.location.search))));return()=>cancelAnimationFrame(frame);},[]);
   const [asset,setAsset]=useState<LibraryAsset|null>(null);
   const [second,setSecond]=useState<LibraryAsset|null>(null);
   const [wave,setWave]=useState<Waveform|null>(null);
@@ -142,7 +145,7 @@ export function AudioRefinementWorkspace({assetId,startMs,endMs}:{assetId?:strin
         <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!canEdit||busy} onClick={()=>void run(makePreview)}>Preview actual processed audio</Button><Button variant="primary" disabled={!preview||!canEdit||busy} onClick={()=>void run(save)}>Save new version{op==="split"?"s":""}</Button></div>
         {preview&&<div className="space-y-2"><p className="text-xs">Unsaved actual preview · {preview.duration} ms · {preview.sha.slice(0,12)}…{preview.parts>1?" · split part "+(preview.part+1):""}</p><p className="text-xs">Actual PCM RMS: {preview.rms==="None"?"Silent":preview.rms+" dBFS"} · Peak: {preview.peak==="None"?"Silent":preview.peak+" dBFS"} · Full-scale samples: {preview.fullScale}</p><audio controls className="w-full" aria-label="Processed preview" src={preview.url}/><a className="underline text-xs" href={preview.url} download="shruti-edited-preview.wav">Download unsaved preview</a></div>}
       </Card>
-      {outputs.length>0&&<Card className="p-5 space-y-3"><h2 className="font-semibold">Saved edited recordings</h2>{outputs.map(a=><div key={a.id} className="space-y-2 border rounded-lg p-3"><p className="text-xs font-semibold">{a.display_name} · v{a.version} · {a.duration_ms} ms</p><audio controls className="w-full" src={audioURL(a.id)+"?original=true"} aria-label="Saved edited recording"/><div className="flex flex-wrap gap-3 text-xs underline"><a href={audioURL(a.id,"download")}>Download processed file</a><Link href={"/labs/anatomy?asset="+a.id}>Reanalyze in Anatomy</Link><Link href={"/labs/comparison?asset="+asset.id+"&assetB="+a.id}>Compare before and after</Link><Link href={"/transcription?asset="+a.id}>Transcribe edited audio</Link><Link href={"/verification?asset="+a.id}>Verify speech</Link><button onClick={()=>void run(()=>load(a))}>Continue editing this version</button></div></div>)}</Card>}
+      {outputs.length>0&&<Card className="p-5 space-y-3"><h2 className="font-semibold">Saved edited recordings</h2>{outputs.map(a=><div key={a.id} className="space-y-2 border rounded-lg p-3"><p className="text-xs font-semibold">{a.display_name} · v{a.version} · {a.duration_ms} ms</p><audio controls className="w-full" src={audioURL(a.id)+"?original=true"} aria-label="Saved edited recording"/><div className="flex flex-wrap gap-3 text-xs underline"><a href={audioURL(a.id,"download")}>Download processed file</a><Link href={withStoryContext("/labs/anatomy?asset="+a.id,context)}>Reanalyze in Anatomy</Link><Link href={withStoryContext("/labs/comparison?asset="+asset.id+"&assetB="+a.id,context)}>Compare before and after</Link><Link href={withStoryContext("/transcription?asset="+a.id,context)}>Transcribe edited audio</Link><Link href={withStoryContext("/verification?asset="+a.id,context)}>Verify speech</Link><button onClick={()=>void run(()=>load(a))}>Continue editing this version</button></div></div>)}</Card>}
       <Card className="p-5 space-y-3"><h2 className="font-semibold">Version history · undo/redo</h2><p className="text-xs">Restore any earlier or later retained version as a new derivative. No file or operation is overwritten.</p>
         {versions.map(v=><div className="flex flex-wrap justify-between items-center gap-2 text-xs border-b py-2" key={v.id}><span>v{v.version} · {v.display_name}</span><div className="flex gap-2"><a className="underline" href={audioURL(v.id,"download")}>Download</a><Button variant="outline" size="sm" disabled={busy||v.id===asset.id||!rights||!disclose} onClick={()=>void run(()=>restore(v.id))}>Restore version</Button></div></div>)}
         <h3 className="font-semibold text-sm">Audit operations</h3>{history?.operations.map(o=><div key={o.id} className="text-xs border rounded-lg p-2"><p>{o.operation.replaceAll("_"," ")} · {o.created}</p><p>{o.inputs.length} pinned input(s) → {o.outputs.length} recorded outputs · {o.algorithm}</p></div>)}
