@@ -24,7 +24,15 @@ def fail(status, message):
     raise HTTPException(status, message)
 
 
-def access(c, uid, sid, roles=None):
+def is_archived(c, sid):
+    return bool(
+        c.execute(
+            "SELECT 1 FROM news_ingestion_archive WHERE story=?", (sid,)
+        ).fetchone()
+    )
+
+
+def access(c, uid, sid, roles=None, *, mutable=True):
     row = c.execute("SELECT * FROM news_stories WHERE id=?", (sid,)).fetchone()
     if not row:
         fail(404, "Story not found.")
@@ -38,6 +46,8 @@ def access(c, uid, sid, roles=None):
         fail(404, "Story not found.")
     if roles and role not in roles:
         fail(403, "This editorial role cannot perform that action.")
+    if roles and mutable and is_archived(c, sid):
+        fail(409, "Story is archived; restore it before editing.")
     return row, role
 
 
@@ -105,6 +115,7 @@ def story_summary(c, row, role):
         "target_languages": json.loads(row["target_languages"]),
         "current_version": row["current_version"],
         "source_approved": source["approved"],
+        "archived": is_archived(c, row["id"]),
         "role": role,
         "created": row["created"],
         "updated": row["updated"],
@@ -480,6 +491,8 @@ def claim_invite(c, uid, code):
     if not invite or invite["claimed_by"] is not None:
         fail(404, "Invitation unavailable.")
     sid = invite["story"]
+    if is_archived(c, sid):
+        fail(409, "Story is archived; invitation is unavailable until restored.")
     story = c.execute("SELECT owner FROM news_stories WHERE id=?", (sid,)).fetchone()
     if (
         story["owner"] == uid
@@ -504,7 +517,7 @@ def claim_invite(c, uid, code):
 
 
 def revoke_member(c, uid, sid, member):
-    access(c, uid, sid, {"owner"})
+    access(c, uid, sid, {"owner"}, mutable=False)
     if not c.execute(
         "DELETE FROM news_members WHERE story=? AND user_id=?", (sid, member)
     ).rowcount:

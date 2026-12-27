@@ -44,11 +44,12 @@ def db(request):
 @router.get("/capabilities")
 def capabilities():
     return {
-        "schema_version": 9,
+        "schema_version": 12,
         "mode": "private_editorial_workspace",
-        "provider_calls": 0,
-        "source_intelligence": "manual claims and limited numeric candidates; provider model not integrated yet",
-        "narration": "attach rights-attested stored recordings; provider generation not integrated yet",
+        "provider_calls": 0,  # Capability discovery itself never dispatches.
+        "provider_access": "explicit gated shared jobs only",
+        "source_intelligence": "source-linked deterministic candidates and gated 105B suggestions; editor review required",
+        "narration": "attached recordings and gated real provider edition generation",
         "verification": "literal/numeric screens plus editorial listening",
         "publication": "private versioned release packages only",
         "scope": "Source fidelity, not independent truth verification.",
@@ -297,7 +298,7 @@ def claim(body: ClaimInvite, request: Request, user=User):
 @router.get("/stories/{sid}/members")
 def members(sid: str, request: Request, user=User):
     with db(request).connect() as c:
-        svc.access(c, user["id"], sid, {"owner"})
+        svc.access(c, user["id"], sid, {"owner"}, mutable=False)
         rows = c.execute(
             "SELECT user_id,role,created FROM news_members WHERE story=? ORDER BY created,user_id",
             (sid,),
@@ -321,7 +322,7 @@ def revoke(sid: str, member: str, body: Confirm, request: Request, user=User):
 @router.post("/stories/{sid}/invites/{iid}/revoke")
 def revoke_invite(sid: str, iid: str, body: Confirm, request: Request, user=User):
     with db(request).connect(write=True) as c:
-        svc.access(c, user["id"], sid, {"owner"})
+        svc.access(c, user["id"], sid, {"owner"}, mutable=False)
         if not c.execute(
             "UPDATE news_invites SET revoked=1 WHERE story=? AND id=? AND claimed_by IS NULL",
             (sid, iid),
@@ -412,7 +413,9 @@ def release_audio(sid: str, rid: str, language: str, request: Request, user=User
     try:
         with db(request).connect() as c:
             c.execute("BEGIN")
-            story, _ = svc.access(c, user["id"], sid, {"owner", "editor"})
+            story, _ = svc.access(
+                c, user["id"], sid, {"owner", "editor"}, mutable=False
+            )
             raw = prod.release_audio(c, story, prod.get_release(c, sid, rid), language)
         return Response(
             raw,

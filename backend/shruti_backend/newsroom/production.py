@@ -18,6 +18,7 @@ from .service import (
     fail,
     get_source,
     get_variant,
+    is_archived,
     latest_asset,
     script_approval,
     segment_digest,
@@ -689,6 +690,7 @@ def story_detail(c, uid, sid):
     return {
         "id": sid,
         "role": role,
+        "archived": is_archived(c, sid),
         "source": source,
         "target_languages": json.loads(story["target_languages"]),
         "variants": variants,
