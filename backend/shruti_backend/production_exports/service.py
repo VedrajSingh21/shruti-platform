@@ -24,7 +24,7 @@ from ..newsroom import editions, production, service as news
 from ..speech_verification import service as verification
 from ..studio import service as studio
 from ..transcription import versions as tx
-from . import media
+from . import media, pdf_report
 from .contracts import Export, Release
 
 SLOT = threading.BoundedSemaphore(1)
@@ -82,6 +82,8 @@ def document(value, fmt, text=None):
         # JSON fenced evidence; escape raw backticks and markdown/HTML markup.
         safe = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False).replace("`","\\u0060").replace("<","\\u003c").replace(">","\\u003e")
         raw, mime = txt("# Shruti private evidence\n\n" + private_scope() + "\n\n```json\n" + safe + "\n```"), "text/markdown"
+    elif fmt == "pdf":
+        raw, mime = pdf_report.render(value, private_scope()), "application/pdf"
     elif fmt == "csv":
         buffer = io.StringIO(newline="")
         w = csv.writer(buffer)
@@ -149,6 +151,17 @@ def generated_edition(c, uid, story, source, lang):
         ).fetchone()
         if not review or review["request"]!=latest["request"] or review["decision"]!="approved" or review["audio_checksum"]!=ar["checksum"] or review["transcript_checksum"]!=v["transcript_checksum"]:
             fail(409,"Latest exact audio and actual transcription require approved listening review.")
+        if review["reviewer"] == uid or not c.execute(
+            "SELECT 1 FROM news_members WHERE story=? AND user_id=? AND role='reviewer'",
+            (story["id"], review["reviewer"]),
+        ).fetchone():
+            fail(409, "Current release requires an invited independent reviewer, not an owner or editor self-approval.")
+        served = c.execute(
+            "SELECT audio_checksum FROM news_edition_served WHERE generation=? AND listener=?",
+            (g["id"], review["reviewer"]),
+        ).fetchone()
+        if not served or served[0] != ar["checksum"]:
+            fail(409, "Independent reviewer must open the exact retained recording.")
         transcript_row, request = tx.verified_source(c,uid,v["transcript_id"])
         transcript = tx.revision(c,transcript_row,1)
         if request["source_asset"]!=ar["id"] or transcript["checksum"]!=v["transcript_checksum"] or not transcript["text"].strip():
@@ -212,7 +225,7 @@ def release_plan(c, uid, sid, languages=None):
             if alternate:
                 results.append(alternate);continue
             tracks=[production.editorial_status(c,story,source,s,lang,verify_bytes=True) for s in source["payload"]["segments"]]
-            rejected=[{"language":lang,"segment_key":s["segment_key"],"state":s["state"]} for s in tracks if s["state"]!="approved"]
+            rejected=[{"language":lang,"segment_key":s["segment_key"],"state":s["state"] if s["state"]!="approved" else "needs_independent_review"} for s in tracks if s["state"]!="approved" or not production.independent_segment_review(c,story,s)]
             if rejected:
                 blockers.extend(rejected);continue
             # Existing newsroom per-script pipeline also carries exact script,
@@ -262,6 +275,8 @@ def prepare_document(db,uid,b):
                 from ..research import status_for_runs
                 value["controlled_evidence"]=diagnose_pair(c,uid,b.resource_id)
                 value["actual_runs"]=status_for_runs(c,b.resource_id)
+        elif b.kind=="release_report":
+            value=release_detail(c,uid,b.resource_id)
         elif b.kind=="comparison":
             value=None
         else:

@@ -124,6 +124,32 @@ class EditionTest(unittest.TestCase):
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
+    def independent_review(self, eid, g, ver):
+        path = "/editions/" + eid
+        body = {
+            "generation_id": g["id"], "verification_id": ver["id"],
+            "audio_checksum": g["audio_checksum"], "transcript_checksum": ver["transcript_checksum"],
+            "decision": "approved", "confirms_listened_to_exact_audio": True,
+            "confirms_claim_and_pronunciation_review": True,
+            "note": "Isolated software fixture approval; not real listening evidence.",
+        }
+        self.post(path + "/listen-review", body, 403)
+        url = "/api/v1/newsroom" + path + "/generations/" + g["id"] + "/review-audio"
+        self.assertEqual(self.b.get(url).status_code, 404)
+        reviewer = self.client("independent-reviewer")
+        invite = self.post(self.base + "/invites", {"role":"reviewer","confirms_private_story_access":True}, 201)
+        self.post("/invites/claim", {"code":invite["code"]}, client=reviewer)
+        self.post(path + "/listen-review", body, 409, client=reviewer)
+        self.assertEqual(reviewer.get("/api/v1/audio/" + g["assembled_asset"] + "/download").status_code, 404)
+        self.assertEqual(reviewer.get(url, headers={"Range":"bytes=999999999-"}).status_code, 416)
+        self.post(path + "/listen-review", body, 409, client=reviewer)
+        self.assertEqual(self.get(path, client=reviewer)["generations"][0]["id"], g["id"])
+        recording = reviewer.get(url)
+        self.assertEqual(recording.status_code, 200)
+        self.assertTrue(recording.content.startswith(b"RIFF"))
+        self.post(path + "/listen-review", body, client=reviewer)
+        return reviewer
+
     def translation(self, langs=None):
         return {
             "source_version": 1,
@@ -267,19 +293,7 @@ class EditionTest(unittest.TestCase):
         ver = g["verifications"][0]
         self.assertEqual(ver["status"], "completed")
         self.assertIn("150", ver["transcript"])
-        self.post(
-            "/editions/" + e["id"] + "/listen-review",
-            {
-                "generation_id": g["id"],
-                "verification_id": ver["id"],
-                "audio_checksum": g["audio_checksum"],
-                "transcript_checksum": ver["transcript_checksum"],
-                "decision": "approved",
-                "confirms_listened_to_exact_audio": True,
-                "confirms_claim_and_pronunciation_review": True,
-                "note": "Software fixture only",
-            },
-        )
+        self.independent_review(e["id"], g, ver)
         self.assertEqual(
             self.calls, ["/translate", "/text-to-speech", "/speech-to-text"]
         )
