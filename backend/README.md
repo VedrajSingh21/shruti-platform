@@ -8,6 +8,8 @@ Use the repository-root commands in [the quickstart](../docs/QUICKSTART.md); the
 
 ## Main API contracts
 
+See the curated [Developer API playground and live OpenAPI-derived contracts](../docs/DEVELOPER_API.md). The complete FastAPI schema can be generated locally without connecting to Sarvam; it is not publicly hosted. Browser and scripts use the same API authorization and origin boundary.
+
 | Method/path (prefix /api/v1) | Purpose |
 |---|---|
 | GET /health, /catalog | Read-only health, benchmark drafts and model cards |
@@ -159,10 +161,10 @@ private audio and metadata and is not encrypted by the application. Do not expos
 as a public multi-tenant SaaS deployment without implementing and verifying the
 production controls described below.
 
-1. Before installing an updated schema (currently v11), create a consistent online backup:
+1. Before installing an updated schema (currently v15), create a consistent online backup:
 
    ```sh
-   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v9.sqlite3
+   python backend/backup.py /absolute/path/to/shruti.sqlite3 /secure/backups/shruti-before-v15.sqlite3
    ```
 
    The command requires an existing source and a new destination, checks integrity
@@ -171,17 +173,22 @@ production controls described below.
    rotate/expire them according to your privacy policy. On Windows check backup
    filesystem permissions separately. The destination filesystem must support hard links.
 
-2. Start the existing launcher on loopback. Use configured email/password, Google or GitHub with email verification for hosted sign-in.
+2. Run `python backend/preflight.py --production` from the root after building.
+   The checks are offline and redact key values, do not prove credits, and refuse
+   to migrate an existing database. New POSIX DB files are created owner-only;
+   existing files/directories must be secured by the operator. Windows ACLs need
+   manual verification. Start the existing launcher on loopback. Use configured email/password, Google or GitHub with email verification for hosted sign-in.
    For a local-only test account the existing --local-account flag is available.
    Do not share a local account or server credentials.
 
 3. Verify GET /api/v1/ready, sign in, create a dataset and poll a validation job.
-   The readiness endpoint reports database/worker availability only; it does not
-   assert provider access.
+   The readiness endpoint checks database, workers and media executable availability;
+   missing media tools returns 503/degraded. It does not assert provider access.
 
 4. For restore, stop all API/worker processes, preserve the current database and
    WAL as an offline rollback copy, verify the backup in a separate location,
-   then point SHRUTI_DATABASE to the recovered database and start a single process.
+   then use the backup utility to make a new recovered SQLite copy (do not modify
+   the sole backup), set the absolute SHRUTI_DATABASE path and start a single process.
    Avoid restoring a provider ledger and issuing calls again without manually
    reconciling reservations and actual provider billing/evidence.
 

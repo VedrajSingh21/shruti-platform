@@ -1,0 +1,158 @@
+# Shruti — final engineering report
+
+**Release scope:** private, single-node, loopback deployment for the Sarvam
+Year-End Hackathon. The editorial production and verification architecture is
+implemented across the 17 task specifications. Implementation and automated
+acceptance are distinct from genuine live-provider and human-reviewed acceptance.
+This is **not** a public production-readiness certification.
+
+Product promise: Every language. Every voice. The same facts. This is an
+editorial goal, not a demonstrated universal accuracy claim.
+
+## 1. Implemented features and validation boundary
+
+| Task | Delivered engineering scope | Acceptance boundary |
+|---|---|---|
+| 01 | Shared configuration, capability registry, scoped assets, durable job and usage ledger, provider adapters | Offline persistence, errors, idempotency, limits and mocked provider contracts exercised |
+| 02 | Real audio library, validated FFmpeg ingestion, recording, streaming, metadata, versioning | Actual local byte processing; operator's real recording rehearsal still needed |
+| 03 | Versioned scripts, segmentation, supported speakers, generation and assembly | Mocked provider contract; actual distinct voices not yet validated |
+| 04 | Transcription job lifecycle, provider originals, corrected versions, subtitle exports | Mocked provider contract; genuine Saaras speech acceptance pending |
+| 05 | Newsroom story imports, document provenance, source versions, review and lifecycle | Local parsers and user-authored project TXT tested; live document AI and an original newsroom document pending |
+| 06 | Evidence-linked deterministic claims and structured editorial intelligence | Deterministic extraction and mocked reasoning; actual 105B and editorial judgment pending |
+| 07 | Source-pinned translation, language editions and narration workflow | Integrated mocked provider execution; actual regional translation, speech and fluent review pending |
+| 08 | Context-sensitive verification, evidence, reviewer decisions and corrections | Local normalization and stored evidence contracts tested; genuine speech and independent listening pending |
+| 09 | Actual DSP waveform, pitch, spectrogram, energy, loudness and candidate events | Local media computation tested; breath detection experimental and not evidence of AI origin |
+| 10 | Real recording comparison, audition and subjective review | Local measured fixture differences tested; subjective quality not established |
+| 11 | Non-destructive edits, previews, retained versions and provenance | Actual local media bytes and history tested |
+| 12 | Consented voice reference collections, measurements and presets | Local measurement and authorization tested; no voice cloning claim |
+| 13 | Private searchable Speech Atlas, validation, dataset snapshots and exports | Local database/file checks tested; no public dataset publishing |
+| 14 | Custom paired beta suites, manifests, bounded execution, repeats, reviews and evidence packages | Mocked HTTP and actual local artifact checks; true beta performance pending |
+| 15 | Scoped persistent editorial agent, typed tool proposals, approvals and job links | Real local tool execution and mocked provider integration; native function calling not asserted |
+| 16 | Actual exports, checksum-bound release plans, immutable private packages | Local artifact and release gates tested; real provider-backed newsroom release pending |
+| 17 | Developer API Playground, contract generation, frontend truthfulness audit, workflow integration, deployment preflight, quality checks | Offline engineering audit and release-candidate checks; real-provider acceptance remains open |
+
+See [workflow validation](WORKFLOW_VALIDATION.md) for all fifteen requested
+real workflow cases, their distinct automated coverage, and the live acceptance
+runbook. See [frontend audit](FRONTEND_AUDIT.md) for route dispositions and
+[Developer API](DEVELOPER_API.md) for supported execution contracts.
+
+## 2. Partially completed / live integration status
+
+- **Sarvam TTS (Bulbul), ASR (Saaras), Translate, Document AI and 105B:**
+  HTTP adapters and validated request/response paths implemented; no genuine
+  provider calls verified in this build session. Provider access, voice
+  availability, timing, quality, and actual remaining free credits are not
+  proven by configuration or unit tests.
+- **Credit budget:** zero live provider requests and zero credits consumed by
+  the engineering test runs. Operator reported a ceiling of 500 remaining
+  credits; actual balance and applicable rates must be confirmed in the provider
+  dashboard. A local request cap is not a credit balance.
+- **Research:** no observed synthesis-error rate, naturalness score, beta-model
+  ranking or claimed human preference. Artificial PCM in tests and synthetic
+  calibration classifications are not human or provider speech evidence.
+- **Editorial release:** private packages are implemented. Independent review
+  of the exact live recordings and approved sources is still required.
+  PDF report rendering and external CMS publishing are not supported; export
+  only the actual supported artifacts.
+- **Production:** live OAuth/SMTP, public multi-user infrastructure, public
+  security/load testing, distributed queue and encrypted managed storage are
+  not verified or part of the local release scope. SQLite contains private
+  media and metadata and is not encrypted by Shruti.
+
+## 3. Actual engineering evidence
+
+- Backend: **146/146** tests passed (155.344 seconds in the local engineering environment).
+- Frontend: **9/9** unit tests passed (including schema-driven requests, consent, actual artifact links and route integrity).
+- Frontend lint, TypeScript, production build: all passed on the final combined source tree.
+- Dependency consistency: Python `pip check` passed; installed Node dependencies resolved.
+- Offline operator preflight: local prerequisites met, FFmpeg/FFprobe available,
+  private POSIX database mode, schema v15 integrity ready; provider key absent.
+- OpenAPI curated contracts: drift check passed; **44 allowlisted operations**.
+- Route smoke: **29/29** pages rendered; all static internal page links resolve,
+  no failed same-origin API requests, nine mobile entry points checked.
+- Workspace smoke: actual test PCM upload, byte-range streaming and download,
+  microphone test-device recording, decoded Anatomy, authored TXT import,
+  numeric claim review, correction proposal/stale release blocking, persistent
+  project job, approved local research draft, private evidence export and sign-in/scope.
+- Production tools smoke: custom manifest with live dispatch blocked, approved
+  scoped agent search, byte-identical private audio export and reload,
+  unapproved release blocked, mobile layouts.
+- Playground smoke: actual HTTP 200/201/404, multipart upload, returned asset
+  link, byte-identical download, generated authenticated Python and Bash cURL
+  commands executed against the local API, provider approval gate, mobile layout.
+- CI: Windows/Ubuntu workflow results are recorded on the final pull request;
+  the local results above do not pre-assert CI success.
+
+All checks use isolated databases or read-only local readiness and no external provider requests. A separate
+disposable import of user-provided project positioning text returned HTTP 201
+and preserved the exact bytes and checksum. This was not an original uploaded
+news article. No actual speech-quality claim follows from software tests.
+
+## 4. Deployment instructions (Windows PowerShell)
+
+From the repository clone, stop any existing Shruti processes. Preserve local
+edits; do not overwrite a diverged branch or a private database.
+
+```powershell
+git status
+git pull --ff-only
+ffmpeg -version
+ffprobe -version
+npm --prefix frontend ci --legacy-peer-deps
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+# If the existing database needs migration, back it up to a new private file.
+# .\.venv\Scripts\python.exe backend\backup.py private\shruti.sqlite3 private\shruti-before-v15.sqlite3
+npm --prefix frontend run build
+.\.venv\Scripts\python.exe backend\preflight.py --production
+.\.venv\Scripts\python.exe backend\launch.py --local-account --production
+```
+
+Visit http://localhost:3000 and create/sign in to the operator's private local
+account. Local preflight must finish without blockers; it does not verify that
+the provider is reachable or that real credits remain. Check
+`/api/v1/health` and `/api/v1/ready`; the latter returns 503 for missing
+media executables. The launcher uses a single API process and one shared job
+worker, no exposed public listener. Restrict filesystem access, especially on
+Windows where directory ACL verification is manual. Use the ignored root
+`.env` only; copy variable names from [backend/.env.example](../backend/.env.example),
+never actual values into Git, API Playground, frontend, screenshots or logs.
+
+**Backup/restore:** Follow the verified backup and restore process in
+[backend operator guidance](../backend/README.md#operator-checklist-and-recovery).
+Keep new backups encrypted and access controlled; do not overwrite the only
+copy. Stop all processes before restoring into a new database file and
+reconcile provider receipts/reservations before enabling additional requests.
+
+**Operational checks:** dependency consistency, supported Node/Python,
+FFmpeg/FFprobe, private file modes, writable database storage, schema version,
+bounded uploads and decoder concurrency, exact Origin and request header for
+mutations (no wildcard CORS), trusted host, authenticated owner-scope checks,
+no-store headers, structured error/request IDs, and provider request cap.
+These protect a local deployment; they are not a full public security audit.
+
+## 5. Repository traceability
+
+Baseline: PR #16 merged at `56a10ef40496ef681a7d8118b155259ff7e92916`.
+Task 17 is delivered as separate reviewable engineering commits:
+
+- [Private database startup and preflight](https://github.com/VedrajSingh21/shruti-platform/commit/443da821bdceee2fea0d3e2659272629488b3244)
+- [Integrated editorial workflows and recovery](https://github.com/VedrajSingh21/shruti-platform/commit/1c8deb2a3cb4adeac8f36df034bf6530c4973b68)
+- [Developer Playground and contracts](https://github.com/VedrajSingh21/shruti-platform/commit/e343a4c304e4b23350223a6447ce3090402de25d)
+- [Remove simulated surfaces and unsupported controls](https://github.com/VedrajSingh21/shruti-platform/commit/ac5ffe52edab507bfbe9137264005186dc2a5d37)
+- [Workspace navigation and evidence status](https://github.com/VedrajSingh21/shruti-platform/commit/1b1563ee05d14f59769e1a718932ca937d56715f)
+
+The final Task 17 pull request records the complete commit list, including this
+engineering report, and Windows/Ubuntu CI check receipts.
+
+## 6. Hackathon submission readiness
+
+The engineering deliverable is designed for an honest private working-product
+demonstration. The remaining gate is actual authorized Sarvam and reviewer
+evidence, not new features. Rehearse a short, user-authored regional newsroom
+story, demonstrate source/claim approval, real generation, real transcription,
+verification, correction invalidation and a valid private production package.
+Use the [budget-controlled acceptance plan](WORKFLOW_VALIDATION.md).
+If any live step remains unverified, label it pending in the submission.
+Do not publish the private beta model name, guide link, speaker identifiers,
+credentials, personal recordings, private reports, or unreviewed news content.

@@ -26,7 +26,7 @@ python3 -m venv .venv
 .venv/bin/python backend/launch.py --local-account
 ```
 
-Use Python 3.11 or newer (3.12 is the CI-tested version) and Node.js 24. Visit [localhost:3000](http://localhost:3000), create a unique local account, and sign in. Local authentication is only enabled when explicitly requested on loopback. The minimum password is six characters, but choose a long unique password (16+ recommended); the address is not a verified identity. Do not use your GitHub password.
+Install FFmpeg and FFprobe on PATH first; run `ffmpeg -version` and `ffprobe -version`. Use Python 3.11 or newer (3.12 is the CI-tested version) and Node.js 24. Visit [localhost:3000](http://localhost:3000), create a unique local account, and sign in. Local authentication is only enabled when explicitly requested on loopback. The minimum password is six characters, but choose a long unique password (16+ recommended); the address is not a verified identity. Do not use your GitHub password.
 
 ## First useful session (no API key)
 
@@ -56,6 +56,16 @@ npm --prefix frontend ci --legacy-peer-deps
 
 If Git cannot fast-forward, inspect your changes instead of using a destructive reset. Before running the v15 migration, use the verified online backup command above with your actual existing database path and a new destination. The default example stays in the ignored private directory; use secure storage and restrictive permissions for backups. See [operator checklist](../backend/README.md#operator-checklist-and-recovery). Never commit a backup. For production-mode **local** preview: stop the launcher, run `npm --prefix frontend run build`, then append `--production` to the launch command.
 
+## Local operator preflight
+
+After dependency installation, run `python backend/preflight.py` (use the virtual
+environment's Python). Add `--production` after building the frontend. This only
+checks local dependencies, FFmpeg/FFprobe, writable storage, database integrity
+and schema version, origin and configuration presence. It prints no credentials,
+does not create or migrate a database and never contacts Sarvam. If the database
+needs migration, make a verified new backup before launch. The launcher is
+loopback-only; do not expose it with a tunnel or reverse proxy.
+
 ## Configuration
 
 The launcher uses `http://localhost:3000` and `127.0.0.1:8000`. `SHRUTI_DATABASE` defaults to `private/shruti.sqlite3` at the repository root when launched this way. The [environment template](../backend/.env.example) documents variable names; copy the needed names into a private repository-root `.env`, which is ignored by Git and loaded by the backend. An already configured process environment takes precedence. Never put private keys into frontend variables.
@@ -81,10 +91,10 @@ Check `http://localhost:3000/api/v1/health` for basic API health or `http://loca
 
 After building the frontend, stop existing servers. In a separate development environment install Playwright (`python -m pip install playwright` and `python -m playwright install chromium`), then run `python scripts/smoke_workspace.py` from the repository root. It starts isolated local servers against a temporary synthetic SQLite database, verifies project links, durable validation, the agent draft, evidence downloads and mobile layout, and shuts them down. It refuses existing port listeners and never sends provider requests.
 
-## Newsroom demo
+## Newsroom production rehearsal
 
-After local sign-in, open Newsroom and load the fictional example. Review all source claims before confirming the source, save and approve a language script, attach a permitted PCM WAV, screen an actual transcript, listen and record a decision. Use Corrections and Evidence for version impact and private release checks. No live API key is required; artificial calibration fixtures are not speech evidence.
+After local sign-in, open Newsroom and create your own story or import a document you have permission to use. Review all source claims before confirming the source, save and approve a language script, attach a permitted PCM WAV, screen an actual transcript, listen and record a decision. Use Corrections and Evidence for version impact and private release checks. No live API key is required; artificial calibration fixtures are not speech evidence.
 
-For Audio Library, install FFmpeg and FFprobe and verify both on PATH before uploading. See [Audio Library setup](AUDIO_LIBRARY.md).
+For Audio Library, install FFmpeg and FFprobe and verify both on PATH before starting. See [Audio Library setup](AUDIO_LIBRARY.md).
 
-For the new offline production browser walk-through, run `python scripts/smoke_production.py` after building the frontend and installing Playwright. It uses isolated artificial fixtures, provider calls disabled, and verifies private export bytes and release blocking.
+For the offline production browser walk-through, run `python scripts/smoke_production.py` after building the frontend and installing Playwright. It uses isolated artificial fixtures, provider calls disabled, and verifies private export bytes and release blocking. Run `python scripts/smoke_routes.py` to check every route and mobile navigation and `python scripts/smoke_playground.py` to test the actual API Playground and generated client commands. Run these sequentially; each uses the same loopback ports and its own temporary database. Use `python scripts/export_developer_schema.py --check` to verify the generated Playground contracts match FastAPI.

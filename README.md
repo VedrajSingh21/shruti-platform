@@ -13,7 +13,7 @@ A private, local-first **AI voice editorial production and verification workspac
 [![Backend and frontend CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/ci.yml)
 [![Research agent CI](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml/badge.svg)](https://github.com/VedrajSingh21/shruti-platform/actions/workflows/research-agent.yml)
 
-[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md)
+[Product vision](docs/PRODUCT_VISION.md) · [Quickstart](docs/QUICKSTART.md) · [Architecture](docs/ARCHITECTURE.md) · [Research workflow](docs/RESEARCH.md) · [Agent](backend/AGENT.md) · [API](backend/README.md) · [Newsroom API](docs/NEWSROOM_API.md) · [Developer API](docs/DEVELOPER_API.md) · [Engineering readiness](docs/FINAL_ENGINEERING_REPORT.md)
 
 </div>
 
@@ -40,11 +40,12 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 | **Research Agent** | Audit source bytes and records, run local measurement tools and prepare the next evidence-gathering step through the Research Agent screen, CLI or API. |
 | **Beta Testing Lab** | Author custom controlled suites or import cases, approve exact request plans, collect actual generated recordings and transcriptions, separate screening from human listening, preserve fresh-repeat counts and export evidence. Live acceptance remains pending. |
 | **Editorial Agent** | Persist scoped sessions, typed tool proposals, explicit approvals and actual service/job results. Optional server-gated Sarvam planning produces proposals, not automatic execution. |
+| **Developer API Playground** | Execute curated, authorized real REST contracts; inspect statuses, operation IDs and stored artifacts; generate exact cURL/Python snippets without revealing provider credentials. |
 | **Production exports** | Convert actual owned recordings, export stored reports and subtitle renditions, assemble checksum-bound private editorial release ZIPs, and retain superseded releases. |
 
 ## Start locally
 
-Requires Python 3.11+ (CI uses 3.12), Node.js 24 and npm. From the repository root on Windows:
+Requires Python 3.11+ (CI uses 3.12), Node.js 24, npm, FFmpeg and FFprobe. From the repository root on Windows:
 
 ```powershell
 npm --prefix frontend ci --legacy-peer-deps
@@ -53,7 +54,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe backend\launch.py --local-account
 ```
 
-Visit **http://localhost:3000**. Create a local test account with a unique long password (minimum six characters; prefer 16+); it is not a verified email identity. No provider API key is needed for the local workflow. Ctrl+C stops the launcher. For macOS/Linux, production-mode local preview, configuration and troubleshooting, use the [quickstart](docs/QUICKSTART.md).
+Run `backend/preflight.py` using the virtual environment Python to check local prerequisites without spending credits. For a built local preview use `--production` with both preflight and launcher after building. Visit **http://localhost:3000**. Create a local test account with a unique long password (minimum six characters; prefer 16+); it is not a verified email identity. No provider API key is needed for the local workflow. Ctrl+C stops the launcher. For macOS/Linux, production-mode local preview, configuration and troubleshooting, use the [quickstart](docs/QUICKSTART.md).
 
 ## Original AI components
 
@@ -106,10 +107,14 @@ cd backend
 cd ..
 npm --prefix frontend run lint
 npm --prefix frontend run build
+cd frontend
+npx --no-install tsc --noEmit
+node --test tests/*.test.mjs
+cd ..
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v15 adds [the beta testing lab](docs/BETA_LAB.md), [the editorial agent](docs/EDITORIAL_AGENT.md), and [production exports](docs/PRODUCTION_EXPORTS.md). Schema v14 adds [consented Voice Profiles](docs/VOICE_PROFILES.md) and the private [Speech Atlas](docs/SPEECH_ATLAS.md). Schema v13 adds [speech verification](docs/SPEECH_VERIFICATION.md), [Voice Anatomy](docs/VOICE_ANATOMY.md), [Comparison Lab](docs/VOICE_COMPARISON.md), and [audio refinement](docs/AUDIO_REFINEMENT.md); schema v12 adds [Story import](docs/NEWSROOM_INGESTION.md), [Editorial intelligence](docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](docs/MULTILINGUAL_PRODUCTION.md); schema v11 adds [Transcription and subtitles](docs/TRANSCRIPTION.md); schema v10 adds versioned production Voice Studio and recoverable narration assembly ([guide](docs/VOICE_STUDIO.md)); schema v9 hardens job replay protection and audio integrity; schema v8 adds the streaming private audio library; schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport, including lint, TypeScript, production build, frontend unit tests and OpenAPI contract drift. Linux additionally runs disposable real-browser workflow checks. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v15 adds [the beta testing lab](docs/BETA_LAB.md), [the editorial agent](docs/EDITORIAL_AGENT.md), and [production exports](docs/PRODUCTION_EXPORTS.md). Schema v14 adds [consented Voice Profiles](docs/VOICE_PROFILES.md) and the private [Speech Atlas](docs/SPEECH_ATLAS.md). Schema v13 adds [speech verification](docs/SPEECH_VERIFICATION.md), [Voice Anatomy](docs/VOICE_ANATOMY.md), [Comparison Lab](docs/VOICE_COMPARISON.md), and [audio refinement](docs/AUDIO_REFINEMENT.md); schema v12 adds [Story import](docs/NEWSROOM_INGESTION.md), [Editorial intelligence](docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](docs/MULTILINGUAL_PRODUCTION.md); schema v11 adds [Transcription and subtitles](docs/TRANSCRIPTION.md); schema v10 adds versioned production Voice Studio and recoverable narration assembly ([guide](docs/VOICE_STUDIO.md)); schema v9 hardens job replay protection and audio integrity; schema v8 adds the streaming private audio library; schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 
@@ -121,6 +126,8 @@ The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases
 - [Editorial agent and service tools](docs/EDITORIAL_AGENT.md)
 - [Production export and release packages](docs/PRODUCTION_EXPORTS.md)
 - [Signal model card and training](backend/SIGNAL_MODEL.md)
+- [Developer API contracts and Playground](docs/DEVELOPER_API.md)
+- [Final engineering and deployment readiness](docs/FINAL_ENGINEERING_REPORT.md)
 - [Backend API and private configuration](backend/README.md)
 - [Backend MIT license](backend/LICENSE)
 
