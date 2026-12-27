@@ -373,7 +373,10 @@ class FoundationTest(unittest.TestCase):
 
         def reasoning(req):
             self.assertEqual(req.url.path, "/v2/chat/completions")
-            self.assertEqual(json.loads(req.content)["max_tokens"], 512)
+            payload = json.loads(req.content)
+            self.assertEqual(payload["max_tokens"], 512)
+            self.assertEqual(payload["reasoning_effort"], "none")
+            self.assertFalse(payload["stream"])
             return httpx.Response(
                 200,
                 json={

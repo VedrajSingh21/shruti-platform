@@ -197,6 +197,9 @@ class SarvamAdapter:
                     "messages": [{"role": "user", "content": op.text}],
                     "max_tokens": op.max_tokens,
                     "temperature": 0.2,
+                    # A short typed JSON task must leave budget for the actual
+                    # answer: on 105B, thinking tokens consume max_tokens.
+                    "reasoning_effort": "none",
                     "stream": False,
                 },
             )
@@ -214,6 +217,7 @@ class SarvamAdapter:
                 "application/json",
                 {
                     "text": content,
+                    "reasoning_effort": "none",
                     "scope": "Provider draft; not verified fact or instruction.",
                 },
                 receipt,

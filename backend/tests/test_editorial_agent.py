@@ -310,6 +310,7 @@ class EditorialAgentTest(unittest.TestCase):
 
         def llm(req):
             self.assertEqual(req.url.path, "/v2/chat/completions")
+            self.assertEqual(json.loads(req.content)["reasoning_effort"], "none")
             return httpx.Response(
                 200,
                 json={
