@@ -269,7 +269,7 @@ def main():
     # Inherit no actual application/provider/OAuth configuration from the shell.
     env = {key: value for key, value in os.environ.items() if not key.startswith(("SHRUTI_", "SARVAM_", "GITHUB_CLIENT_", "GOOGLE_CLIENT_"))}
     with tempfile.TemporaryDirectory(prefix="shruti-workspace-smoke-") as directory:
-        env.update(SHRUTI_DATABASE=str(Path(directory) / "synthetic.sqlite3"), SHRUTI_LOCAL_AUTH="1", SHRUTI_ENABLE_LIVE="0", SHRUTI_APP_ORIGIN=BASE)
+        env.update(SHRUTI_DATABASE=str(Path(directory) / "synthetic.sqlite3"), SHRUTI_SKIP_DOTENV="1", SHRUTI_LOCAL_AUTH="1", SHRUTI_ENABLE_LIVE="0", SHRUTI_FOUNDATION_ENABLE="0", SHRUTI_APP_ORIGIN=BASE)
         processes = []
         try:
             processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "shruti_backend.main:app", "--host", "127.0.0.1", "--port", "8000", "--no-access-log"], cwd=ROOT / "backend", env=env))

@@ -38,6 +38,9 @@ Built for the Sarvam Year-End Hackathon. The mascot and landing graphics are ill
 | **Hub** | Manage private datasets, immutable metadata snapshots, measured reference profiles, benchmark cases and experiment evidence. |
 | **Experiments & Reports** | Inspect private byte-checked debugger cases, distinguish listener and automated observations, and export reproducible inputs, outcome counts and SHA-256 evidence. No raw audio or provider credentials in reports. |
 | **Research Agent** | Audit source bytes and records, run local measurement tools and prepare the next evidence-gathering step through the Research Agent screen, CLI or API. |
+| **Beta Testing Lab** | Author custom controlled suites or import cases, approve exact request plans, collect actual generated recordings and transcriptions, separate screening from human listening, preserve fresh-repeat counts and export evidence. Live acceptance remains pending. |
+| **Editorial Agent** | Persist scoped sessions, typed tool proposals, explicit approvals and actual service/job results. Optional server-gated Sarvam planning produces proposals, not automatic execution. |
+| **Production exports** | Convert actual owned recordings, export stored reports and subtitle renditions, assemble checksum-bound private editorial release ZIPs, and retain superseded releases. |
 
 ## Start locally
 
@@ -106,7 +109,7 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe scripts\check_public_tree.py
 ```
 
-The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v14 adds [consented Voice Profiles](docs/VOICE_PROFILES.md) and the private [Speech Atlas](docs/SPEECH_ATLAS.md). Schema v13 adds [speech verification](docs/SPEECH_VERIFICATION.md), [Voice Anatomy](docs/VOICE_ANATOMY.md), [Comparison Lab](docs/VOICE_COMPARISON.md), and [audio refinement](docs/AUDIO_REFINEMENT.md); schema v12 adds [Story import](docs/NEWSROOM_INGESTION.md), [Editorial intelligence](docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](docs/MULTILINGUAL_PRODUCTION.md); schema v11 adds [Transcription and subtitles](docs/TRANSCRIPTION.md); schema v10 adds versioned production Voice Studio and recoverable narration assembly ([guide](docs/VOICE_STUDIO.md)); schema v9 hardens job replay protection and audio integrity; schema v8 adds the streaming private audio library; schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
+The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases, artificial audio and mocked provider/OAuth transport. Actual real-provider performance, human findings and public multi-user deployment are **not established** by CI. Schema v15 adds [the beta testing lab](docs/BETA_LAB.md), [the editorial agent](docs/EDITORIAL_AGENT.md), and [production exports](docs/PRODUCTION_EXPORTS.md). Schema v14 adds [consented Voice Profiles](docs/VOICE_PROFILES.md) and the private [Speech Atlas](docs/SPEECH_ATLAS.md). Schema v13 adds [speech verification](docs/SPEECH_VERIFICATION.md), [Voice Anatomy](docs/VOICE_ANATOMY.md), [Comparison Lab](docs/VOICE_COMPARISON.md), and [audio refinement](docs/AUDIO_REFINEMENT.md); schema v12 adds [Story import](docs/NEWSROOM_INGESTION.md), [Editorial intelligence](docs/EDITORIAL_INTELLIGENCE.md), and [Multilingual production](docs/MULTILINGUAL_PRODUCTION.md); schema v11 adds [Transcription and subtitles](docs/TRANSCRIPTION.md); schema v10 adds versioned production Voice Studio and recoverable narration assembly ([guide](docs/VOICE_STUDIO.md)); schema v9 hardens job replay protection and audio integrity; schema v8 adds the streaming private audio library; schema v7 adds shared workspace assets, provider adapters, durable jobs and usage accounting; schema v6 adds the newsroom ledger; schema v5 includes verified email/OTP and OAuth authentication; the v4 infrastructure adds owner-scoped project/resource APIs, durable dataset-validation jobs, private experiment exports and local readiness. Projects & validation and Research Agent screens connect these APIs to the existing workspace design. Back up before upgrading.
 
 ## Documentation
 
@@ -114,6 +117,9 @@ The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases
 - [Architecture and data boundaries](docs/ARCHITECTURE.md)
 - [End-to-end research protocol](docs/RESEARCH.md)
 - [Research agent CLI and contracts](backend/AGENT.md)
+- [Beta lab and controlled trial protocol](docs/BETA_LAB.md)
+- [Editorial agent and service tools](docs/EDITORIAL_AGENT.md)
+- [Production export and release packages](docs/PRODUCTION_EXPORTS.md)
 - [Signal model card and training](backend/SIGNAL_MODEL.md)
 - [Backend API and private configuration](backend/README.md)
 - [Backend MIT license](backend/LICENSE)
