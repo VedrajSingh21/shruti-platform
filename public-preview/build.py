@@ -30,6 +30,7 @@ def build(output: Path, video: Path | None) -> None:
     shutil.copyfile(ROOT / "frontend/public/brand/myna-perched.png", assets / "myna-perched.png")
     for name in SCREENS:
         shutil.copyfile(ROOT / "docs/screenshots" / name, assets / name)
+    shutil.copyfile(ROOT / "setup_shruti.py", assets / "setup-shruti.py")
     (assets / VIDEO).write_bytes(data)
     print(f"Public preview assembled: {len(list(output.rglob('*.*')))} allowlisted files.")
 

@@ -20,3 +20,32 @@ for (const button of buttons) {
     document.getElementById("view-link").href = image.src;
   });
 }
+
+const platforms = Object.freeze({
+  windows: ["py setup-shruti.py", "Run in PowerShell or Command Prompt. Type SETUP when prompted. For the extracted ZIP, run py setup_shruti.py from its root instead."],
+  unix: ["python3 setup-shruti.py", "Run in Terminal. Type SETUP when prompted. For the extracted ZIP, run python3 setup_shruti.py from its root instead."]
+});
+const osButtons = [...document.querySelectorAll("[data-os]")];
+for (const button of osButtons) {
+  button.addEventListener("click", () => {
+    const selected = platforms[button.dataset.os];
+    if (!selected) return;
+    for (const item of osButtons) item.setAttribute("aria-pressed", String(item === button));
+    document.getElementById("install-command").textContent = selected[0];
+    document.getElementById("install-help").textContent = selected[1];
+    document.getElementById("copy-status").textContent = "";
+  });
+}
+document.getElementById("copy-install").addEventListener("click", async () => {
+  const command = document.getElementById("install-command");
+  const status = document.getElementById("copy-status");
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    status.textContent = "Command copied.";
+  } catch {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(command); selection.removeAllRanges(); selection.addRange(range);
+    status.textContent = "Command selected. Press Ctrl+C or Command+C to copy.";
+  }
+});

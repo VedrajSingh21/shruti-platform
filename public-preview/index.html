@@ -12,7 +12,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header><nav class="wrap nav" aria-label="Main navigation">
     <a href="#main" class="wordmark"><img src="assets/myna-perched.png" alt="" width="48" height="48">shruti<span>.</span></a>
-    <div class="navlinks"><a href="#workflow">Workflow</a><a href="#demo">Demo</a><a href="#evidence">Evidence</a><a href="#setup">Run locally</a></div>
+    <div class="navlinks"><a href="#workflow">Workflow</a><a href="#demo">Demo</a><a href="#evidence">Evidence</a><a href="#setup">Get Shruti</a></div>
     <a class="repo" href="https://github.com/VedrajSingh21/shruti-platform">GitHub ↗</a>
   </nav></header>
   <main id="main">
@@ -20,7 +20,7 @@
       <div><p class="eyebrow"><span></span> VOICE AI FOR MEDIA &amp; JOURNALISM</p>
       <h1>Every language.<br>Every voice.<br><em>The same facts.</em></h1>
       <p class="lead">Create multilingual news audio, review what is actually spoken, and keep every edition connected to the reporting behind it.</p>
-      <div class="actions"><a class="primary" href="#demo">Watch the working demo <span aria-hidden="true">→</span></a><a class="secondary" href="#evidence">Explore the workspace</a></div>
+      <div class="actions"><a class="primary" href="#demo">Watch the working demo <span aria-hidden="true">→</span></a><a class="secondary" href="#setup">Download &amp; set up Shruti ↓</a></div>
       <p class="scope"><b>Public demonstration</b> · The full private workspace runs locally. This site presents actual recorded workflows, not a live provider endpoint.</p></div>
       <div class="bird"><div class="wave" aria-hidden="true"></div><img src="assets/myna-perched.png" alt="Shruti's myna mascot perched on a branch" width="1000" height="780"></div>
     </section>
@@ -47,7 +47,24 @@
        <article class="evidence card"><div class="evidence-text"><span class="tag" id="view-tag">Stored fictional source correction</span><h3 id="view-title">150 → 175 books</h3><p id="view-description">An editor changed the source quantity. Shruti invalidated the old edition; real Hindi narration and contextual transcription screening were recorded for the corrected version. This is a source revision, not a discovered TTS error.</p><a id="view-link" href="assets/newsroom-fictional-correction.png" target="_blank" rel="noopener">Open full-resolution capture ↗</a></div><img id="view-image" src="assets/newsroom-fictional-correction.png" alt="Actual newsroom correction desk screenshot"></article>
        <aside class="notice"><b>Evidence status</b><p>Real generation, transcription, translation, claim extraction and document OCR were validated. Independent editorial review and restricted beta-model validation remain pending. Acoustic breath candidates are experimental; no improvement or speech error is manufactured.</p></aside>
     </section>
-    <section class="wrap section" id="setup"><p class="eyebrow">DEVELOPER QUICKSTART</p><h2>Run the complete private workspace.</h2><div class="grid"><div><p class="sub">The full Next.js, FastAPI, SQLite and FFmpeg platform is local-first. Vercel hosts this public demonstration only because persistent audio, databases and paid-provider operations require an authorized backend.</p><a class="primary" href="https://github.com/VedrajSingh21/shruti-platform/blob/main/docs/QUICKSTART.md">Follow the setup guide ↗</a></div><article class="card stack"><h3>Under the hood</h3><p><b>Frontend:</b> Next.js · React · TypeScript</p><p><b>Backend:</b> Python · FastAPI · SQLite</p><p><b>Audio:</b> FFmpeg · NumPy · SciPy</p><p><b>Provider:</b> Bulbul · Saaras · Translate · Sarvam 105B · Document AI</p><a href="https://github.com/VedrajSingh21/shruti-platform/blob/main/docs/FINAL_ENGINEERING_REPORT.md">Engineering report ↗</a></article></div></section>
+    <section class="wrap section" id="setup"><p class="eyebrow">GET SHRUTI · PUBLIC SOURCE CODE</p><h2>Run the complete private workspace.</h2>
+    <p class="sub">Download all the source code or use the cross-platform setup helper. Install locally in your own folder; no online account or API key is required for offline tools.</p>
+    <div class="grid download-grid">
+      <article class="card"><span class="tag">Option 01 · Download</span><h3>Get the full source code.</h3><p>Download the official GitHub ZIP. Extract it. If the root setup helper is missing, download the helper on the right, place it in the extracted project folder and run it there. Or clone using Git.</p><a class="primary" href="https://github.com/VedrajSingh21/shruti-platform/archive/refs/heads/main.zip">Download Shruti (.zip) ↓</a><p class="small">Source only, not a compiled installer. No private data or credentials.</p></article>
+      <article class="card"><span class="tag">Option 02 · Easy setup</span><h3>One cross-platform helper.</h3><p>Download the Python setup helper into the folder where you want Shruti installed. It checks prerequisites, clones the public repo if needed, installs dependencies and starts localhost.</p><a class="primary" href="assets/setup-shruti.py" download="setup-shruti.py">Download setup helper (.py) ↓</a><p class="small"><a href="assets/setup-shruti.py" target="_blank" rel="noopener">Inspect the helper before running ↗</a></p></article>
+    </div>
+    <article class="card install-card">
+      <span class="tag">Three simple steps</span><h3>Install on your computer.</h3>
+      <ol><li>Install <a href="https://www.python.org/downloads/">Python 3.12</a>, <a href="https://nodejs.org/">Node.js 24 or newer</a>, <a href="https://git-scm.com/downloads">Git</a> (needed for the standalone helper), and <a href="https://ffmpeg.org/download.html">FFmpeg + FFprobe</a>. Put them on PATH.</li><li>Place the helper in an empty folder, open a terminal there, and use the command for your operating system:</li></ol>
+      <div class="tabs os-tabs" role="group" aria-label="Setup operating system"><button type="button" data-os="windows" aria-pressed="true">Windows</button><button type="button" data-os="unix" aria-pressed="false">macOS / Linux</button></div>
+      <div class="command"><pre id="install-command">py setup-shruti.py</pre><button type="button" id="copy-install">Copy command</button></div>
+      <p class="small" id="install-help">Run in PowerShell or Command Prompt. Type SETUP when prompted. For the extracted ZIP, run <code>py setup_shruti.py</code> from its root instead.</p>
+      <p id="copy-status" role="status" aria-live="polite" class="small"></p>
+      <ol start="3"><li>Open <a href="http://localhost:3000/">localhost:3000</a> on your own computer after setup finishes. Create a local email/password account. Add your own optional Sarvam key in the ignored root <code>.env</code>, following the setup guide. Do not paste it into this site.</li></ol>
+      <p class="small">The helper never uploads a key, opens paid services or changes an existing workspace. Existing installations should use the update instructions instead.</p>
+      <a href="https://github.com/VedrajSingh21/shruti-platform/blob/main/docs/QUICKSTART.md">Full setup guide and troubleshooting ↗</a>
+    </article>
+    <div class="grid setup-details"><div><p class="sub">The full Next.js, FastAPI, SQLite and FFmpeg platform is local-first. Vercel hosts this public demonstration only because persistent audio, databases and provider operations require an authorized backend.</p></div><article class="card stack"><h3>Under the hood</h3><p><b>Frontend:</b> Next.js · React · TypeScript</p><p><b>Backend:</b> Python · FastAPI · SQLite</p><p><b>Audio:</b> FFmpeg · NumPy · SciPy</p><p><b>Provider:</b> Bulbul · Saaras · Translate · Sarvam 105B · Document AI</p><a href="https://github.com/VedrajSingh21/shruti-platform/blob/main/docs/FINAL_ENGINEERING_REPORT.md">Engineering report ↗</a></article></div></section>
   </main>
   <footer><div class="wrap footer"><strong>shruti<span>.</span> <small>Listen deeper. Tell better stories.</small></strong><a href="https://github.com/VedrajSingh21/shruti-platform">Repository ↗</a><span>Built for the Sarvam Year-End Hackathon.</span></div></footer>
   <script src="app.js" defer></script>

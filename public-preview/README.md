@@ -10,4 +10,4 @@ cd /path/to/new/output
 vercel deploy --prod
 ```
 
-The builder copies only explicitly allowlisted, previously published screenshots and brand illustration, plus the narrated demo whose SHA-256 is pinned. For offline assembly supply `--video /path/to/Shruti-Narrated-Submission-Demo.mp4`. Never deploy the full repository or private folder. Use a Hobby project; do not enable paid features. For the full private workspace follow [Quickstart](../docs/QUICKSTART.md).
+The builder copies only explicitly allowlisted screenshots, brand illustration, the public first-time setup helper, and the narrated demo whose SHA-256 is pinned. For offline assembly supply `--video /path/to/Shruti-Narrated-Submission-Demo.mp4`. Never deploy the full repository or private folder. Use a Hobby project; do not enable paid features. For the full private workspace follow [Quickstart](../docs/QUICKSTART.md).

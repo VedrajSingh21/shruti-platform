@@ -2,7 +2,11 @@
 
 Run all commands from the repository root unless a step says otherwise. The frontend lives in `frontend/`; running npm install at the root will not install it.
 
-## First install
+## Easy first-time setup
+
+Download the [setup helper](https://shruti-platform.vercel.app/#setup), or run `py setup_shruti.py` (Windows) / `python3 setup_shruti.py` (macOS/Linux) from a freshly extracted repository. It checks prerequisites, installs dependencies and starts the private local workspace after explicit confirmation. A separately downloaded helper clones the official repository into a new folder. Use `--check-only` to check requirements or `--install-only` to install without launching. It refuses a pre-existing database or .env; use the update guide for existing installations.
+
+## Manual first install
 
 Windows PowerShell:
 
