@@ -1,6 +1,6 @@
 # Shruti public demo deployment
 
-Vercel serves a static, read-only submission demonstration. It is **not** a hosted authenticated newsroom. The actual FastAPI/SQLite workspace, private audio, background jobs, and provider credentials remain local. No API key, account data, upload endpoint, or fake provider output is deployed.
+[Live public demonstration](https://shruti-platform.vercel.app/). Vercel serves a static, read-only submission demonstration. It is **not** a hosted authenticated newsroom. The actual FastAPI/SQLite workspace, private audio, background jobs, and provider credentials remain local. No API key, account data, upload endpoint, or fake provider output is deployed.
 
 Build an isolated directory from the repository root:
 
