@@ -17,6 +17,12 @@ A private, local-first **AI voice editorial production and verification workspac
 
 </div>
 
+## Watch Shruti in action
+
+[**Two-minute working demo (MP4)**](https://github.com/VedrajSingh21/shruti-platform/releases/download/v0.1.0-hackathon-demo/Shruti-Two-Minute-Product-Demo.mp4) · [Demo-only pre-release and verified build](https://github.com/VedrajSingh21/shruti-platform/releases/tag/v0.1.0-hackathon-demo)
+
+This recording replays genuine fictional newsroom and generated-speech acoustic evidence. It demonstrates source-revision invalidation, real narration and transcription, measured comparison, non-destructive refinement and the independent-review gate. It contains no private human recordings, restricted model configuration or fabricated approval. The tagged local build `8bb0c3e` passed [combined platform CI](https://github.com/VedrajSingh21/shruti-platform/actions/runs/52136302401) and [research CI](https://github.com/VedrajSingh21/shruti-platform/actions/runs/52136302385): 168 backend tests, 13 frontend tests and seven Linux browser suites; 84 real viewport checks are documented in the [responsive audit](docs/MOBILE_VIEWPORT_AUDIT.md).
+
 ## Why Shruti?
 
 News organizations need to scale multilingual audio without losing editorial control over names, numbers, dates, quotes or qualifications. Shruti links each narration to an immutable source segment, editor-approved claims, versioned language scripts and exact recording bytes. A source correction invalidates only affected editions (or all editions when editorial context changes), preserving unaffected evidence after source reapproval. Transcript screens flag possible discrepancies; actual listening and editorial sign-off determine release eligibility. This is source fidelity, not independent fact-checking. The original speech debugger remains a research laboratory for investigating synthesis and transcription issues.
