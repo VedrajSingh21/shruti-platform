@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Shruti: AI voice editorial production and verification for multilingual newsrooms. Explore the verified hackathon demo.">
+  <meta name="theme-color" content="#F5F0E7">
+  <title>shruti. — Listen deeper. Tell better stories.</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header><nav class="wrap nav" aria-label="Main navigation">
+    <a href="#main" class="wordmark"><img src="assets/myna-perched.png" alt="" width="48" height="48">shruti<span>.</span></a>
+    <div class="navlinks"><a href="#workflow">Workflow</a><a href="#demo">Demo</a><a href="#evidence">Evidence</a><a href="#setup">Run locally</a></div>
+    <a class="repo" href="https://github.com/VedrajSingh21/shruti-platform">GitHub ↗</a>
+  </nav></header>
+  <main id="main">
+    <section class="hero wrap">
+      <div><p class="eyebrow"><span></span> VOICE AI FOR MEDIA &amp; JOURNALISM</p>
+      <h1>Every language.<br>Every voice.<br><em>The same facts.</em></h1>
+      <p class="lead">Create multilingual news audio, review what is actually spoken, and keep every edition connected to the reporting behind it.</p>
+      <div class="actions"><a class="primary" href="#demo">Watch the working demo <span aria-hidden="true">→</span></a><a class="secondary" href="#evidence">Explore the workspace</a></div>
+      <p class="scope"><b>Public demonstration</b> · The full private workspace runs locally. This site presents actual recorded workflows, not a live provider endpoint.</p></div>
+      <div class="bird"><div class="wave" aria-hidden="true"></div><img src="assets/myna-perched.png" alt="Shruti's myna mascot perched on a branch" width="1000" height="780"></div>
+    </section>
+    <section class="band"><div class="wrap stats"><div><b>5</b><span>Sarvam services directly verified</span></div><div><b>168</b><span>backend tests passed</span></div><div><b>13</b><span>frontend tests passed</span></div><div><b>84</b><span>responsive navigation checks</span></div></div></section>
+    <section class="wrap section" id="workflow"><p class="eyebrow">THE WORKFLOW</p><h2>From reporting to listening.</h2><p class="sub">One connected editorial workflow, two complementary forms of quality control.</p>
+      <div class="grid">
+        <article class="card"><span class="tag">01 · Editorial integrity</span><h3>Preserve what was reported.</h3><ol><li>Import and approve an original source.</li><li>Extract claims and prepare language editions.</li><li>Generate actual narration, transcribe and screen context.</li><li>Flag stale versions when the source changes; require independent review before release.</li></ol></article>
+        <article class="card"><span class="tag">02 · Acoustic intelligence</span><h3>Listen deeper to the recording.</h3><ol><li>Inspect waveform, pitch, loudness and candidate pauses.</li><li>Compare real recordings and measured differences.</li><li>Refine audio without changing the original.</li><li>Verify meaning again and collect listening evidence.</li></ol></article>
+      </div>
+    </section>
+    <section class="dark" id="demo"><div class="wrap section">
+      <p class="eyebrow gold">THE 1:54 DEMONSTRATION</p><h2>See Shruti in action.</h2><p class="sub">A fresh application walkthrough with English narration and genuine stored Sarvam speech. Fictional newsroom evidence only; no private recordings or credentials.</p>
+      <video controls playsinline preload="metadata" poster="assets/homepage.png" aria-label="Narrated Shruti product demonstration"><source src="assets/Shruti-Narrated-Submission-Demo.mp4" type="video/mp4">Download the video from the release link below.</video>
+      <p class="caption"><a href="https://github.com/VedrajSingh21/shruti-platform/releases/tag/v0.1.0-hackathon-demo">Download demo and verified build ↗</a><span>Actual prior live results replayed; no new provider calls.</span></p>
+    </div></section>
+    <section class="wrap section" id="evidence"><p class="eyebrow">REAL WORKSPACE EVIDENCE</p><h2>Look inside the tools.</h2><p class="sub">Select a view to inspect actual application screenshots. These are not editable live workspaces.</p>
+       <div class="tabs" role="group" aria-label="Select a recorded workspace">
+         <button type="button" data-view="newsroom" aria-pressed="true">Newsroom</button>
+         <button type="button" data-view="anatomy" aria-pressed="false">Voice Anatomy</button>
+         <button type="button" data-view="comparison" aria-pressed="false">Comparison</button>
+         <button type="button" data-view="studio" aria-pressed="false">Voice Studio</button>
+         <button type="button" data-view="beta" aria-pressed="false">Beta Lab</button>
+       </div>
+       <article class="evidence card"><div class="evidence-text"><span class="tag" id="view-tag">Stored fictional source correction</span><h3 id="view-title">150 → 175 books</h3><p id="view-description">An editor changed the source quantity. Shruti invalidated the old edition; real Hindi narration and contextual transcription screening were recorded for the corrected version. This is a source revision, not a discovered TTS error.</p><a id="view-link" href="assets/newsroom-fictional-correction.png" target="_blank" rel="noopener">Open full-resolution capture ↗</a></div><img id="view-image" src="assets/newsroom-fictional-correction.png" alt="Actual newsroom correction desk screenshot"></article>
+       <aside class="notice"><b>Evidence status</b><p>Real generation, transcription, translation, claim extraction and document OCR were validated. Independent editorial review and restricted beta-model validation remain pending. Acoustic breath candidates are experimental; no improvement or speech error is manufactured.</p></aside>
+    </section>
+    <section class="wrap section" id="setup"><p class="eyebrow">DEVELOPER QUICKSTART</p><h2>Run the complete private workspace.</h2><div class="grid"><div><p class="sub">The full Next.js, FastAPI, SQLite and FFmpeg platform is local-first. Vercel hosts this public demonstration only because persistent audio, databases and paid-provider operations require an authorized backend.</p><a class="primary" href="https://github.com/VedrajSingh21/shruti-platform/blob/main/docs/QUICKSTART.md">Follow the setup guide ↗</a></div><article class="card stack"><h3>Under the hood</h3><p><b>Frontend:</b> Next.js · React · TypeScript</p><p><b>Backend:</b> Python · FastAPI · SQLite</p><p><b>Audio:</b> FFmpeg · NumPy · SciPy</p><p><b>Provider:</b> Bulbul · Saaras · Translate · Sarvam 105B · Document AI</p><a href="https://github.com/VedrajSingh21/shruti-platform/blob/main/docs/FINAL_ENGINEERING_REPORT.md">Engineering report ↗</a></article></div></section>
+  </main>
+  <footer><div class="wrap footer"><strong>shruti<span>.</span> <small>Listen deeper. Tell better stories.</small></strong><a href="https://github.com/VedrajSingh21/shruti-platform">Repository ↗</a><span>Built for the Sarvam Year-End Hackathon.</span></div></footer>
+  <script src="app.js" defer></script>
+</body>
+</html>
