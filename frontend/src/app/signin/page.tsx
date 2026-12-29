@@ -95,13 +95,13 @@ export default function SignInPage() {
       >
         <div className="space-y-1.5">
           <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-[#986443]">
-            Developer Access
+            {methods?.hostedPublicPreview ? "Newsroom workspace" : "Developer Access"}
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[#292923]">
             {methods?.hostedPublicPreview ? "Explore Shruti" : resetStage ? "Reset your password" : "Sign in to Shruti"}
           </h1>
           <p className="text-xs text-[#5C594F]">
-            {methods?.hostedPublicPreview ? "Create a temporary isolated newsroom preview. No password or access code needed." : "Access your voice datasets, acoustic profiles, and evaluation workspace."}
+            {methods?.hostedPublicPreview ? "Open your newsroom workspace. No password or access code needed." : "Access your voice datasets, acoustic profiles, and evaluation workspace."}
           </p>
         </div>
 
@@ -109,10 +109,10 @@ export default function SignInPage() {
         {methods?.hostedPublicPreview ? (
           <div className="mt-6 space-y-4">
             <div className="rounded-lg border border-[#D8CEC0] bg-white p-3 text-xs text-[#5C594F]">
-              <strong>Early preview.</strong> Verified account authentication is still being built. This is an isolated, temporary 24-hour browser session, not an email-authenticated account. Use only fictional, public or authorized non-sensitive materials. Live paid providers are disabled.
+              Private workspace for 24 hours. Email is collected for onboarding, not verified. Use authorized, non-sensitive materials.
             </div>
             {methods.user ? <div className="space-y-3">
-              <Link href="/dashboard" className="block rounded-lg bg-[#75492F] p-3 text-center text-sm font-medium text-white">Continue to your preview</Link>
+              <Link href="/dashboard" className="block rounded-lg bg-[#75492F] p-3 text-center text-sm font-medium text-white">Continue to your workspace</Link>
               <button type="button" className="block w-full text-center text-xs text-[#75492F] underline" disabled={loading} onClick={async()=>{
                 if(!window.confirm("Delete only the onboarding email, newsroom and role recorded for this session? Your workspace is not deleted.")) return;
                 setLoading(true); setError(null); setNotice(null);
@@ -130,17 +130,17 @@ export default function SignInPage() {
               }}>
                 <label htmlFor="preview-email" className="block text-sm font-medium">Email address (required)</label>
                 <input id="preview-email" type="email" required autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@newsroom.com" className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm"/>
-                <p className="text-xs text-[#5C594F]">Required for the private preview onboarding record. It is not verified, contacted, or used to sign in or recover any session.</p>
+                <p className="text-xs text-[#5C594F]">Private onboarding only — not used to sign in, contact you, or recover your workspace.</p>
                 <label htmlFor="preview-newsroom" className="block text-sm font-medium">Newsroom / organization name (required)</label>
-                <input id="preview-newsroom" required minLength={2} maxLength={80} value={newsroomName} onChange={e=>setNewsroomName(e.target.value)} placeholder="Fictional newsroom" className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm"/>
-                <p className="text-xs text-[#5C594F]">Stored privately with the submitted email and role for preview operation. Do not enter confidential organization details.</p>
+                <input id="preview-newsroom" required minLength={2} maxLength={80} value={newsroomName} onChange={e=>setNewsroomName(e.target.value)} placeholder="Your newsroom or organization" className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm"/>
+                <p className="text-xs text-[#5C594F]">Do not enter confidential organization details.</p>
                 <label htmlFor="preview-role" className="block text-sm font-medium">Your role (required)</label>
                 <select id="preview-role" required value={previewRole} onChange={e=>setPreviewRole(e.target.value)} className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm">
                   <option value="">Select a role</option><option value="editor">Editor</option><option value="reporter">Reporter</option><option value="producer">Producer</option><option value="reviewer">Reviewer</option><option value="researcher">Researcher</option><option value="other">Other</option>
                 </select>
                 <label className="flex gap-2 text-xs"><input type="checkbox" required checked={guestConsent} onChange={e=>setGuestConsent(e.target.checked)}/> I consent to private storage of my email, newsroom name and role for preview operation. This metadata is removed after 30 days by active-service cleanup or upon my request during the session. I understand email is unverified, no messages are sent, and I will use only permitted non-sensitive materials.</label>
                 {error && <p role="alert" className="rounded-lg bg-[#FAE9E6] p-3 text-xs text-[#A32E39]">{error}</p>}
-                <Button type="submit" className="w-full" disabled={loading || !guestConsent || !email.trim() || newsroomName.trim().length < 2 || !previewRole}>{loading ? "Opening your workspace..." : "Launch live preview"}</Button>
+                <Button type="submit" className="w-full" disabled={loading || !guestConsent || !email.trim() || newsroomName.trim().length < 2 || !previewRole}>{loading ? "Opening your workspace..." : "Open workspace"}</Button>
               </form>
             )}
             <Link href="/" className="block text-center text-xs text-[#75492F] underline">Back to Shruti</Link>
