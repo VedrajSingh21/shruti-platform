@@ -3,7 +3,7 @@ import { LANGUAGES, type Language } from "./editorial";
 
 export type Claim = {key:string;kind:string;value:string;excerpt:string};
 export type Segment = {key:string;text:string;claims:Claim[]};
-export type Source = {version:number;checksum:string;approved:boolean;created:string;payload:{title:string;source_language:Language;segments:Segment[]}};
+export type Source = {version:number;checksum:string;approved:boolean;created:string;reason?:string;payload:{title:string;source_language:Language;segments:Segment[]}};
 export type Variant = {id:string;segment_key:string;language:Language;version:number;source_version:number;checksum:string;stale:boolean;script_approval:unknown;latest_asset_id:string|null;payload:{text:string;bindings:Record<string,string>;screen:{blocking:boolean;results:{claim_key:string;status:string}[]};requested_delivery:{voice_label:string;pace:number;style:string}}};
 export type Asset = {id:string;sha256:string;source_kind:"synthetic_narration"|"human_narration";modification_provenance?:{disclosure:string;versions:unknown[]}|null;screen:null|{id:string;transcript:string;provenance:"manual"|"imported_asr";result:{status:string}};review:null|{decision:string;reviewer:string;note:string;created:string;screen:string}};
 export type EditionState = {segment_key:string;language:Language;state:string;asset_id:string|null;variant_id:string|null};

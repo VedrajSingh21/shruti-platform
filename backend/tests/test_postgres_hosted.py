@@ -133,6 +133,10 @@ class HostedPostgresTest(unittest.TestCase):
                 story=first.post("/api/v1/newsroom/stories",headers=headers,json={"title":"Fictional article","source_language":"en-IN","target_languages":["en-IN"],"segments":[{"key":"s1","text":"The fictional library bought 150 books.","claims":[]}],"rights_confirmed":True})
                 self.assertIn(story.status_code,(200,201),story.text)
                 story_url="/api/v1/newsroom/stories/"+story.json()["id"]
+                changed=first.post(story_url+"/sources",headers=headers,json={"title":"Fictional article","expected_version":1,"reason":"Editorial source correction","rights_confirmed":True,"segments":[{"key":"s1","text":"The fictional library bought 175 books.","claims":[{"key":"books","kind":"number","value":"175","excerpt":"175"}]}]})
+                self.assertEqual(changed.status_code,201,changed.text)
+                self.assertEqual(changed.json()["story"],first.get(story_url).json())
+                self.assertEqual(changed.json()["story"]["source"]["version"],2)
                 cookie = first.cookies.get("shruti_session")
             with TestClient(new_app(), base_url=settings.origin) as second:
                 self.assertEqual(guest(second).status_code,200)
@@ -145,6 +149,7 @@ class HostedPostgresTest(unittest.TestCase):
                 self.assertEqual(second.get("/api/v1/auth/session").json()["user"]["id"],u)
                 self.assertEqual(second.get(audio_url).content,raw)
                 self.assertEqual(second.get(story_url).json()["id"],story.json()["id"])
+                self.assertEqual(second.get(story_url).json()["source"]["payload"]["segments"][0]["text"],"The fictional library bought 175 books.")
         finally:
             import psycopg
             from psycopg import sql
