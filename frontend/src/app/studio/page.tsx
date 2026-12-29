@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AudioWaveform, FlaskConical } from "lucide-react";
 import { VoiceStudio } from "@/components/voice-studio";
+import { HostedVoiceTrial } from "@/components/hosted-voice-trial";
 import { AppShell } from "@/components/app-shell";
 import { Card, SectionHeader, StatusNotice } from "@/components/ui/primitives";
 
@@ -14,6 +15,7 @@ export default function VoiceStudioPage() {
           description="Write and preserve your own narration scripts, generate real speech, and reuse recordings across Shruti."
           actions={<Link href="/labs/anatomy" className="inline-flex items-center gap-2 rounded-lg border border-[#C8BCAB] bg-[#FAF7F2] px-3.5 py-2 text-xs font-medium hover:bg-[#EBE4D7]"><AudioWaveform className="h-3.5 w-3.5"/> Open Voice Anatomy</Link>}
         />
+        <HostedVoiceTrial/>
         <VoiceStudio/>
         <StatusNotice title="API Key Safety">
           Production synthesis requires authorized server configuration and verified free credits. Credentials never enter the browser. Only actual provider responses can become recordings.
