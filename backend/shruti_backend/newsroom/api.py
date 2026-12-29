@@ -112,7 +112,10 @@ def source(sid: str, version: int, request: Request, user=User):
 @router.post("/stories/{sid}/sources", status_code=201)
 def revise(sid: str, body: RevisionInput, request: Request, user=User):
     with db(request).connect(write=True) as c:
-        return svc.change_source(c, user["id"], sid, body)
+        result = svc.change_source(c, user["id"], sid, body)
+        # Return the exact current editor view in the same transaction. The UI
+        # need not make a second network request or display an old revision.
+        return {**result, "story": prod.story_detail(c, user["id"], sid)}
 
 
 @router.post("/stories/{sid}/sources/approve")
