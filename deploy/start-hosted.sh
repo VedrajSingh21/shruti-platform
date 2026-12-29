@@ -4,6 +4,7 @@ set -eu
 : "${SHRUTI_APP_ORIGIN:?Exact public HTTPS origin required}"
 case "$SHRUTI_APP_ORIGIN" in https://*) ;; *) exit 1;; esac
 export SHRUTI_ENABLE_LIVE=0 SHRUTI_FOUNDATION_ENABLE=0 SHRUTI_LOCAL_AUTH=0 SHRUTI_SKIP_DOTENV=1
+export SHRUTI_HOSTED_PUBLIC_PREVIEW="${SHRUTI_HOSTED_PUBLIC_PREVIEW:-1}"
 unset SARVAM_API_KEY SARVAM_TTS_MODEL SARVAM_TTS_VOICE SARVAM_TTS_VOICE_TWO
 python -m uvicorn shruti_backend.main:app --host 127.0.0.1 --port 8000 --no-access-log &
 backend_pid=$!

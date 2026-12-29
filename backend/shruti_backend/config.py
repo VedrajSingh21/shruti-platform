@@ -91,11 +91,16 @@ class Settings:
     postgres_dsn: str = field(default="", repr=False)
     postgres_schema: str = "shruti_private"
     hosted_guest_code: str = field(default="", repr=False)
-    hosted_guest_limit: int = 12
+    hosted_guest_limit: int = 20
+    hosted_public_preview: bool = False
 
     @property
     def hosted_guest_enabled(self):
         return bool(self.postgres_dsn and self.secure_cookie and len(self.hosted_guest_code) >= 24)
+
+    @property
+    def hosted_preview_enabled(self):
+        return self.hosted and self.hosted_public_preview
 
     @property
     def hosted(self):
@@ -159,7 +164,8 @@ class Settings:
             os.getenv("SHRUTI_POSTGRES_DSN", "").strip(),
             os.getenv("SHRUTI_POSTGRES_SCHEMA", "shruti_private"),
             os.getenv("SHRUTI_HOSTED_GUEST_CODE", ""),
-            integer_env("SHRUTI_HOSTED_GUEST_LIMIT", 12, 1, 30),
+            integer_env("SHRUTI_HOSTED_GUEST_LIMIT", 20, 1, 30),
+            os.getenv("SHRUTI_HOSTED_PUBLIC_PREVIEW", "0") == "1",
         )
 
     @property

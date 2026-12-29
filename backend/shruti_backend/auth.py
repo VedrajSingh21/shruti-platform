@@ -91,7 +91,7 @@ class PasswordResetComplete(VerifyOTP):
 
 def current_user(request):
     settings = request.app.state.settings
-    args = {"allow_guest": settings.hosted_guest_enabled} if settings.postgres_dsn else {}
+    args = {"allow_guest": settings.hosted_guest_enabled or settings.hosted_preview_enabled} if settings.postgres_dsn else {}
     return request.app.state.db.session(request.cookies.get(COOKIE),
                                         require_otp=not settings.development_auth, **args)
 
@@ -131,27 +131,27 @@ def require_user(request: Request):
     return user
 
 
-def persist_session(c, request, user_id, token, *, otp_verified=False):
+def persist_session(c, request, user_id, token, *, otp_verified=False, ttl=TTL):
     c.execute(
         "DELETE FROM sessions WHERE expires<=? OR digest=?",
         (int(time.time()), digest(request.cookies.get(COOKIE, ""))),
     )
     c.execute(
         "INSERT INTO sessions VALUES(?,?,?)",
-        (digest(token), user_id, int(time.time()) + TTL),
+        (digest(token), user_id, int(time.time()) + ttl),
     )
     if otp_verified:
         c.execute("INSERT INTO auth_otp_sessions VALUES(?)", (digest(token),))
 
 
-def session_cookie(request, token, response):
+def session_cookie(request, token, response, *, ttl=TTL):
     response.set_cookie(
         COOKIE,
         token,
         httponly=True,
         secure=request.app.state.settings.secure_cookie,
         samesite="lax",
-        max_age=TTL,
+        max_age=ttl,
         path="/",
     )
     return response
@@ -192,7 +192,8 @@ def session(request: Request):
                             (digest(request.cookies.get(OTP_COOKIE, "")), int(time.time()))).fetchone()
     return {
         "user": user,
-        "hostedGuestConfigured": s.hosted_guest_enabled,
+        "hostedGuestConfigured": s.hosted_guest_enabled and not s.hosted_preview_enabled,
+        "hostedPublicPreview": s.hosted_preview_enabled,
         "otpPending": pending["kind"] if pending else None,
         "githubConfigured": bool(s.github_id and s.github_secret and (s.smtp_configured or s.development_auth)),
         "localAuth": s.development_auth,
@@ -228,6 +229,51 @@ def guest(body: GuestAccess, request: Request):
         persist_session(c, request, user_id, token)
         c.execute("INSERT INTO hosted_guest_sessions VALUES(?)", (digest(token),))
     return session_cookie(request, token, JSONResponse({"ok": True}))
+
+
+class PreviewAccess(BaseModel):
+    email: str = Field(default="", max_length=254)
+    newsroom_name: str = Field(default="", max_length=80)
+    role: str = Field(default="", max_length=32)
+    consent: bool = False
+
+
+PREVIEW_TTL = 24 * 60 * 60
+PREVIEW_ROLES = ("", "editor", "reporter", "producer", "reviewer", "researcher", "other")
+
+
+@router.post("/preview", status_code=201)
+def public_preview(body: PreviewAccess, request: Request):
+    """Mint a fresh temporary isolated account; supplied email is never identity."""
+    s = request.app.state.settings
+    if not s.hosted_preview_enabled:
+        raise HTTPException(403, "Public preview is disabled.")
+    if not body.consent or body.role not in PREVIEW_ROLES:
+        raise HTTPException(400, "Confirm preview-use terms and choose a valid role.")
+    email = normalized_email(body.email)
+    if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(400, "Enter a valid email format or leave the optional field blank.")
+    if current_user(request):
+        raise HTTPException(409, "A workspace session already exists. Continue from the newsroom.")
+    # No email, role, name or organization is used to look up another user.
+    # The optional newsroom label is retained ONLY inside the new workspace.
+    # A smaller public cap reserves at least 6 places for private judge access
+    # when the configured total is 20. No automatic deletion or reassignment.
+    limit_login(request, "hosted-public-preview")
+    db = request.app.state.db
+    uid, token, wid = ident(), secrets.token_urlsafe(32), ident()
+    label = " ".join(body.newsroom_name.split()) or "Preview newsroom"
+    with db.connect(write=True) as c:
+        total = c.execute("SELECT count(*) FROM hosted_guest_accounts").fetchone()[0]
+        if total >= min(14, s.hosted_guest_limit):
+            raise HTTPException(429, "Public preview capacity reached. The recorded demo and local workspace remain available.")
+        c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)", (uid, None, "Preview Guest", None))
+        c.execute("INSERT INTO hosted_guest_accounts VALUES(?,?)", (uid, now()))
+        c.execute("INSERT INTO shared_workspaces VALUES(?,?,?,?)", (wid, uid, label, now()))
+        persist_session(c, request, uid, token, ttl=PREVIEW_TTL)
+        c.execute("INSERT INTO hosted_guest_sessions VALUES(?)", (digest(token),))
+    response = JSONResponse({"ok": True, "workspace_id": wid, "email_verified": False, "temporary_preview": True}, status_code=201)
+    return session_cookie(request, token, response, ttl=PREVIEW_TTL)
 
 
 @router.post("/register")
