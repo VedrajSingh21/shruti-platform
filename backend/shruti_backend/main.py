@@ -316,7 +316,10 @@ def create_app(settings=None, database_factory=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.db = database_factory()
-        worker = Worker(app.state.db)
+        if settings.hosted_preview_enabled:
+            from .preview_onboarding import cleanup
+            cleanup(app.state.db)  # validates the additive private migration before serving
+        worker = Worker(app.state.db, onboarding_cleanup=settings.hosted_preview_enabled)
         app.state.worker = worker
         worker.start()
         shared_worker = SharedWorker(app.state.db, settings)
