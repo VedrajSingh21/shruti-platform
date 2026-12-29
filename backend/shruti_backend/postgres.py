@@ -236,7 +236,15 @@ class PostgresDatabase(Database):
         options = {"connect_timeout": 8, "cursor_factory": ClientCursor, "prepare_threshold": None}
         if self.ssl_required:
             options["sslmode"] = "verify-full"
-            options["sslrootcert"] = "system"
+            from psycopg.conninfo import conninfo_to_dict
+            hosts = conninfo_to_dict(self.dsn).get("host", "").split(",")
+            # Supabase offers a provider-specific public root in its Database
+            # SSL settings. Keep hostname verification; never downgrade TLS.
+            is_supabase = bool(hosts) and all(
+                host.endswith(".pooler.supabase.com") or host.endswith(".supabase.co")
+                for host in hosts
+            )
+            options["sslrootcert"] = str(Path(__file__).with_name("supabase-root-ca.crt")) if is_supabase else "system"
         raw = psycopg.connect(self.dsn, **options)
         try:
             if not write:
