@@ -21,7 +21,9 @@ export default function SignInPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
-  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean} | null>(null);
+  const [guestCode, setGuestCode] = useState("");
+  const [guestConsent, setGuestConsent] = useState(false);
+  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean} | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setLoading(true); setError(null); setNotice(null);
@@ -56,7 +58,7 @@ export default function SignInPage() {
   React.useEffect(() => {
     const controller = new AbortController();
     const auth = new URLSearchParams(window.location.search).get("auth");
-    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
       .then(s => {
         setMethods(s);
         if (s.otpPending === "password_reset" && s.emailVerificationRequired) setResetStage("verify");
@@ -133,6 +135,19 @@ export default function SignInPage() {
             <button type="button" className="text-sm underline text-[#75492F]" disabled={loading} onClick={cancelChallenge}>Start again / request a new code</button>
           </form>
         ) : <div className="mt-6 space-y-4">
+          {methods?.hostedGuestConfigured && <form className="space-y-3 rounded-lg border border-[#D8CEC0] bg-white p-4" onSubmit={async e => {
+            e.preventDefault(); setLoading(true); setError(null);
+            try {await api("/auth/guest", {code:guestCode, consent:guestConsent}); setGuestCode(""); router.push("/dashboard");}
+            catch(e){setError(e instanceof Error ? e.message : "Unable to open judging workspace.");}
+            finally{setLoading(false);}
+          }}>
+            <h2 className="font-semibold">Hackathon judging workspace</h2>
+            <p className="text-xs text-[#5C594F]">Use the judging access code to create an isolated guest workspace. Use only fictional or authorized materials. Live paid providers are disabled.</p>
+            <label htmlFor="guest-code" className="block text-sm font-medium">Judging access code</label>
+            <input id="guest-code" type="password" required maxLength={128} value={guestCode} onChange={e=>setGuestCode(e.target.value)} className="w-full rounded border border-[#D8CEC0] p-2 text-sm" />
+            <label className="flex gap-2 text-xs"><input type="checkbox" required checked={guestConsent} onChange={e=>setGuestConsent(e.target.checked)}/> I will only use permitted material and understand this is a temporary judging workspace.</label>
+            <Button type="submit" className="w-full" disabled={loading || !guestConsent || !guestCode}>Launch judging workspace</Button>
+          </form>}
           <Button
             type="button"
             variant="outline"

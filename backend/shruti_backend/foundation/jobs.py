@@ -683,7 +683,7 @@ class Worker:
                     continue
             except Exception:  # noqa: BLE001 - do not leak private input or replay a provider call
                 LOG.error(dumps({"event": "shared_worker_poll_failed"}))
-            self.stop.wait(0.5)
+            self.stop.wait(5 if getattr(self.db, "backend", "") == "postgresql" else 0.5)
 
     def start(self):
         self.thread.start()

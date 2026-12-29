@@ -385,8 +385,11 @@ def streaming(
     if_range=None,
 ):
     # A read transaction pins the bytes and metadata for this response; do not read a whole file into RAM.
-    c = sqlite3.connect(db.path, timeout=10, check_same_thread=False)
-    c.row_factory = sqlite3.Row
+    if getattr(db, "backend", "") == "postgresql":
+        c = db.open_connection()
+    else:
+        c = sqlite3.connect(db.path, timeout=10, check_same_thread=False)
+        c.row_factory = sqlite3.Row
     blob = None
     try:
         c.execute("BEGIN")

@@ -90,8 +90,10 @@ class PasswordResetComplete(VerifyOTP):
 
 
 def current_user(request):
+    settings = request.app.state.settings
+    args = {"allow_guest": settings.hosted_guest_enabled} if settings.postgres_dsn else {}
     return request.app.state.db.session(request.cookies.get(COOKIE),
-                                        require_otp=not request.app.state.settings.development_auth)
+                                        require_otp=not settings.development_auth, **args)
 
 
 def start_otp(request, email, kind, response, owner=None, name=None, hashed=None, *, deliver=True):
@@ -176,7 +178,7 @@ def limit_login(request, email):
             if row and row["count"] >= limit:
                 raise HTTPException(429, "Too many attempts. Try again later.")
             c.execute(
-                "INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1",
+                "INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=login_attempts.count+1",
                 (k, t + 900),
             )
 
@@ -190,6 +192,7 @@ def session(request: Request):
                             (digest(request.cookies.get(OTP_COOKIE, "")), int(time.time()))).fetchone()
     return {
         "user": user,
+        "hostedGuestConfigured": s.hosted_guest_enabled,
         "otpPending": pending["kind"] if pending else None,
         "githubConfigured": bool(s.github_id and s.github_secret and (s.smtp_configured or s.development_auth)),
         "localAuth": s.development_auth,
@@ -197,6 +200,34 @@ def session(request: Request):
         "emailVerificationRequired": s.email_configured,
         "googleConfigured": s.google_configured and (s.smtp_configured or s.development_auth),
     }
+
+
+class GuestAccess(BaseModel):
+    code: str = Field(min_length=1, max_length=128)
+    consent: bool = False
+
+
+@router.post("/guest")
+def guest(body: GuestAccess, request: Request):
+    s = request.app.state.settings
+    if not s.hosted_guest_enabled:
+        raise HTTPException(403, "Guest access is disabled.")
+    limit_login(request, "hosted-guest")
+    if not body.consent or not hmac.compare_digest(body.code.encode(), s.hosted_guest_code.encode()):
+        raise HTTPException(403, "Invalid judging access code or missing consent.")
+    if current_user(request):
+        raise HTTPException(409, "A workspace session already exists.")
+    user_id, token = ident(), secrets.token_urlsafe(32)
+    db = request.app.state.db
+    with db.connect(write=True) as c:
+        total = c.execute("SELECT count(*) FROM hosted_guest_accounts").fetchone()[0]
+        if total >= s.hosted_guest_limit:
+            raise HTTPException(429, "Judging workspace capacity reached.")
+        c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)", (user_id, None, "Judging Guest", None))
+        c.execute("INSERT INTO hosted_guest_accounts VALUES(?,?)", (user_id, now()))
+        persist_session(c, request, user_id, token)
+        c.execute("INSERT INTO hosted_guest_sessions VALUES(?)", (digest(token),))
+    return session_cookie(request, token, JSONResponse({"ok": True}))
 
 
 @router.post("/register")

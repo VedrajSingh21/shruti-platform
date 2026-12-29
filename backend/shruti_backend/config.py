@@ -88,6 +88,18 @@ class Settings:
     asr_batch_storage_host: str = field(default="", repr=False)
     asr_batch_free_credits: bool = False
     foundation_operations: tuple[str, ...] = LIVE_OPERATIONS
+    postgres_dsn: str = field(default="", repr=False)
+    postgres_schema: str = "shruti_private"
+    hosted_guest_code: str = field(default="", repr=False)
+    hosted_guest_limit: int = 12
+
+    @property
+    def hosted_guest_enabled(self):
+        return bool(self.postgres_dsn and self.secure_cookie and len(self.hosted_guest_code) >= 24)
+
+    @property
+    def hosted(self):
+        return bool(self.postgres_dsn and self.secure_cookie)
 
     @classmethod
     def load(cls, env_path: Path | None = None):
@@ -144,6 +156,10 @@ class Settings:
             os.getenv("SHRUTI_ASR_BATCH_STORAGE_HOST", "").strip(),
             os.getenv("SHRUTI_ASR_BATCH_FREE_CREDITS_CONFIRMED", "0") == "1",
             selected_operations(os.getenv("SHRUTI_FOUNDATION_OPERATIONS", "")),
+            os.getenv("SHRUTI_POSTGRES_DSN", "").strip(),
+            os.getenv("SHRUTI_POSTGRES_SCHEMA", "shruti_private"),
+            os.getenv("SHRUTI_HOSTED_GUEST_CODE", ""),
+            integer_env("SHRUTI_HOSTED_GUEST_LIMIT", 12, 1, 30),
         )
 
     @property

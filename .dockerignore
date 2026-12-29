@@ -1,0 +1,14 @@
+**
+!frontend/
+!frontend/**
+frontend/node_modules
+frontend/.next
+frontend/.env*
+!backend/
+!backend/requirements*.txt
+!backend/shruti_backend/
+!backend/shruti_backend/**
+backend/shruti_backend/**/__pycache__
+!deploy/
+!deploy/start-hosted.sh
+!Dockerfile.vercel

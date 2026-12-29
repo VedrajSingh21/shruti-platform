@@ -1,0 +1,22 @@
+FROM node:24-bookworm-slim AS web
+WORKDIR /build/frontend
+COPY frontend/package*.json ./
+RUN npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
+COPY frontend .
+ENV SHRUTI_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
+RUN npm run build && cp -a .next/static .next/standalone/.next/static && cp -a public .next/standalone/public
+
+FROM python:3.12-slim-bookworm AS runtime
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libsndfile1 ca-certificates curl && rm -rf /var/lib/apt/lists/*
+COPY --from=web /usr/local/bin/node /usr/local/bin/node
+COPY backend/requirements*.txt /app/backend/
+RUN pip install --no-cache-dir -r backend/requirements-hosted.txt
+COPY backend/shruti_backend /app/backend/shruti_backend
+COPY --from=web /build/frontend/.next/standalone /app/frontend
+COPY deploy/start-hosted.sh /app/start-hosted.sh
+RUN chmod +x /app/start-hosted.sh && groupadd -r shruti && useradd -r -g shruti -m shruti && chown -R shruti:shruti /app
+USER shruti
+ENV PYTHONPATH=/app/backend PYTHONUNBUFFERED=1 SHRUTI_SKIP_DOTENV=1 PORT=8080 HOSTNAME=0.0.0.0
+EXPOSE 8080
+ENTRYPOINT ["/app/start-hosted.sh"]

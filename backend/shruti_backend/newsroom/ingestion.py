@@ -444,6 +444,8 @@ def document_upload(
 
 @router.post("/imports/url", status_code=201)
 def url_upload(body: URLImport, request: Request, user=User):
+    if request.app.state.settings.hosted:
+        raise HTTPException(403, "URL imports are disabled in the hosted judging workspace. Upload an authorized document instead.")
     canonical, mime, encoding, raw = fetch(body.url)
     try:
         extracted = (
