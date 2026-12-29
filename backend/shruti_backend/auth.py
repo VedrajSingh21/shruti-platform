@@ -178,7 +178,7 @@ def limit_login(request, email):
             if row and row["count"] >= limit:
                 raise HTTPException(429, "Too many attempts. Try again later.")
             c.execute(
-                "INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1",
+                "INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=login_attempts.count+1",
                 (k, t + 900),
             )
 
