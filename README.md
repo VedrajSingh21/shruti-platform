@@ -182,3 +182,6 @@ The cross-platform CI matrix verifies Windows and Ubuntu with isolated databases
 - [Backend MIT license](backend/LICENSE)
 
 Shruti is a private, single-node local-first research implementation. Public hosting is not part of the verified release scope.
+
+### Hosted judging workspace
+A restricted hosted deployment can use a private Supabase PostgreSQL database and the existing full UI without installing the local application. Live Sarvam calls stay disabled in this shared environment; private local setup remains supported. See [hosted setup and constraints](docs/HOSTED_JUDGING.md).
