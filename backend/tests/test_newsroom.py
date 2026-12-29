@@ -375,6 +375,10 @@ class NewsroomTest(unittest.TestCase):
         }
         changed = self.assert_ok(self.post("owner", self.base + "/sources", body), 201)
         self.assertEqual(len(changed["corrections"]), 1)
+        self.assertEqual(changed["story"], self.assert_ok(self.get("owner", self.base)))
+        self.assertEqual(changed["story"]["source"]["version"], 2)
+        self.assertEqual(changed["story"]["source"]["payload"]["segments"][0]["claims"][0]["value"], "175")
+        self.assertTrue(any(v["stale"] for v in changed["story"]["variants"]))
         impact = changed["corrections"][0]
         self.assertEqual(impact["segment_key"], "transport")
         self.assertEqual(impact["changed_claims"][0]["after"]["value"], "175")
