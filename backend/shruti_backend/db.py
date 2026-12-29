@@ -156,6 +156,8 @@ def dumps(obj):
 
 
 class Database:
+    backend = "sqlite"
+
     def __init__(self, path):
         self.path = path
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -203,11 +205,15 @@ class Database:
                        SELECT workspace,owner,idempotency_key,id,fingerprint,created FROM shared_jobs""")
             c.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
-    @contextmanager
-    def connect(self, write=False):
-        conn = sqlite3.connect(self.path, timeout=10)
+    def open_connection(self, *, write=False):
+        conn = sqlite3.connect(self.path, timeout=10, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+
+    @contextmanager
+    def connect(self, write=False):
+        conn = self.open_connection(write=write)
         try:
             if write:
                 conn.execute("BEGIN IMMEDIATE")
