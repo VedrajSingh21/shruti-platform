@@ -24,20 +24,41 @@ function State({status}:{status:string}) {
   return <span className={styles.state} data-kind={kind}>{status}</span>;
 }
 type Run = (task:()=>Promise<void>)=>Promise<void>;
-function SourceEditor({story,segment,run,refresh,busy}:{story:Story;segment:Segment;run:Run;refresh:()=>Promise<void>;busy:boolean}) {
+function SourceEditor({story,segment,run,refresh,busy}:{story:Story;segment:Segment;run:Run;refresh:(next?:Story)=>Promise<void>;busy:boolean}) {
   const source=story.source;
   const [facts,setFacts]=useState(claimLines(segment.claims));
   const [editing,setEditing]=useState(false);
   const [text,setText]=useState(segment.text);
   const [confirm,setConfirm]=useState(false);
   const [candidates,setCandidates]=useState<string[]|null>(null);
+  const [saving,setSaving]=useState(false);
+  const [saveError,setSaveError]=useState("");
   const readonly=story.role==="reviewer"||Boolean(story.archived);
   async function save(updated:Segment,reason:string){
-    await api(route(story.id)+"/sources",{title:source.payload.title,expected_version:source.version,reason,rights_confirmed:true,segments:cleanSegments(source.payload.segments.map(s=>s.key===segment.key?updated:s))});
-    await refresh();
+    const body={title:source.payload.title,expected_version:source.version,reason,rights_confirmed:true,segments:cleanSegments(source.payload.segments.map(s=>s.key===segment.key?updated:s))};
+    setSaving(true);setSaveError("");
+    try {
+      const result=await api<{story?:Story}>(route(story.id)+"/sources",body,AbortSignal.timeout(45_000));
+      await refresh(result.story);
+    } catch(error) {
+      // A transport timeout does not prove a write failed. Reconcile using a
+      // read-only request; never auto-repeat a potentially committed edit.
+      if(error instanceof DOMException && (error.name==="TimeoutError"||error.name==="AbortError")){
+        try {
+          const current=await api<Story>(route(story.id),undefined,AbortSignal.timeout(15_000));
+          if(current.source.version===source.version+1 && current.source.payload.title===body.title && JSON.stringify(cleanSegments(current.source.payload.segments))===JSON.stringify(body.segments)) {await refresh(current);return;}
+        } catch { /* No verified current revision; user can refresh safely. */ }
+        setSaveError("The save response timed out. Refresh the story to check the current revision before trying again.");
+      } else {
+        setSaveError(error instanceof Error?error.message:"Unable to save the source revision. Refresh before retrying.");
+      }
+    } finally {setSaving(false);}
   }
   return <section className={styles.panel}>
     <div className={styles.panelHead}><div><p className={styles.eyebrow}>SOURCE · {segment.key.toUpperCase()} / REV {source.version}</p><h2>Original reporting</h2></div><State status={source.approved?"Source confirmed":"Source unconfirmed"}/></div>
+    {source.reason==="Editorial source correction"&&<p role="status" className={styles.hint}>Source correction saved as revision {source.version}. Review the revised source and claims before preparing new editions.</p>}
+    {saving&&<p role="status" className={styles.hint}>Saving source revision…</p>}
+    {saveError&&<div role="alert" className={styles.warning}>{saveError}<button disabled={busy} className={styles.secondary} onClick={()=>void run(async()=>{await refresh();setSaveError("");})}>Refresh current source</button></div>}
     {editing?<div className={styles.stack}><label>Correct source text<textarea rows={4} value={text} maxLength={2500} onChange={e=>setText(e.target.value)}/></label><div className={styles.actions}><button className={styles.secondary} onClick={()=>{setEditing(false);setFacts(claimLines(segment.claims));}}>Cancel</button><button className={styles.primary} disabled={busy||!text.trim()||text.trim()===segment.text} onClick={()=>void run(()=>save({...segment,text:text.trim(),claims:parseClaims(facts,{...segment,text:text.trim()})},"Editorial source correction"))}>Apply source correction</button></div></div>:<><p className={styles.sourceText}>{segment.text}</p><button disabled={readonly||busy} className={styles.textAction} onClick={()=>{setText(segment.text);setEditing(true);}}><History size={15}/> Edit source / correction</button></>}
     <div className={styles.rule}/>
     <label className={styles.stack}>Critical information<textarea rows={3} maxLength={5000} value={facts} disabled={readonly||busy} onChange={e=>{setFacts(e.target.value);setConfirm(false);}} placeholder="number | 150 | 150"/></label>
@@ -158,8 +179,8 @@ export function EditorialWorkspace() {
   const [plan,setPlan]=useState<ReleasePlan|null>(null);
   const [proposals,setProposals]=useState<Record<string,Proposal[]>>({});
   const [release,setRelease]=useState("");
-  const refresh=async()=>{
-    if(story){const next=await readStory(story.id);setStory(next);
+  const refresh=async(snapshot?:Story)=>{
+    if(story){const next=snapshot??await readStory(story.id);setStory(next);
       if(!next.source.payload.segments.some(s=>s.key===selected))setSelected(next.source.payload.segments[0].key);
       if(!next.target_languages.includes(language))setLanguage(next.target_languages[0]);}
     setPlan(null);setRelease("");
