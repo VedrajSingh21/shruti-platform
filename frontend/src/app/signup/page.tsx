@@ -23,14 +23,15 @@ export default function SignUpPage() {
   const [checkEmail, setCheckEmail] = useState(false);
   React.useEffect(() => {
     const controller = new AbortController();
-    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;otpPending?:string;hostedPublicPreview?:boolean}>("/auth/session", undefined, controller.signal)
       .then(s => {
+        if (s.hostedPublicPreview) {router.replace("/signin"); return;}
         setMethods(s);
         if (s.otpPending === "register") setCheckEmail(true);
       })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, []);
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();setLoading(true);setError(null);
