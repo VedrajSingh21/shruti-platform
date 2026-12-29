@@ -25,6 +25,53 @@ class SqlCompatibility(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv("SHRUTI_TEST_POSTGRES_DSN"), "disposable PostgreSQL required")
 class HostedPostgresTest(unittest.TestCase):
+    def test_public_preview_never_reuses_unverified_email(self):
+        dsn=os.environ["SHRUTI_TEST_POSTGRES_DSN"]
+        schema="test_"+uuid.uuid4().hex
+        migrate(dsn,schema,ssl=False)
+        settings=replace(Settings.load(), origin="https://testserver",postgres_dsn=dsn,postgres_schema=schema,
+            hosted_public_preview=True,hosted_guest_limit=2,hosted_guest_code="")
+        app=create_app(settings,database_factory=lambda:PostgresDatabase(dsn,schema,ssl_required=False))
+        headers={"Origin":settings.origin,"X-Shruti-Request":"1"}
+        body={"email":"same@example.invalid","newsroom_name":"Fictional desk","role":"reporter","consent":True}
+        def launch(c,payload=body):
+            return c.post("/api/v1/auth/preview",headers=headers,json=payload)
+        try:
+            with TestClient(app,base_url=settings.origin) as a:
+                self.assertTrue(a.get("/api/v1/auth/session").json()["hostedPublicPreview"])
+                self.assertFalse(a.get("/api/v1/auth/session").json()["hostedGuestConfigured"])
+                self.assertEqual(launch(a,{**body,"consent":False}).status_code,400)
+                self.assertEqual(launch(a,{**body,"email":"invalid"}).status_code,400)
+                ready=launch(a)
+                self.assertEqual(ready.status_code,201,ready.text)
+                self.assertFalse(ready.json()["email_verified"])
+                self.assertIn("Max-Age=86400",ready.headers["set-cookie"])
+                self.assertIn("Secure",ready.headers["set-cookie"])
+                who=a.get("/api/v1/auth/session").json()["user"]
+                self.assertIsNone(who["email"])
+                self.assertEqual(a.get("/api/v1/workspaces").json()["items"][0]["name"],"Fictional desk")
+                story=a.post("/api/v1/newsroom/stories",headers=headers,json={"title":"Private fictional story","source_language":"en-IN","target_languages":["en-IN"],"segments":[{"key":"s1","text":"Fictional report of 150 books.","claims":[]}],"rights_confirmed":True})
+                self.assertEqual(story.status_code,201,story.text)
+                self.assertEqual(launch(a).status_code,409)
+                with TestClient(app,base_url=settings.origin) as b:
+                    other=launch(b)
+                    self.assertEqual(other.status_code,201,other.text)
+                    other_user=b.get("/api/v1/auth/session").json()["user"]
+                    self.assertNotEqual(who["id"],other_user["id"])
+                    self.assertIsNone(other_user["email"])
+                    self.assertNotEqual(ready.json()["workspace_id"],other.json()["workspace_id"])
+                    self.assertEqual(b.get("/api/v1/newsroom/stories/"+story.json()["id"]).status_code,404)
+                    self.assertFalse(b.get("/api/v1/capabilities").json()["live_enabled_for_account"])
+                    b.cookies.clear()
+                    self.assertEqual(launch(b).status_code,429)
+            with PostgresDatabase(dsn,schema,ssl_required=False).connect() as c:
+                self.assertEqual(c.execute("SELECT count(*) FROM users WHERE email IS NOT NULL").fetchone()[0],0)
+        finally:
+            import psycopg
+            from psycopg import sql
+            with psycopg.connect(dsn) as c:
+                c.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
     def test_isolated_guest_and_restart(self):
         dsn = os.environ["SHRUTI_TEST_POSTGRES_DSN"]
         schema = "test_" + uuid.uuid4().hex

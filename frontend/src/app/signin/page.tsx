@@ -21,9 +21,11 @@ export default function SignInPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [newsroomName, setNewsroomName] = useState("");
+  const [previewRole, setPreviewRole] = useState("");
   const [guestCode, setGuestCode] = useState("");
   const [guestConsent, setGuestConsent] = useState(false);
-  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean} | null>(null);
+  const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean;hostedPublicPreview?:boolean;user?:{id:string}|null} | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault(); setLoading(true); setError(null); setNotice(null);
@@ -58,7 +60,7 @@ export default function SignInPage() {
   React.useEffect(() => {
     const controller = new AbortController();
     const auth = new URLSearchParams(window.location.search).get("auth");
-    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean;otpPending?:string}>("/auth/session", undefined, controller.signal)
+    api<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean;hostedPublicPreview?:boolean;user?:{id:string}|null;otpPending?:string}>("/auth/session", undefined, controller.signal)
       .then(s => {
         setMethods(s);
         if (s.otpPending === "password_reset" && s.emailVerificationRequired) setResetStage("verify");
@@ -77,12 +79,12 @@ export default function SignInPage() {
           <span className="text-sm font-semibold tracking-tight">Shruti</span>
           <span className="text-xs text-[#986443]">श्रुति</span>
         </Link>
-        <Link
+        {!methods?.hostedPublicPreview && <Link
           href="/signup"
           className="text-xs font-medium text-[#5C594F] hover:text-[#292923]"
         >
           Need an account? <span className="text-[#986443]">Sign up →</span>
-        </Link>
+        </Link>}
       </div>
 
       <motion.div
@@ -96,15 +98,44 @@ export default function SignInPage() {
             Developer Access
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[#292923]">
-            {resetStage ? "Reset your password" : "Sign in to Shruti"}
+            {methods?.hostedPublicPreview ? "Explore Shruti" : resetStage ? "Reset your password" : "Sign in to Shruti"}
           </h1>
           <p className="text-xs text-[#5C594F]">
-            Access your voice datasets, acoustic profiles, and evaluation workspace.
+            {methods?.hostedPublicPreview ? "Create a temporary isolated newsroom preview. No password or access code needed." : "Access your voice datasets, acoustic profiles, and evaluation workspace."}
           </p>
         </div>
 
         {notice && <p role="status" className="mt-4 rounded-lg border border-[#D8CEC0] bg-white p-3 text-sm text-[#476148]">{notice}</p>}
-        {resetStage ? (
+        {methods?.hostedPublicPreview ? (
+          <div className="mt-6 space-y-4">
+            <div className="rounded-lg border border-[#D8CEC0] bg-white p-3 text-xs text-[#5C594F]">
+              <strong>Early preview.</strong> Verified account authentication is still being built. This is an isolated, temporary 24-hour browser session, not an email-authenticated account. Use only fictional, public or authorized non-sensitive materials. Live paid providers are disabled.
+            </div>
+            {methods.user ? <Link href="/dashboard" className="block rounded-lg bg-[#75492F] p-3 text-center text-sm font-medium text-white">Continue to your preview</Link> : (
+              <form className="space-y-4" onSubmit={async e=>{
+                e.preventDefault(); setLoading(true); setError(null);
+                try { await api("/auth/preview",{email,newsroom_name:newsroomName,role:previewRole,consent:guestConsent}); setEmail(""); router.push("/dashboard"); }
+                catch(e){setError(e instanceof Error ? e.message : "Unable to open preview.");}
+                finally{setLoading(false);}
+              }}>
+                <label htmlFor="preview-email" className="block text-sm font-medium">Email (optional)</label>
+                <input id="preview-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@newsroom.com" className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm"/>
+                <p className="text-xs text-[#5C594F]">Not verified, contacted or retained. Your email is not used to sign in or recover this session.</p>
+                <label htmlFor="preview-newsroom" className="block text-sm font-medium">Newsroom / project name (optional)</label>
+                <input id="preview-newsroom" maxLength={80} value={newsroomName} onChange={e=>setNewsroomName(e.target.value)} placeholder="Fictional newsroom" className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm"/>
+                <p className="text-xs text-[#5C594F]">Saved only as the label of your new workspace. Avoid real confidential organization names.</p>
+                <label htmlFor="preview-role" className="block text-sm font-medium">Role (optional)</label>
+                <select id="preview-role" value={previewRole} onChange={e=>setPreviewRole(e.target.value)} className="w-full rounded-lg border border-[#D8CEC0] bg-white px-3 py-2 text-sm">
+                  <option value="">Select a role</option><option value="editor">Editor</option><option value="reporter">Reporter</option><option value="producer">Producer</option><option value="reviewer">Reviewer</option><option value="researcher">Researcher</option><option value="other">Other</option>
+                </select>
+                <label className="flex gap-2 text-xs"><input type="checkbox" required checked={guestConsent} onChange={e=>setGuestConsent(e.target.checked)}/> I will only use permitted, non-sensitive materials. I understand this preview is temporary and not recoverable through email.</label>
+                {error && <p role="alert" className="rounded-lg bg-[#FAE9E6] p-3 text-xs text-[#A32E39]">{error}</p>}
+                <Button type="submit" className="w-full" disabled={loading || !guestConsent}>{loading ? "Opening your workspace..." : "Launch live preview"}</Button>
+              </form>
+            )}
+            <Link href="/" className="block text-center text-xs text-[#75492F] underline">Back to Shruti</Link>
+          </div>
+        ) : resetStage ? (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {resetStage === "request" ? <>
               <p className="text-sm">Recovery is available for verified Shruti email accounts. Google and GitHub accounts recover directly through their providers.</p>
@@ -252,7 +283,7 @@ export default function SignInPage() {
         </div>}
 
         <p className="mt-5 text-center text-[11px] text-[#858073]">
-          Sign in with email, Google, or GitHub. Your workspace stays private.
+          {methods?.hostedPublicPreview ? "Preview workspaces are isolated. Download your outputs before the session expires." : "Sign in with email, Google, or GitHub. Your workspace stays private."}
         </p>
       </motion.div>
 
