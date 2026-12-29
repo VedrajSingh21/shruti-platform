@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from .db import digest, ident, now
 from .email_delivery import send_otp
+from . import preview_onboarding
 
 COOKIE = "shruti_session"
 OTP_COOKIE = "shruti_otp"
@@ -232,14 +233,13 @@ def guest(body: GuestAccess, request: Request):
 
 
 class PreviewAccess(BaseModel):
-    email: str = Field(default="", max_length=254)
-    newsroom_name: str = Field(default="", max_length=80)
-    role: str = Field(default="", max_length=32)
+    email: str = Field(min_length=3, max_length=254)
+    newsroom_name: str = Field(min_length=2, max_length=80)
+    role: str = Field(min_length=1, max_length=32)
     consent: bool = False
 
 
 PREVIEW_TTL = 24 * 60 * 60
-PREVIEW_ROLES = ("", "editor", "reporter", "producer", "reviewer", "researcher", "other")
 
 
 @router.post("/preview", status_code=201)
@@ -248,32 +248,41 @@ def public_preview(body: PreviewAccess, request: Request):
     s = request.app.state.settings
     if not s.hosted_preview_enabled:
         raise HTTPException(403, "Public preview is disabled.")
-    if not body.consent or body.role not in PREVIEW_ROLES:
-        raise HTTPException(400, "Confirm preview-use terms and choose a valid role.")
-    email = normalized_email(body.email)
-    if email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        raise HTTPException(400, "Enter a valid email format or leave the optional field blank.")
+    if not body.consent:
+        raise HTTPException(400, "Confirm private onboarding-data storage and preview-use terms.")
+    email, newsroom, role = preview_onboarding.validate(body.email, body.newsroom_name, body.role)
     if current_user(request):
         raise HTTPException(409, "A workspace session already exists. Continue from the newsroom.")
-    # No email, role, name or organization is used to look up another user.
-    # The optional newsroom label is retained ONLY inside the new workspace.
+    # The unverified email, organization and role are only consented onboarding
+    # metadata; none of them is used to look up or authenticate another user.
     # A smaller public cap reserves at least 6 places for private judge access
     # when the configured total is 20. No automatic deletion or reassignment.
     limit_login(request, "hosted-public-preview")
     db = request.app.state.db
     uid, token, wid = ident(), secrets.token_urlsafe(32), ident()
-    label = " ".join(body.newsroom_name.split()) or "Preview newsroom"
     with db.connect(write=True) as c:
+        preview_onboarding.purge_expired(c)
         total = c.execute("SELECT count(*) FROM hosted_guest_accounts").fetchone()[0]
         if total >= min(14, s.hosted_guest_limit):
             raise HTTPException(429, "Public preview capacity reached. The recorded demo and local workspace remain available.")
         c.execute("INSERT INTO users VALUES(?,?,?,?,NULL)", (uid, None, "Preview Guest", None))
         c.execute("INSERT INTO hosted_guest_accounts VALUES(?,?)", (uid, now()))
-        c.execute("INSERT INTO shared_workspaces VALUES(?,?,?,?)", (wid, uid, label, now()))
+        c.execute("INSERT INTO shared_workspaces VALUES(?,?,?,?)", (wid, uid, "Preview newsroom", now()))
+        preview_onboarding.store(c, uid, wid, email, newsroom, role)
         persist_session(c, request, uid, token, ttl=PREVIEW_TTL)
         c.execute("INSERT INTO hosted_guest_sessions VALUES(?)", (digest(token),))
     response = JSONResponse({"ok": True, "workspace_id": wid, "email_verified": False, "temporary_preview": True}, status_code=201)
     return session_cookie(request, token, response, ttl=PREVIEW_TTL)
+
+
+@router.delete("/preview/onboarding")
+def forget_preview_details(request: Request):
+    user = require_user(request)
+    if not request.app.state.settings.hosted_preview_enabled:
+        raise HTTPException(403, "Public preview is disabled.")
+    with request.app.state.db.connect() as c:
+        preview_onboarding.forget(c, user["id"])
+    return {"ok": True}
 
 
 @router.post("/register")

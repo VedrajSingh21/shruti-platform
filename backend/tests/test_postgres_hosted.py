@@ -25,7 +25,7 @@ class SqlCompatibility(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv("SHRUTI_TEST_POSTGRES_DSN"), "disposable PostgreSQL required")
 class HostedPostgresTest(unittest.TestCase):
-    def test_public_preview_never_reuses_unverified_email(self):
+    def test_public_preview_stores_consented_details_not_email_identity(self):
         dsn=os.environ["SHRUTI_TEST_POSTGRES_DSN"]
         schema="test_"+uuid.uuid4().hex
         migrate(dsn,schema,ssl=False)
@@ -33,7 +33,7 @@ class HostedPostgresTest(unittest.TestCase):
             hosted_public_preview=True,hosted_guest_limit=2,hosted_guest_code="")
         app=create_app(settings,database_factory=lambda:PostgresDatabase(dsn,schema,ssl_required=False))
         headers={"Origin":settings.origin,"X-Shruti-Request":"1"}
-        body={"email":"same@example.invalid","newsroom_name":"Fictional desk","role":"reporter","consent":True}
+        body={"email":"same@fictional-newsroom.com","newsroom_name":"Fictional desk","role":"reporter","consent":True}
         def launch(c,payload=body):
             return c.post("/api/v1/auth/preview",headers=headers,json=payload)
         try:
@@ -42,6 +42,9 @@ class HostedPostgresTest(unittest.TestCase):
                 self.assertFalse(a.get("/api/v1/auth/session").json()["hostedGuestConfigured"])
                 self.assertEqual(launch(a,{**body,"consent":False}).status_code,400)
                 self.assertEqual(launch(a,{**body,"email":"invalid"}).status_code,400)
+                self.assertEqual(launch(a,{**body,"email":"fake@mailinator.com"}).status_code,400)
+                self.assertEqual(launch(a,{}).status_code,422)
+                self.assertEqual(launch(a,{**body,"role":""}).status_code,422)
                 ready=launch(a)
                 self.assertEqual(ready.status_code,201,ready.text)
                 self.assertFalse(ready.json()["email_verified"])
@@ -49,7 +52,7 @@ class HostedPostgresTest(unittest.TestCase):
                 self.assertIn("Secure",ready.headers["set-cookie"])
                 who=a.get("/api/v1/auth/session").json()["user"]
                 self.assertIsNone(who["email"])
-                self.assertEqual(a.get("/api/v1/workspaces").json()["items"][0]["name"],"Fictional desk")
+                self.assertEqual(a.get("/api/v1/workspaces").json()["items"][0]["name"],"Preview newsroom")
                 story=a.post("/api/v1/newsroom/stories",headers=headers,json={"title":"Private fictional story","source_language":"en-IN","target_languages":["en-IN"],"segments":[{"key":"s1","text":"Fictional report of 150 books.","claims":[]}],"rights_confirmed":True})
                 self.assertEqual(story.status_code,201,story.text)
                 self.assertEqual(launch(a).status_code,409)
@@ -62,10 +65,27 @@ class HostedPostgresTest(unittest.TestCase):
                     self.assertNotEqual(ready.json()["workspace_id"],other.json()["workspace_id"])
                     self.assertEqual(b.get("/api/v1/newsroom/stories/"+story.json()["id"]).status_code,404)
                     self.assertFalse(b.get("/api/v1/capabilities").json()["live_enabled_for_account"])
+                    with PostgresDatabase(dsn,schema,ssl_required=False).connect() as c:
+                        metadata=c.execute("SELECT owner,email,newsroom_name,role,email_verified FROM hosted_preview_onboarding").fetchall()
+                        self.assertEqual(len(metadata),2)
+                        self.assertEqual({x["email"] for x in metadata},{body["email"]})
+                        self.assertEqual({x["newsroom_name"] for x in metadata},{body["newsroom_name"]})
+                        self.assertEqual({x["role"] for x in metadata},{body["role"]})
+                        self.assertFalse(any(x["email_verified"] for x in metadata))
+                    self.assertEqual(b.delete("/api/v1/auth/preview/onboarding",headers=headers).status_code,200)
                     b.cookies.clear()
                     self.assertEqual(launch(b).status_code,429)
-            with PostgresDatabase(dsn,schema,ssl_required=False).connect() as c:
+            db=PostgresDatabase(dsn,schema,ssl_required=False)
+            from shruti_backend import preview_onboarding
+            with db.connect(write=True) as c:
                 self.assertEqual(c.execute("SELECT count(*) FROM users WHERE email IS NOT NULL").fetchone()[0],0)
+                self.assertEqual(c.execute("SELECT count(*) FROM hosted_preview_onboarding").fetchone()[0],1)
+                row=c.execute("SELECT owner FROM hosted_preview_onboarding").fetchone()
+                self.assertEqual(row["owner"],who["id"])
+                c.execute("UPDATE hosted_preview_onboarding SET expires_at=0")
+                preview_onboarding.purge_expired(c)
+                self.assertEqual(c.execute("SELECT count(*) FROM hosted_preview_onboarding").fetchone()[0],0)
+                self.assertEqual(c.execute("SELECT count(*) FROM news_stories").fetchone()[0],1)
         finally:
             import psycopg
             from psycopg import sql

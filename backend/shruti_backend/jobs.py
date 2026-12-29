@@ -172,14 +172,20 @@ def process_one(db):
 
 
 class Worker:
-    def __init__(self, db):
+    def __init__(self, db, *, onboarding_cleanup=False):
         self.db = db
+        self.onboarding_cleanup = onboarding_cleanup
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.run, name="shruti-local-jobs", daemon=True)
 
     def run(self):
+        next_cleanup = time.monotonic() + 3600
         while not self.stop.is_set():
             try:
+                if self.onboarding_cleanup and time.monotonic() >= next_cleanup:
+                    from .preview_onboarding import cleanup
+                    cleanup(self.db)
+                    next_cleanup = time.monotonic() + 3600
                 if process_one(self.db):
                     continue
             except Exception:
