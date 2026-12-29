@@ -17,7 +17,7 @@ from .foundation.schema import SCHEMA_VERSION
 
 # A bounded application-private bytea implementation of the two incremental
 # SQLite BLOB tables. Asset metadata and bytes still commit transactionally.
-MAX_BLOB = 16 * 1024 * 1024
+MAX_BLOB = 4 * 1024 * 1024
 BLOB_TABLES = {"library_media", "production_export_files"}
 LOCK_ID = 1791130823
 IDENT = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
@@ -44,7 +44,9 @@ def translate(sql, has_params=True):
     sql = sql.replace("max(1,coalesce(retry_after,60))", "greatest(1,coalesce(retry_after,60))")
     sql = re.sub(r"\browid\b", "shruti_order", sql)
     sql = sql.replace("parent IS ?", "parent IS NOT DISTINCT FROM ?")
-    sql = sql.replace("zeroblob(?)", "decode(repeat('00',?), 'hex')")
+    sql = re.sub(r"zeroblob\((\?|[0-9]+)\)", r"decode(repeat('00',\1), 'hex')", sql)
+    sql = re.sub(r"\binstr\(", "strpos(", sql)
+    sql = sql.replace("sqlite_master", "(SELECT table_name AS name, 'table' AS type FROM information_schema.tables WHERE table_schema=current_schema()) AS sqlite_master")
     if re.search(r"\bINSERT INTO (library_media|production_export_files)\s*\(", sql, re.I):
         sql += " RETURNING id"
     # Quoted SQL literals/identifiers are preserved; only standalone qmarks are
@@ -136,6 +138,9 @@ class PostgresBlob:
         if not 0 <= position <= self.size:
             raise ValueError("BLOB seek outside bounds.")
         self.position = position
+
+    def tell(self):
+        return self.position
 
     def __len__(self):
         return self.size
@@ -230,9 +235,12 @@ class PostgresDatabase(Database):
         # typing and does not use server prepared statements (Supavisor safe).
         options = {"connect_timeout": 8, "cursor_factory": ClientCursor, "prepare_threshold": None}
         if self.ssl_required:
-            options["sslmode"] = "require"
+            options["sslmode"] = "verify-full"
+            options["sslrootcert"] = "system"
         raw = psycopg.connect(self.dsn, **options)
         try:
+            if not write:
+                raw.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             raw.execute(sql.SQL("SET LOCAL search_path TO {}, pg_catalog").format(sql.Identifier(self.schema)))
             raw.execute("SET LOCAL statement_timeout = '30s'")
             raw.execute("SET LOCAL lock_timeout = '10s'")

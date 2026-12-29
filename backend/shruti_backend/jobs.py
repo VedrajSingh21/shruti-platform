@@ -184,7 +184,7 @@ class Worker:
                     continue
             except Exception:
                 LOG.error("Local job dispatcher failed; retrying poll")
-            self.stop.wait(0.5)
+            self.stop.wait(5 if getattr(self.db, "backend", "") == "postgresql" else 0.5)
 
     def start(self):
         self.thread.start()

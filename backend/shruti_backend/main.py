@@ -54,10 +54,11 @@ UPLOAD_SLOTS = threading.BoundedSemaphore(4)
 
 
 class RequestBoundary:
-    def __init__(self, app, origin, audio_upload_mib=64):
+    def __init__(self, app, origin, audio_upload_mib=64, hosted=False):
         self.app = app
         self.origin = origin
         self.audio_upload_mib = audio_upload_mib
+        self.hosted = hosted
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -144,6 +145,8 @@ class RequestBoundary:
                     cap = 8 * 1024 * 1024 + 64 * 1024
                 elif atlas_upload:
                     cap = 2 * 1024 * 1024 + 64 * 1024
+                if self.hosted:
+                    cap = min(cap, 4 * 1024 * 1024)
                 length = headers.get(b"content-length", b"")
                 if length.isdigit() and len(length) < 20 and int(length) > cap:
                     return await JSONResponse(
@@ -294,12 +297,25 @@ class RequestBoundary:
                 UPLOAD_SLOTS.release()
 
 
-def create_app(settings=None):
+def create_app(settings=None, database_factory=None):
+    from dataclasses import replace
     settings = settings or Settings.load()
+    if settings.hosted:
+        settings = replace(settings, provider_key="", preview_model="", preview_voice="", preview_voice_two="",
+            live_enabled=False, foundation_enabled=False, foundation_free_credits=False, foundation_call_cap=0,
+            local_auth=False, email_auth=False, github_id="", github_secret="", google_id="", google_secret="",
+            audio_upload_mib=min(3, settings.audio_upload_mib), audio_max_seconds=min(25, settings.audio_max_seconds),
+            audio_storage_mib=min(16, settings.audio_storage_mib))
+    if database_factory is None:
+        if settings.postgres_dsn:
+            from .postgres import PostgresDatabase
+            database_factory = lambda: PostgresDatabase(settings.postgres_dsn, settings.postgres_schema)
+        else:
+            database_factory = lambda: Database(settings.database)
 
     @asynccontextmanager
     async def lifespan(app):
-        app.state.db = Database(settings.database)
+        app.state.db = database_factory()
         worker = Worker(app.state.db)
         app.state.worker = worker
         worker.start()
@@ -325,6 +341,7 @@ def create_app(settings=None):
         RequestBoundary,
         origin=settings.origin,
         audio_upload_mib=settings.audio_upload_mib,
+        hosted=settings.hosted,
     )
     from urllib.parse import urlsplit
 
@@ -381,6 +398,7 @@ def create_app(settings=None):
                 {
                     "status": "ready" if decoder else "degraded",
                     "database": "ready",
+                    "database_engine": getattr(request.app.state.db, "backend", "sqlite"),
                     "local_worker": "ready",
                     "shared_worker": "ready",
                     "media_decoder": "ready" if decoder else "unavailable",

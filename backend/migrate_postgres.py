@@ -90,6 +90,7 @@ def migrate(dsn: str, schema="shruti_private", *, ssl=True, runtime_role=None):
             conn.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(ident, role))
             conn.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA {} TO {}").format(ident, role))
             conn.execute(sql.SQL("GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA {} TO {}").format(ident, role))
+            conn.execute(sql.SQL("REVOKE INSERT,UPDATE,DELETE ON {}.shruti_schema_version FROM {}").format(ident, role))
             # Schema changes remain migration-owner-only.
     print(f"Private PostgreSQL schema installed at version {SCHEMA_VERSION}.")
 
