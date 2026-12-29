@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS web
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
 COPY frontend .
 ENV SHRUTI_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && cp -a .next/static .next/standalone/.next/static && cp -a public .next/standalone/public
