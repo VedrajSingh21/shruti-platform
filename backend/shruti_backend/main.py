@@ -357,6 +357,8 @@ def create_app(settings=None, database_factory=None):
             urlsplit(settings.origin).hostname,
         ],
     )
+    from .hosted_voice_trial import router as hosted_voice_router
+    app.include_router(hosted_voice_router)
     app.include_router(auth_router)
     app.include_router(router)
     app.include_router(live_router)

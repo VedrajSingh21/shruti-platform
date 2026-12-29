@@ -50,6 +50,7 @@ def schema_sql():
             "CREATE TABLE hosted_guest_accounts(owner TEXT PRIMARY KEY REFERENCES users(id), created TEXT NOT NULL);",
             "CREATE TABLE hosted_guest_sessions(digest TEXT PRIMARY KEY REFERENCES sessions(digest) ON DELETE CASCADE);",
             (Path(__file__).parent / "shruti_backend" / "hosted_onboarding_v1.sql").read_text(encoding="utf-8").strip(),
+            (Path(__file__).parent / "shruti_backend" / "hosted_voice_trial_v1.sql").read_text(encoding="utf-8").strip(),
             """CREATE FUNCTION delete_project_resource() RETURNS trigger LANGUAGE plpgsql
                SET search_path FROM CURRENT AS $$
                BEGIN
@@ -94,6 +95,9 @@ def migrate(dsn: str, schema="shruti_private", *, ssl=True, runtime_role=None):
             conn.execute(sql.SQL("REVOKE INSERT,UPDATE,DELETE ON {}.shruti_schema_version FROM {}").format(ident, role))
             conn.execute(sql.SQL("REVOKE UPDATE ON {}.hosted_preview_onboarding FROM {}").format(ident, role))
             conn.execute(sql.SQL("CREATE POLICY hosted_preview_runtime ON {}.hosted_preview_onboarding TO {} USING (true) WITH CHECK (true)").format(ident, role))
+            conn.execute(sql.SQL("REVOKE UPDATE,DELETE ON {}.hosted_voice_trials FROM {}").format(ident, role))
+            conn.execute(sql.SQL("GRANT UPDATE (state,finished,asset_id,transcript,receipt_digest,failure_code) ON {}.hosted_voice_trials TO {}").format(ident, role))
+            conn.execute(sql.SQL("CREATE POLICY hosted_voice_runtime ON {}.hosted_voice_trials TO {} USING (true) WITH CHECK (true)").format(ident, role))
             # Schema changes remain migration-owner-only.
     print(f"Private PostgreSQL schema installed at version {SCHEMA_VERSION}.")
 

@@ -25,6 +25,90 @@ class SqlCompatibility(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv("SHRUTI_TEST_POSTGRES_DSN"), "disposable PostgreSQL required")
 class HostedPostgresTest(unittest.TestCase):
+    def test_bounded_hosted_voice_trial_never_repeats_or_exceeds_global_budget(self):
+        from unittest.mock import patch
+        from concurrent.futures import ThreadPoolExecutor
+        import time
+        from shruti_backend.hosted_voice_trial import KEY_ENV
+        from shruti_backend.foundation.providers import Result
+        from shruti_backend.foundation.contracts import TTS, ASR
+        from shruti_backend.provider import ProviderResult, ProviderError
+        dsn=os.environ["SHRUTI_TEST_POSTGRES_DSN"]
+        schema="test_"+uuid.uuid4().hex
+        migrate(dsn,schema,ssl=False)
+        settings=replace(Settings.load(),origin="https://testserver",postgres_dsn=dsn,postgres_schema=schema,hosted_public_preview=True,hosted_guest_limit=5)
+        def factory(): return PostgresDatabase(dsn,schema,ssl_required=False)
+        app=create_app(settings,database_factory=factory)
+        calls=[]
+        f=io.BytesIO()
+        with wave.open(f,"wb") as w:
+            w.setparams((1,2,16000,16000,"NONE","not compressed"));w.writeframes(b"\x00\x00"*16000)
+        actual=f.getvalue()
+        class TestProvider:
+            def __init__(self,settings): self.key=settings.provider_key
+            def close(self): pass
+            def execute(self,op,raw,job_id,**kw):
+                calls.append(op.operation)
+                receipt=ProviderResult("test-receipt",1,[],None)
+                if isinstance(op,TTS):
+                    time.sleep(0.25)
+                    if op.text=="unknown outcome":raise ProviderError("tts",kind="timeout",outcome_unknown=True)
+                    return Result("generated_audio","audio/wav",actual,receipt)
+                assert isinstance(op,ASR) and raw.startswith(b"RIFF")
+                return Result("transcript","application/json",{"transcript":"Fictional 150 books."},receipt)
+        app.state.hosted_voice_provider_factory=TestProvider
+        h={"Origin":settings.origin,"X-Shruti-Request":"1"}
+        def launch(c):
+            return c.post("/api/v1/auth/preview",headers=h,json={"email":"trial@fictional-newsroom.com","newsroom_name":"Fictional tests","role":"reviewer","consent":True})
+        body={"text":"Fictional 150 books.","language":"en-IN","permits_provider_processing":True}
+        try:
+            with patch.dict(os.environ,{KEY_ENV:"fixture-secret-never-public"}),TestClient(app,base_url=settings.origin) as a,TestClient(app,base_url=settings.origin) as b,TestClient(app,base_url=settings.origin) as c:
+                self.assertEqual(a.get("/api/v1/hosted-voice").status_code,401)
+                self.assertEqual(launch(a).status_code,201)
+                self.assertTrue(a.get("/api/v1/hosted-voice").json()["enabled"])
+                self.assertFalse(a.get("/api/v1/capabilities").json()["live_enabled_for_account"])
+                self.assertEqual(a.post("/api/v1/hosted-voice/generate",headers=h,json={**body,"permits_provider_processing":False}).status_code,422)
+                self.assertEqual(a.post("/api/v1/hosted-voice/generate",headers=h,json={**body,"text":"a"*121}).status_code,422)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    both=list(pool.map(lambda _:a.post("/api/v1/hosted-voice/generate",headers=h,json=body),range(2)))
+                self.assertTrue(all(x.status_code==200 for x in both))
+                r=next(x for x in both if x.json()["state"]=="completed")
+                self.assertEqual(calls,["speech_generation"])
+                self.assertNotIn("fixture-secret",r.text)
+                asset=r.json()["asset_id"]
+                self.assertEqual(a.get("/api/v1/audio/"+asset+"/download").content,actual)
+                replay=a.post("/api/v1/hosted-voice/generate",headers=h,json=body)
+                self.assertEqual(replay.json(),r.json());self.assertEqual(calls,["speech_generation"])
+                self.assertEqual(a.post("/api/v1/hosted-voice/generate",headers=h,json={**body,"text":"different"}).status_code,409)
+                asr=a.post("/api/v1/hosted-voice/transcribe",headers=h,json={"permits_provider_processing":True})
+                self.assertEqual(asr.status_code,200,asr.text);self.assertEqual(asr.json()["state"],"completed")
+                self.assertEqual(asr.json()["transcript"],"Fictional 150 books.")
+                self.assertEqual(a.post("/api/v1/hosted-voice/transcribe",headers=h,json={"permits_provider_processing":True}).json(),asr.json())
+                self.assertEqual(calls,["speech_generation","speech_recognition"])
+                self.assertEqual(launch(b).status_code,201)
+                self.assertEqual(b.get("/api/v1/audio/"+asset+"/download").status_code,404)
+                self.assertIsNone(b.get("/api/v1/hosted-voice").json()["tts"])
+                unknown={**body,"text":"unknown outcome"}
+                r=b.post("/api/v1/hosted-voice/generate",headers=h,json=unknown)
+                self.assertEqual(r.status_code,504)
+                self.assertEqual(r.json()["state"],"unknown")
+                self.assertEqual(b.post("/api/v1/hosted-voice/generate",headers=h,json=unknown).json()["state"],"unknown")
+                self.assertEqual(len(calls),3)
+                with factory().connect(write=True) as db:
+                    # 3 + 2 already reserved. Seed 14 fixture credits to test
+                    # the real global transaction budget without provider calls.
+                    for i in range(7):
+                        db.execute("INSERT INTO hosted_voice_trials(owner,operation,id,workspace,fingerprint,language,reserved_credits,state,created) VALUES(?,?,?,?,?,'en-IN',2,'failed',0)",(f"fixture-{i}","tts",f"fixture-{i}","fixture","fixture"))
+                self.assertEqual(launch(c).status_code,201)
+                self.assertEqual(c.post("/api/v1/hosted-voice/generate",headers=h,json=body).status_code,429)
+                self.assertEqual(len(calls),3)
+                self.assertEqual(a.get("/api/v1/hosted-voice").json()["remaining_reserved_credits"],1)
+        finally:
+            import psycopg
+            from psycopg import sql
+            with psycopg.connect(dsn) as conn:
+                conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
     def test_public_preview_stores_consented_details_not_email_identity(self):
         dsn=os.environ["SHRUTI_TEST_POSTGRES_DSN"]
         schema="test_"+uuid.uuid4().hex
