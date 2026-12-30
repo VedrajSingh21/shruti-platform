@@ -25,6 +25,8 @@ export default function SignInPage() {
   const [previewRole, setPreviewRole] = useState("");
   const [guestCode, setGuestCode] = useState("");
   const [guestConsent, setGuestConsent] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
+  const [sessionAttempt, retrySession] = useState(0);
   const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean;emailVerificationRequired:boolean;hostedGuestConfigured?:boolean;hostedPublicPreview?:boolean;user?:{id:string}|null} | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -67,9 +69,9 @@ export default function SignInPage() {
         else if (s.otpPending && s.otpPending !== "register" && s.otpPending !== "password_reset") setOtpRequired(true);
         else if (auth) setError(auth.includes("unconfigured") ? "This sign-in provider is not configured." : "Sign-in was canceled or failed. Please try again.");
       })
-      .catch(e => { if (!controller.signal.aborted) setError(e.message); });
+      .catch(() => { if (!controller.signal.aborted) setSessionError(true); });
     return () => controller.abort();
-  }, []);
+  }, [sessionAttempt]);
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[#F5F0E7] px-4 py-8 text-[#292923] sm:px-8">
@@ -79,7 +81,7 @@ export default function SignInPage() {
           <span className="text-sm font-semibold tracking-tight">Shruti</span>
           <span className="text-xs text-[#986443]">श्रुति</span>
         </Link>
-        {!methods?.hostedPublicPreview && <Link
+        {methods && !methods.hostedPublicPreview && methods.emailConfigured && <Link
           href="/signup"
           className="text-xs font-medium text-[#5C594F] hover:text-[#292923]"
         >
@@ -95,7 +97,7 @@ export default function SignInPage() {
       >
         <div className="space-y-1.5">
           <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-[#986443]">
-            {methods?.hostedPublicPreview ? "Newsroom workspace" : "Developer Access"}
+            {!methods ? "Workspace access" : methods.hostedPublicPreview ? "Newsroom workspace" : "Developer Access"}
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-[#292923]">
             {methods?.hostedPublicPreview ? "Explore Shruti" : resetStage ? "Reset your password" : "Sign in to Shruti"}
@@ -106,10 +108,17 @@ export default function SignInPage() {
         </div>
 
         {notice && <p role="status" className="mt-4 rounded-lg border border-[#D8CEC0] bg-white p-3 text-sm text-[#476148]">{notice}</p>}
-        {methods?.hostedPublicPreview ? (
+        {!methods ? (
+          <div className="mt-6 space-y-3 rounded-lg border border-[#D8CEC0] bg-white p-4">
+            {sessionError ? <>
+              <p role="alert" className="text-sm text-[#A32E39]">Workspace access is temporarily unavailable. Your information has not been submitted.</p>
+              <Button type="button" variant="outline" className="w-full" onClick={()=>{setSessionError(false);retrySession(n=>n+1);}}>Try again</Button>
+            </> : <p role="status" className="text-sm text-[#625A50]">Checking available workspace access…</p>}
+          </div>
+        ) : methods.hostedPublicPreview ? (
           <div className="mt-6 space-y-4">
             <div className="rounded-lg border border-[#D8CEC0] bg-white p-3 text-xs text-[#5C594F]">
-              Private workspace for 24 hours. Email is collected for onboarding, not verified. Use authorized, non-sensitive materials.
+              Private workspace for 24 hours in this browser. Save and download audio, scripts and reports before the session expires. Clearing browser cookies or signing out can make the workspace inaccessible; email cannot restore it. Email is collected for onboarding, not verified. Use authorized, non-sensitive materials.
             </div>
             {methods.user ? <div className="space-y-3">
               <Link href="/dashboard" className="block rounded-lg bg-[#75492F] p-3 text-center text-sm font-medium text-white">Continue to your workspace</Link>
@@ -293,7 +302,7 @@ export default function SignInPage() {
         </div>}
 
         <p className="mt-5 text-center text-[11px] text-[#858073]">
-          {methods?.hostedPublicPreview ? "Preview workspaces are isolated. Download your outputs before the session expires." : "Sign in with email, Google, or GitHub. Your workspace stays private."}
+          {!methods ? "No credentials are needed while checking access." : methods.hostedPublicPreview ? "Preview workspaces are isolated. Download your outputs before the session expires." : "Use an available sign-in method. Your workspace stays private."}
         </p>
       </motion.div>
 
