@@ -67,6 +67,7 @@ jobs:
           python scripts/test_smoke_ports.py
           python scripts/smoke_routes.py
           python scripts/smoke_workspace.py
+          python scripts/smoke_access_recovery.py
           python scripts/smoke_production.py
           python scripts/smoke_playground.py
           python scripts/smoke_guided_workflows.py

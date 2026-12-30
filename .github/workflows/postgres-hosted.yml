@@ -26,3 +26,4 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
       - run: pip install -r backend/requirements-hosted.txt
       - run: cd backend && python -m unittest discover -s tests -p test_postgres_hosted.py -v
+      - run: cd backend && python -m unittest discover -s tests -p test_hosted_email_auth.py -v

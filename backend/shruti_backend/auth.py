@@ -78,6 +78,11 @@ def email_available(settings):
     return settings.email_configured or settings.development_auth
 
 
+def pilot_email_allowed(settings, email):
+    return not settings.hosted_verified_accounts or email in settings.hosted_verified_email_allowlist
+
+
+
 class VerifyOTP(BaseModel):
     code: str = Field(pattern=r"^[0-9]{6}$")
 
@@ -93,8 +98,9 @@ class PasswordResetComplete(VerifyOTP):
 def current_user(request):
     settings = request.app.state.settings
     args = {"allow_guest": settings.hosted_guest_enabled or settings.hosted_preview_enabled} if settings.postgres_dsn else {}
-    return request.app.state.db.session(request.cookies.get(COOKIE),
+    user = request.app.state.db.session(request.cookies.get(COOKIE),
                                         require_otp=not settings.development_auth, **args)
+    return user if user and pilot_email_allowed(settings, user.get("email")) else None
 
 
 def start_otp(request, email, kind, response, owner=None, name=None, hashed=None, *, deliver=True):
@@ -188,11 +194,21 @@ def limit_login(request, email):
 def session(request: Request):
     user = current_user(request)
     s = request.app.state.settings
+    kind = None
     with request.app.state.db.connect() as c:
+        if user:
+            # Guest capabilities authorize one private workspace, but they do
+            # not prove ownership of the onboarding mailbox or provider identity.
+            guest = s.postgres_dsn and c.execute(
+                "SELECT 1 FROM hosted_guest_sessions WHERE digest=?",
+                (digest(request.cookies.get(COOKIE, "")),),
+            ).fetchone()
+            kind = "temporary_guest" if guest else "local" if s.development_auth else "verified_account"
         pending = c.execute("SELECT kind FROM auth_otp_challenges WHERE digest=? AND expires>?",
                             (digest(request.cookies.get(OTP_COOKIE, "")), int(time.time()))).fetchone()
     return {
         "user": user,
+        "sessionKind": kind,
         "hostedGuestConfigured": s.hosted_guest_enabled and not s.hosted_preview_enabled,
         "hostedPublicPreview": s.hosted_preview_enabled,
         "otpPending": pending["kind"] if pending else None,
@@ -292,6 +308,8 @@ def register(body: Credentials, request: Request):
         raise HTTPException(403, "Email authentication is not configured.")
     email = normalized_email(body.email)
     limit_login(request, email)
+    if not pilot_email_allowed(settings, email):
+        raise HTTPException(403, "This deployment is limited to invited email accounts.")
     if (
         not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
         or len(body.name.strip()) < 2
@@ -335,7 +353,8 @@ def verify_otp(body: VerifyOTP, request: Request):
     with request.app.state.db.connect(write=True) as c:
         pending = c.execute("SELECT * FROM auth_otp_challenges WHERE digest=?", (key,)).fetchone()
         if pending and pending["kind"] in ("register", "login", "github", "google"):
-            if pending["expires"] <= int(time.time()) or pending["attempts"] >= 5:
+            if (pending["expires"] <= int(time.time()) or pending["attempts"] >= 5
+                    or not pilot_email_allowed(request.app.state.settings, pending["email"])):
                 c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
             elif not hmac.compare_digest(supplied, pending["code_digest"]):
                 if pending["attempts"] >= 4:
@@ -373,6 +392,8 @@ def login(body: Credentials, request: Request):
         raise HTTPException(403, "Email authentication is not configured.")
     email = normalized_email(body.email)
     limit_login(request, email)
+    if not pilot_email_allowed(settings, email):
+        raise HTTPException(403, "This deployment is limited to invited email accounts.")
     db = request.app.state.db
     with db.connect() as c:
         row = c.execute(
@@ -427,9 +448,10 @@ def start_password_reset(body: PasswordResetStart, request: Request):
     # email. Same status and response shape; a dummy challenge can never reset
     # an account. SMTP delivery is not promised by this generic response.
     response = JSONResponse({"ok": True, "otpRequired": True}, status_code=202)
+    allowed = bool(row) and pilot_email_allowed(settings, email)
     try:
         return start_otp(request, email, "password_reset", response,
-                         owner=row["id"] if row else None, deliver=bool(row))
+                         owner=row["id"] if allowed else None, deliver=allowed)
     except HTTPException as exc:
         if exc.status_code != 503:
             raise
@@ -454,7 +476,8 @@ def complete_password_reset(body: PasswordResetComplete, request: Request):
         pending = c.execute("SELECT * FROM auth_otp_challenges WHERE digest=?", (key,)).fetchone()
         valid = False
         if pending and pending["kind"] == "password_reset":
-            if pending["expires"] <= int(time.time()) or pending["attempts"] >= 5:
+            if (pending["expires"] <= int(time.time()) or pending["attempts"] >= 5
+                    or not pilot_email_allowed(settings, pending["email"])):
                 c.execute("DELETE FROM auth_otp_challenges WHERE digest=?", (key,))
             elif not pending["owner"] or not hmac.compare_digest(supplied, pending["code_digest"]):
                 if pending["attempts"] >= 4:

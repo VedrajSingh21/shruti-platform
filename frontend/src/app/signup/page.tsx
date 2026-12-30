@@ -18,6 +18,8 @@ export default function SignUpPage() {
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
+  const [sessionAttempt, retrySession] = useState(0);
   const [methods, setMethods] = useState<{emailConfigured:boolean;googleConfigured:boolean;githubConfigured:boolean} | null>(null);
   const [code, setCode] = useState("");
   const [checkEmail, setCheckEmail] = useState(false);
@@ -29,9 +31,9 @@ export default function SignUpPage() {
         setMethods(s);
         if (s.otpPending === "register") setCheckEmail(true);
       })
-      .catch(e => { if (!controller.signal.aborted) setError(e.message); });
+      .catch(() => { if (!controller.signal.aborted) setSessionError(true); });
     return () => controller.abort();
-  }, [router]);
+  }, [router, sessionAttempt]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();setLoading(true);setError(null);
@@ -83,7 +85,12 @@ export default function SignUpPage() {
           </p>
         </div>
 
-        <div className="mt-6 space-y-4">
+        {!methods ? <div className="mt-6 space-y-3 rounded-lg border border-[#D8CEC0] bg-white p-4">
+          {sessionError ? <>
+            <p role="alert" className="text-sm text-[#A32E39]">Workspace access is temporarily unavailable. Your information has not been submitted.</p>
+            <Button type="button" variant="outline" className="w-full" onClick={()=>{setSessionError(false);retrySession(n=>n+1);}}>Try again</Button>
+          </> : <p role="status" className="text-sm text-[#625A50]">Checking available workspace access…</p>}
+        </div> : <div className="mt-6 space-y-4">
           <Button
             type="button"
             variant="outline"
@@ -201,7 +208,7 @@ export default function SignUpPage() {
             </Button>
           </form>)}
           {methods && !methods.emailConfigured && <p className="text-xs text-[#625A50]">Email registration is not configured.</p>}
-        </div>
+        </div>}
       </motion.div>
 
       <p className="mx-auto text-center text-[11px] text-[#858073]">

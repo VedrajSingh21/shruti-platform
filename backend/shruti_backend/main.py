@@ -300,10 +300,16 @@ class RequestBoundary:
 def create_app(settings=None, database_factory=None):
     from dataclasses import replace
     settings = settings or Settings.load()
+    if settings.hosted_verified_accounts:
+        # This is a separate, explicit invited-account pilot, not a way to
+        # upgrade temporary guest identities or enable general paid providers.
+        if (not settings.hosted or settings.hosted_public_preview or settings.hosted_guest_code
+                or not settings.email_configured or not settings.hosted_verified_email_allowlist):
+            raise ValueError("Hosted verified accounts require HTTPS PostgreSQL, configured SMTP/email auth, an explicit email allowlist and disabled guest/preview access.")
     if settings.hosted:
         settings = replace(settings, provider_key="", preview_model="", preview_voice="", preview_voice_two="",
             live_enabled=False, foundation_enabled=False, foundation_free_credits=False, foundation_call_cap=0,
-            local_auth=False, email_auth=False, github_id="", github_secret="", google_id="", google_secret="",
+            local_auth=False, email_auth=settings.hosted_verified_accounts, github_id="", github_secret="", google_id="", google_secret="",
             audio_upload_mib=min(3, settings.audio_upload_mib), audio_max_seconds=min(25, settings.audio_max_seconds),
             audio_storage_mib=min(16, settings.audio_storage_mib))
     if database_factory is None:
