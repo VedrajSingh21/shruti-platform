@@ -93,6 +93,8 @@ class Settings:
     hosted_guest_code: str = field(default="", repr=False)
     hosted_guest_limit: int = 20
     hosted_public_preview: bool = False
+    hosted_verified_accounts: bool = False
+    hosted_verified_email_allowlist: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def hosted_guest_enabled(self):
@@ -166,6 +168,8 @@ class Settings:
             os.getenv("SHRUTI_HOSTED_GUEST_CODE", ""),
             integer_env("SHRUTI_HOSTED_GUEST_LIMIT", 20, 1, 30),
             os.getenv("SHRUTI_HOSTED_PUBLIC_PREVIEW", "0") == "1",
+            os.getenv("SHRUTI_HOSTED_VERIFIED_ACCOUNTS", "0") == "1",
+            tuple(dict.fromkeys(x.strip().lower() for x in os.getenv("SHRUTI_HOSTED_VERIFIED_EMAILS", "").split(",") if x.strip())),
         )
 
     @property

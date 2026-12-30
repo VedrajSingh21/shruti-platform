@@ -142,7 +142,7 @@ The key workflow is **draft → independent script review → actual paired audi
 
 - Local storage: ignored `private/shruti.sqlite3`, audio BLOBs and private metadata; SQLite is not encrypted at rest.
 - No automatic provider calls, paid agent inference, public data publishing or synthetic claims about real speech.
-- Email/password, Google OAuth and GitHub OAuth are the three sign-in routes. Hosted authentication requires a separate email verification code, authentic OAuth configuration and authenticated TLS SMTP. The explicit loopback development account mode bypasses OTP only when no SMTP is configured; do not deploy it.
+- Email/password, Google OAuth and GitHub OAuth are supported in appropriately configured private installations. The hosted judging/public preview remains a temporary guest workspace, not verified authentication. A separate, default-off invited-email pilot with verified SMTP OTP and password recovery is described in [Hosted judging and account pilot](docs/HOSTED_JUDGING.md). The explicit loopback development account mode bypasses OTP only when no SMTP is configured; do not deploy it.
 
 ## Verification
 

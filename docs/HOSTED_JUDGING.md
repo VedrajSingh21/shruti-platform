@@ -21,3 +21,44 @@ Use the private **production environment** variable `SHRUTI_HOSTED_DEMO_SARVAM_K
 The trial expires 8 January 2027 UTC. A lifetime **20-credit upper-bound reservation** is enforced before dispatch using the existing PostgreSQL writer transaction advisory lock: 2 credits reserved per TTS request and 1 per ASR, with no more than two recent in-flight requests. These conservative reservations account for the public billing rate (3 credits / 1,000 characters and 0.49 credits / minute respectively), not actual usage estimates. No request is retried automatically; a timeout, failure, or lost response retains its reservation. Same-account identical replay only reads the ledger, different attempts are rejected. The ledger excludes all browser database roles; it cannot be deleted by the runtime or update reserved charge/owner/operation columns.
 
 Before deploying to an already installed PostgreSQL schema, apply `backend/shruti_backend/hosted_voice_trial_v1.sql` in the private schema as migration owner, revoke all access for public/browser roles, then grant runtime only SELECT/INSERT and UPDATE of result/status columns. Enable RLS with a runtime-specific policy. The new schema generator includes the same ledger automatically. Do not set the key until this migration and the quota/duplicate tests pass. To halt all new trials, remove the secret and redeploy; completed owned recordings remain private.
+
+
+## Separate invited-email pilot (not enabled in judging)
+
+Do not convert the live judging/guest deployment or its database into an account
+pilot. Provision a separate HTTPS origin and disposable/private migrated PostgreSQL
+schema with a least-privilege runtime role. Enable verified-email accounts only
+after confirming the SMTP provider and approved participants.
+
+Server-side settings (use private environment variables, never the browser):
+- `SHRUTI_HOSTED_VERIFIED_ACCOUNTS=1`
+- `SHRUTI_HOSTED_VERIFIED_EMAILS`: comma-separated, exact invited email addresses
+- `SHRUTI_EMAIL_AUTH=1`
+- `SHRUTI_SMTP_HOST`, `SHRUTI_SMTP_PORT`, `SHRUTI_SMTP_USER`, `SHRUTI_SMTP_PASSWORD`, `SHRUTI_SMTP_FROM`, `SHRUTI_SMTP_SSL` (implicit TLS if 1, otherwise STARTTLS)
+- `SHRUTI_HOSTED_PUBLIC_PREVIEW=0`, leave `SHRUTI_HOSTED_GUEST_CODE` empty
+
+Missing SMTP, allowlist, HTTPS/PostgreSQL, or conflicting guest settings fail
+closed. No OAuth sign-in or standard paid provider operations are enabled by
+this hosted mode; leave the dedicated hosted trial key unset. An invitee's
+registration and login require a browser-bound, time-limited email code;
+password reset requires an existing verified email account and revokes earlier
+sessions. While an address is removed from the allowlist, its previous session and
+pending verification cannot authorize requests. Re-invitation does not automatically revoke still-live historical session tokens; use password recovery to revoke them. Guest onboarding emails never grant account
+ownership or access to corresponding records.
+
+In a disposable PostgreSQL 17 database, run
+`python -m unittest discover -s tests -p test_hosted_email_auth.py -v` from
+`backend/`, with `SHRUTI_TEST_POSTGRES_DSN` pointing to a loopback-only test
+database and OpenSSL installed. The test creates and drops a unique schema,
+uses a self-signed local trusted certificate and an authenticated TLS SMTP
+capture server, and sends only synthetic messages to memory. It checks
+uninvited registration, OTP binding/replay, verified identity, story access,
+password recovery/session revocation, restart/expiry, guest identity isolation,
+and startup configuration conflicts. The existing hosted PostgreSQL test
+covers the bounded provider reservation refusal and duplicate prevention with
+a test-double provider, not real credits.
+
+This proves the isolated application paths, not delivery to actual mailboxes,
+production TLS/database role configuration, marketing consent, long-term
+storage lifecycle or provider safety for a public launch. Validate these
+separately before inviting a real newsroom or storing confidential journalism.
